@@ -1,0 +1,266 @@
+<ng-container *transloco="let t">
+<nav class="nb sticky top-0 z-30 w-full">
+    <!-- ===== Top row: menu button, company, page search, alerts, administration, language, user ===== -->
+    <div class="nb-top flex items-center gap-2 sm:gap-3 px-3 sm:px-4">
+        <!-- Below xl: the menu button (the menus open in the panel under the bar) -->
+        @if (userStateService.isLoggedIn() && mainMenus().length > 0) {
+        <button type="button" (click)="toggleMobile()" [title]="t('nav.menu')" [attr.aria-expanded]="mobileOpen()"
+            class="nb-icon-btn nb-burger" [class.nb-on]="mobileOpen()">
+            <i class="fa-solid text-base" [class.fa-bars]="!mobileOpen()" [class.fa-xmark]="mobileOpen()"></i>
+        </button>
+        }
+
+        <!-- Company logo from Company Info (on a white tile, as logos are made for white); the name beside it -->
+        <a routerLink="/start" class="nb-brand flex items-center gap-2.5 min-w-0 shrink-0" [title]="company.name() || t('nav.home')">
+            @if (company.logoUrl(); as logo) {
+            @if (logo !== failedLogo()) {
+            <span class="nb-logo"><img [src]="logo" (error)="failedLogo.set(logo)" class="h-7 max-w-24 object-contain"
+                    [alt]="company.name() || t('nav.logoAlt')" /></span>
+            } @else {
+            <span class="nb-monogram">{{ (company.name() || 'M').charAt(0) }}</span>
+            }
+            } @else if (company.loaded()) {
+            <span class="nb-monogram">{{ (company.name() || 'M').charAt(0) }}</span>
+            }
+            @if (company.name()) {
+            <span class="hidden sm:block text-[15px] font-semibold text-white truncate max-w-44 2xl:max-w-64">{{ company.name() }}</span>
+            }
+        </a>
+
+        <!-- Page search (md and up; on phones it is in the menu panel) -->
+        <div class="flex-1 flex justify-center min-w-0">
+            @if (userStateService.isLoggedIn() && mainMenus().length > 0) {
+            <div class="relative hidden md:block w-full max-w-md">
+                <i class="fa-solid fa-magnifying-glass nb-search-icon"></i>
+                <input #searchBox type="search" class="nb-search" [value]="query()" autocomplete="off"
+                    [placeholder]="t('nav.searchPages')" [attr.aria-label]="t('nav.searchPages')"
+                    (input)="onSearchInput($any($event.target).value)" (focus)="searchOpen.set(true)"
+                    (keydown)="onSearchKey($event)" />
+                @if (!query()) {
+                <kbd class="nb-kbd hidden lg:flex">Ctrl K</kbd>
+                }
+                @if (searchOpen() && query().trim()) {
+                <ng-container *ngTemplateOutlet="searchResults" />
+                }
+            </div>
+            }
+        </div>
+
+        <div class="flex items-center gap-1 sm:gap-1.5 shrink-0">
+            <!-- Stock alerts (stockalerts permission) -->
+            <app-stock-alerts-bell />
+
+            <!-- Administration: company, locations, settings, users -->
+            @if (userStateService.isLoggedIn() && adminMenu(); as admin) {
+            <div class="relative">
+                <button type="button" (click)="toggleMenu('administration')" [title]="t('nav.administration')"
+                    class="nb-icon-btn" [class.nb-on]="activeMenu() === 'administration' || currentMenu() === 'administration'">
+                    <i class="fa-solid fa-gear"></i>
+                </button>
+                @if (activeMenu() === 'administration') {
+                <div class="nb-drop end-0 w-60">
+                    <div class="nb-drop-title"><i class="fa-solid fa-gear"></i>{{ t('nav.administration') }}</div>
+                    <ng-container *ngTemplateOutlet="menuRows; context: { $implicit: admin.rows }" />
+                </div>
+                }
+            </div>
+            }
+
+            <!-- The privacy policy: on every page -->
+            <a routerLink="/privacy" class="inline-flex items-center gap-1.5 text-xs text-slate-300 hover:text-white px-1" [title]="t('privacy.link')">
+                <i class="fa-solid fa-shield-halved"></i><span class="hidden lg:inline">{{ t('privacy.link') }}</span>
+            </a>
+
+            <!-- Language (phones: in the menu panel) -->
+            <label class="relative hidden sm:flex items-center" [title]="t('nav.language')">
+                <i class="fas fa-globe absolute start-3 pointer-events-none text-xs text-slate-300"></i>
+                <select (change)="changeLanguage($any($event.target).value)" [attr.aria-label]="t('nav.language')" class="nb-lang">
+                    @for (lang of language.languages; track lang.code) {
+                    <option [value]="lang.code" [selected]="lang.code === language.current()">{{ lang.label }}</option>
+                    }
+                </select>
+            </label>
+
+            @if (userStateService.isLoggedIn()) {
+            <span class="nb-sep hidden sm:block"></span>
+            <div class="relative">
+                <button (click)="toggleMenu('user')" type="button" class="nb-user" [class.nb-on]="activeMenu() === 'user'"
+                    [title]="userName()">
+                    <img class="w-8 h-8 rounded-full object-cover bg-white ring-2 ring-white/20"
+                        [src]="userPicture() ?? '/images/user.png'" (error)="failedPicture.set(userPicture())" [alt]="t('nav.userAlt')">
+                    <span class="hidden lg:block text-start leading-tight max-w-36">
+                        <span class="block text-[13px] font-semibold text-white truncate">{{ userName() }}</span>
+                        <span class="block text-[11px] text-slate-400 truncate">{{ userStateService.currentUser()?.role }}</span>
+                    </span>
+                    <span class="hidden lg:block"><i class="fa-solid fa-chevron-down text-[10px] text-slate-400 transition-transform"
+                        [class.rotate-180]="activeMenu() === 'user'"></i></span>
+                </button>
+
+                @if (activeMenu() === 'user') {
+                <div class="nb-drop end-0 w-64">
+                    <div class="flex items-center gap-3 px-3 py-3 border-b border-slate-100">
+                        <img class="w-10 h-10 rounded-full object-cover bg-slate-100" [src]="userPicture() ?? '/images/user.png'"
+                            (error)="failedPicture.set(userPicture())" [alt]="t('nav.userAlt')">
+                        <div class="min-w-0">
+                            <p class="text-sm font-semibold text-slate-900 truncate">{{ userName() }}</p>
+                            <p class="text-xs text-slate-500 truncate">{{ userStateService.currentUser()?.email }}</p>
+                        </div>
+                    </div>
+                    <div class="p-1.5">
+                        <button type="button" (click)="showChangePassword.set(true); activeMenu.set(null)" class="nb-item w-full">
+                            <i class="fa-solid fa-key nb-item-icon"></i>{{ t('changePassword.menu') }}
+                        </button>
+                        <button type="button" (click)="signOut(); activeMenu.set(null)" class="nb-item nb-item-danger w-full">
+                            <i class="fa-solid fa-arrow-right-from-bracket nb-item-icon flip-rtl"></i>{{ t('nav.signOut') }}
+                        </button>
+                    </div>
+                </div>
+                }
+            </div>
+            }
+        </div>
+    </div>
+
+    <!-- ===== Second row (xl and up): the menus, the one of the page shown now marked ===== -->
+    @if (userStateService.isLoggedIn() && mainMenus().length > 0) {
+    <div class="nb-menus hidden xl:flex items-stretch gap-0.5 px-3">
+        <!-- The menus (Navbar.menus): only those with a page the user may open -->
+        @for (menu of mainMenus(); track menu.key) {
+        <div class="relative flex">
+            <button type="button" (click)="toggleMenu(menu.key)" class="nb-menu"
+                [class.nb-open]="activeMenu() === menu.key" [class.nb-current]="currentMenu() === menu.key"
+                [attr.aria-expanded]="activeMenu() === menu.key">
+                <i class="fa-solid {{ menu.icon }} nb-menu-icon"></i>
+                <span>{{ t(menu.label) }}</span>
+                <i class="fa-solid fa-chevron-down nb-chevron" [class.rotate-180]="activeMenu() === menu.key"></i>
+            </button>
+
+            @if (activeMenu() === menu.key) {
+            @if (menu.nested) {
+            <!-- A long menu: its sections open beside it (hover, or click on a touch screen) -->
+            <div class="nb-drop start-0 w-64">
+                <div class="nb-drop-title"><i class="fa-solid {{ menu.icon }}"></i>{{ t(menu.label) }}</div>
+                <ul class="p-1.5">
+                    @for (entry of menu.entries; track entry.label) {
+                    @if (entry.children) {
+                    <li class="relative" (mouseenter)="openSubmenu.set(entry.label)" (mouseleave)="openSubmenu.set(null)">
+                        <button type="button" (click)="openSubmenu.set(openSubmenu() === entry.label ? null : entry.label)"
+                            class="nb-item w-full justify-between" [class.nb-item-hover]="openSubmenu() === entry.label">
+                            <span>{{ t(entry.label) }}</span>
+                            <i class="fa-solid fa-chevron-right text-[10px] text-slate-400 rtl:rotate-180"></i>
+                        </button>
+                        @if (openSubmenu() === entry.label) {
+                        <div class="absolute -top-1.5 start-full ps-2 z-50">
+                            <ul class="nb-sub p-1.5 w-60">
+                                @for (child of entry.children; track child.route) {
+                                <li><a [routerLink]="child.route" routerLinkActive="nb-item-active"
+                                        (click)="activeMenu.set(null); openSubmenu.set(null)" class="nb-item">{{ t(child.label) }}</a></li>
+                                }
+                            </ul>
+                        </div>
+                        }
+                    </li>
+                    } @else {
+                    <li><a [routerLink]="entry.route" routerLinkActive="nb-item-active" (click)="activeMenu.set(null)"
+                            class="nb-item">{{ t(entry.label) }}</a></li>
+                    }
+                    }
+                </ul>
+            </div>
+            } @else {
+            <div class="nb-drop start-0 w-60">
+                <div class="nb-drop-title"><i class="fa-solid {{ menu.icon }}"></i>{{ t(menu.label) }}</div>
+                <ng-container *ngTemplateOutlet="menuRows; context: { $implicit: menu.rows }" />
+            </div>
+            }
+            }
+        </div>
+        }
+    </div>
+    }
+
+    <!-- ===== Below xl: the menu panel (search, one section per menu, language); a page closes it ===== -->
+    @if (mobileOpen() && userStateService.isLoggedIn()) {
+    <div class="nb-panel xl:hidden max-h-[calc(100vh-3.5rem)] overflow-y-auto">
+        <div class="relative p-3 md:hidden">
+            <i class="fa-solid fa-magnifying-glass nb-search-icon"></i>
+            <input id="nav-search-mobile" type="search" class="nb-search" [value]="query()" autocomplete="off"
+                [placeholder]="t('nav.searchPages')" [attr.aria-label]="t('nav.searchPages')"
+                (input)="onSearchInput($any($event.target).value)" (keydown)="onSearchKey($event)" />
+            @if (query().trim()) {
+            <ng-container *ngTemplateOutlet="searchResults" />
+            }
+        </div>
+        <ul class="px-2 pb-2 md:pt-2">
+            @for (menu of mainMenus(); track menu.key) {
+            <li>
+                <button type="button" (click)="mobileMenu.set(mobileMenu() === menu.key ? null : menu.key)" class="nb-panel-menu"
+                    [class.nb-current]="currentMenu() === menu.key" [class.nb-open]="mobileMenu() === menu.key">
+                    <i class="fa-solid {{ menu.icon }} nb-menu-icon"></i>
+                    <span class="flex-1 text-start">{{ t(menu.label) }}</span>
+                    <i class="fa-solid fa-chevron-down text-[10px] transition-transform" [class.rotate-180]="mobileMenu() === menu.key"></i>
+                </button>
+                @if (mobileMenu() === menu.key) {
+                <ul class="ms-6 mb-1.5 border-s border-white/10">
+                    @for (row of menu.rows; track row.label + (row.route ?? '')) {
+                    @if (row.heading) {
+                    <li class="px-4 pt-2.5 pb-1 text-[10px] font-bold uppercase tracking-wider text-slate-500">{{ t(row.label) }}</li>
+                    } @else {
+                    <li><a [routerLink]="row.route" routerLinkActive="nb-panel-active" (click)="closeMobile()"
+                            class="nb-panel-link">{{ t(row.label) }}</a></li>
+                    }
+                    }
+                </ul>
+                }
+            </li>
+            }
+        </ul>
+        <div class="sm:hidden border-t border-white/10 px-4 py-3 flex items-center justify-between gap-3">
+            <span class="text-sm text-slate-300"><i class="fas fa-globe me-2"></i>{{ t('nav.language') }}</span>
+            <select (change)="changeLanguage($any($event.target).value)" [attr.aria-label]="t('nav.language')" class="nb-lang nb-lang-plain">
+                @for (lang of language.languages; track lang.code) {
+                <option [value]="lang.code" [selected]="lang.code === language.current()">{{ lang.label }}</option>
+                }
+            </select>
+        </div>
+    </div>
+    }
+</nav>
+
+<ng-template #menuRows let-rows>
+    <ul class="p-1.5">
+        @for (row of rows; track row.label + (row.route ?? '')) {
+        @if (row.heading) {
+        <li class="nb-heading">{{ t(row.label) }}</li>
+        } @else {
+        <li><a [routerLink]="row.route" routerLinkActive="nb-item-active" (click)="activeMenu.set(null)" class="nb-item">{{ t(row.label) }}</a></li>
+        }
+        }
+    </ul>
+</ng-template>
+
+<!-- The pages the search finds (Up / Down to choose, Enter to open) -->
+<ng-template #searchResults>
+    <div class="nb-drop nb-results start-0 end-0">
+        @for (hit of hits(); track hit.route; let i = $index) {
+        <button type="button" (mousedown)="$event.preventDefault()" (click)="openPage(hit)" (mouseenter)="highlighted.set(i)"
+            class="nb-item w-full" [class.nb-item-hover]="highlighted() === i">
+            <span class="nb-hit-icon"><i class="fa-solid {{ hit.icon }}"></i></span>
+            <span class="min-w-0 flex-1 text-start">
+                <span class="block truncate text-slate-800 font-medium">{{ hit.label }}</span>
+                <span class="block truncate text-[11px] text-slate-400">{{ hit.menuLabel }}</span>
+            </span>
+            @if (highlighted() === i) {
+            <i class="fa-solid fa-arrow-turn-down text-[10px] text-slate-400 rotate-90 rtl:-rotate-90"></i>
+            }
+        </button>
+        } @empty {
+        <div class="px-4 py-4 text-sm text-slate-500 text-center">{{ t('nav.noPages') }}</div>
+        }
+    </div>
+</ng-template>
+
+@if (showChangePassword()) {
+<app-change-password (closed)="showChangePassword.set(false)" />
+}
+</ng-container>

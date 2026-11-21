@@ -1,0 +1,139 @@
+<ng-container *transloco="let t">
+<div class="min-h-screen bg-gray-50 p-2 space-y-2">
+    <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-3 space-y-3">
+        <div>
+            <h1 class="text-2xl font-bold text-gray-800">{{ t('hr.setup.title') }}</h1>
+            <p class="text-xs text-gray-500">{{ t('hr.setup.subtitle') }}</p>
+        </div>
+        <nav class="flex flex-wrap gap-2">
+            @for (tb of tabs; track tb) {
+            <a [routerLink]="['/hr/setup', tb]" class="px-3 py-1.5 rounded-lg border text-sm font-semibold"
+                [class.bg-green-600]="tab() === tb" [class.text-white]="tab() === tb" [class.border-green-600]="tab() === tb"
+                [class.hover:bg-gray-50]="tab() !== tb">{{ t('hr.setup.tabs.' + tb) }}</a>
+            }
+        </nav>
+        <p class="text-xs text-gray-500">{{ t('hr.setup.hints.' + tab()) }}</p>
+    </div>
+
+    <div class="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
+        <div class="px-4 py-3 border-b bg-gray-50 flex flex-wrap items-center justify-between gap-2">
+            <h2 class="font-bold text-gray-700 uppercase text-sm tracking-wider">{{ t('hr.setup.tabs.' + tab()) }} ({{ rows().length }})</h2>
+            <input type="text" class="w-56 border rounded-lg !px-2 py-1 text-sm" [placeholder]="t('common.search')" [value]="search()" (input)="search.set($any($event.target).value)">
+        </div>
+        <div class="overflow-x-auto max-h-[72vh] overflow-y-auto">
+            <table class="w-full text-sm text-start">
+                <thead class="text-xs font-semibold text-gray-600 uppercase sticky top-0 bg-white z-10">
+                    <tr class="border-b">
+                        <th class="px-3 py-2 w-14">{{ t('common.id') }}</th>
+                        <th class="px-3 py-2 w-24">{{ t('common.code') }}</th>
+                        <th class="px-3 py-2 min-w-48">{{ t('hr.nameEn') }}</th>
+                        <th class="px-3 py-2 min-w-48">{{ t('hr.nameAr') }}</th>
+                        @switch (tab()) {
+                        @case ('leavetypes') {
+                        <th class="px-3 py-2">{{ t('hr.setup.accrual') }}</th>
+                        <th class="px-3 py-2 w-24 text-end">{{ t('hr.setup.daysPerYear') }}</th>
+                        <th class="px-3 py-2 w-24 text-end">{{ t('hr.setup.payPercent') }}</th>
+                        <th class="px-3 py-2 text-center">{{ t('hr.setup.isSick') }}</th>
+                        <th class="px-3 py-2 text-center">{{ t('hr.setup.isAnnual') }}</th>
+                        <th class="px-3 py-2">{{ t('hr.setup.forGender') }}</th>
+                        }
+                        @case ('payitems') {
+                        <th class="px-3 py-2">{{ t('hr.setup.kind') }}</th>
+                        <th class="px-3 py-2 min-w-64">{{ t('hr.setup.account') }}</th>
+                        <th class="px-3 py-2 text-center">{{ t('hr.setup.inIndemnity') }}</th>
+                        }
+                        @case ('salarycycles') {
+                        <th class="px-3 py-2">{{ t('hr.setup.frequency') }}</th>
+                        <th class="px-3 py-2 w-24 text-end">{{ t('hr.setup.payDay') }}</th>
+                        <th class="px-3 py-2">{{ t('hr.setup.lastPaid') }}</th>
+                        }
+                        }
+                        <th class="px-3 py-2 text-center w-20">{{ t('common.active') }}</th>
+                        <th class="px-3 py-2 text-end w-16">{{ t('hr.setup.used') }}</th>
+                        <th class="px-3 py-2 w-20"></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @for (r of tableRows(); track r.id) {
+                    <tr class="border-b border-gray-100" [class.bg-emerald-50]="r.id === 0">
+                        <td class="px-3 py-1.5 font-mono text-gray-500">{{ r.id || '' }}</td>
+                        <td class="px-3 py-1.5"><input type="text" dir="ltr" maxlength="20" class="w-20 border-b !px-1 font-mono" [disabled]="!canEdit"
+                            [value]="r.code ?? ''" (input)="set(r.id, 'code', $any($event.target).value)"></td>
+                        <td class="px-3 py-1.5"><input type="text" dir="ltr" maxlength="150" class="w-full border-b !px-1" [disabled]="!canEdit"
+                            [value]="r.nameEn ?? ''" (input)="set(r.id, 'nameEn', $any($event.target).value)"></td>
+                        <td class="px-3 py-1.5"><input type="text" dir="rtl" maxlength="150" class="w-full border-b !px-1" [disabled]="!canEdit"
+                            [value]="r.nameAr ?? ''" (input)="set(r.id, 'nameAr', $any($event.target).value)"></td>
+                        @switch (tab()) {
+                        @case ('leavetypes') {
+                        <td class="px-3 py-1.5">
+                            <select class="border rounded px-1 py-1" [disabled]="!canEdit" (change)="set(r.id, 'accrual', $any($event.target).value)">
+                                @for (a of ['ACCRUE', 'YEARLY', 'NONE']; track a) { <option [value]="a" [selected]="r.accrual === a">{{ t('hr.setup.accruals.' + a) }}</option> }
+                            </select>
+                        </td>
+                        <td class="px-3 py-1.5"><input type="number" min="0" max="366" step="0.5" class="w-20 border-b !px-1 text-end font-mono" [disabled]="!canEdit || r.accrual === 'NONE'"
+                            [value]="r.daysPerYear" (input)="set(r.id, 'daysPerYear', +$any($event.target).value)"></td>
+                        <td class="px-3 py-1.5"><input type="number" min="0" max="100" class="w-20 border-b !px-1 text-end font-mono" [disabled]="!canEdit"
+                            [value]="r.payPercent" (input)="set(r.id, 'payPercent', +$any($event.target).value)"></td>
+                        <td class="px-3 py-1.5 text-center"><input type="checkbox" class="w-4" [disabled]="!canEdit" [checked]="r.isSick" (change)="set(r.id, 'isSick', $any($event.target).checked)"></td>
+                        <td class="px-3 py-1.5 text-center"><input type="checkbox" class="w-4" [disabled]="!canEdit" [checked]="r.isAnnual" (change)="set(r.id, 'isAnnual', $any($event.target).checked)"></td>
+                        <td class="px-3 py-1.5">
+                            <select class="border rounded px-1 py-1" [disabled]="!canEdit" (change)="set(r.id, 'gender', $any($event.target).value || null)">
+                                <option value="" [selected]="!r.gender">{{ t('hr.setup.genders.all') }}</option>
+                                <option value="M" [selected]="r.gender === 'M'">{{ t('hr.setup.genders.M') }}</option>
+                                <option value="F" [selected]="r.gender === 'F'">{{ t('hr.setup.genders.F') }}</option>
+                            </select>
+                        </td>
+                        }
+                        @case ('payitems') {
+                        <td class="px-3 py-1.5">
+                            <select class="border rounded px-1 py-1" [disabled]="!canEdit" (change)="set(r.id, 'kind', $any($event.target).value)">
+                                <option value="A" [selected]="r.kind === 'A'">{{ t('hr.setup.kinds.A') }}</option>
+                                <option value="D" [selected]="r.kind === 'D'">{{ t('hr.setup.kinds.D') }}</option>
+                            </select>
+                        </td>
+                        <td class="px-3 py-1.5">
+                            @if (accounts().length) {
+                            <app-search-select class="block min-w-60" [selected]="r.accountId ?? null" (picked)="set(r.id, 'accountId', $event)" [disabled]="!canEdit"
+                                [options]="accounts() | codeSearchOptions:'accountId':'accountCode':'accountNameEn':'accountNameAr'"
+                                [noneLabel]="t('hr.setup.defaultAccount')" [placeholder]="t('hr.setup.defaultAccount')" [noResultsText]="t('common.noResults')" />
+                            } @else {
+                            <span class="text-gray-500">{{ r.accountCode ? r.accountCode + ' - ' + r.accountName : t('hr.setup.defaultAccount') }}</span>
+                            }
+                        </td>
+                        <td class="px-3 py-1.5 text-center"><input type="checkbox" class="w-4" [disabled]="!canEdit || r.kind === 'D'" [checked]="r.inIndemnity && r.kind === 'A'" (change)="set(r.id, 'inIndemnity', $any($event.target).checked)"></td>
+                        }
+                        @case ('salarycycles') {
+                        <td class="px-3 py-1.5">
+                            <select class="border rounded px-1 py-1" [disabled]="!canEdit" (change)="set(r.id, 'frequency', $any($event.target).value)">
+                                @for (f of ['MONTHLY', 'BIWEEKLY', 'WEEKLY']; track f) { <option [value]="f" [selected]="r.frequency === f">{{ t('hr.setup.frequencies.' + f) }}</option> }
+                            </select>
+                        </td>
+                        <td class="px-3 py-1.5"><input type="number" min="1" max="31" class="w-16 border-b !px-1 text-end font-mono" [disabled]="!canEdit"
+                            [value]="r.payDay ?? ''" (input)="set(r.id, 'payDay', $any($event.target).value ? +$any($event.target).value : null)"></td>
+                        <td class="px-3 py-1.5 text-gray-500">{{ r.lastPeriodTo ? (r.lastPeriodTo.substring(8, 10) + '-' + r.lastPeriodTo.substring(5, 7) + '-' + r.lastPeriodTo.substring(0, 4)) : '—' }}</td>
+                        }
+                        }
+                        <td class="px-3 py-1.5 text-center"><input type="checkbox" class="w-4" [disabled]="!canEdit" [checked]="r.isActive" (change)="set(r.id, 'isActive', $any($event.target).checked)"></td>
+                        <td class="px-3 py-1.5 text-end font-mono">{{ r.id ? (r.used ?? 0) : '' }}</td>
+                        <td class="px-3 py-1.5 whitespace-nowrap text-end">
+                            @if (canEdit) {
+                            @if (r.id === 0) {
+                            <button type="button" (click)="save(r)" [disabled]="busy()" class="text-green-700 hover:text-green-900 px-1" [title]="t('common.add')"><i class="fa fa-plus"></i></button>
+                            } @else {
+                            <button type="button" (click)="save(r)" [disabled]="busy()" class="text-gray-500 hover:text-green-700 px-1" [title]="t('common.save')"><i class="fas fa-save"></i></button>
+                            @if (!r.used) {
+                            <button type="button" (click)="remove(r)" [disabled]="busy()" class="text-gray-500 hover:text-red-600 px-1" [title]="t('common.delete')"><i class="fas fa-trash"></i></button>
+                            }
+                            }
+                            }
+                        </td>
+                    </tr>
+                    } @empty {
+                    <tr><td colspan="12" class="px-3 py-6 text-center text-gray-400">{{ loading() ? t('common.loading') : t('common.noResults') }}</td></tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+</ng-container>

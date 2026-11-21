@@ -1,0 +1,99 @@
+<ng-container *transloco="let t">
+<div class="grid grid-cols-1 lg:grid-cols-12 gap-2 p-2 bg-gray-50 min-h-screen">
+
+    <!-- Roles list -->
+    <div class="lg:col-span-4 bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden self-start">
+        <div class="p-2 border-b border-gray-200 flex items-center justify-between">
+            <h1 class="text-2xl font-bold text-gray-800">{{ t('roles.title') }}</h1>
+            <div class="flex items-center">
+                <button type="button" (click)="newRole()" class="toolbar-btn" [title]="t('roles.newRole')">
+                    <i class="fas fa-plus"></i>
+                </button>
+                <app-toolbar-back />
+            </div>
+        </div>
+        <ul class="divide-y divide-gray-100">
+            @for (role of roles(); track role.roleId) {
+            <li (click)="editRole(role)" class="px-3 py-2 flex items-center justify-between cursor-pointer hover:bg-gray-50"
+                [class.bg-emerald-50]="selected()?.roleId === role.roleId">
+                <span class="font-medium text-gray-800">
+                    <i class="fas me-2 text-gray-400" [class.fa-user-shield]="role.isAdmin" [class.fa-user-tag]="!role.isAdmin"></i>{{ role.roleName }}
+                </span>
+                <span class="text-xs text-gray-500">{{ t('roles.userCount', { count: role.userCount }) }}</span>
+            </li>
+            } @empty {
+            <li class="px-3 py-8 text-center text-gray-400">
+                @if (isLoading()) {
+                <i class="fa-solid fa-spinner fa-spin text-2xl"></i>
+                } @else {
+                {{ t('roles.noRoles') }}
+                }
+            </li>
+            }
+        </ul>
+    </div>
+
+    <!-- Role name and its pages -->
+    <div class="lg:col-span-8 bg-white rounded-xl shadow-sm border border-gray-200 p-3 space-y-3">
+        <div class="flex items-center justify-between border-b border-gray-100 pb-2">
+            <h2 class="font-bold text-gray-700">{{ isNew() ? t('roles.newRole') : t('roles.editRole') }}</h2>
+            <div class="flex">
+                <button type="button" (click)="save()" class="toolbar-btn" [disabled]="isSaving() || isLocked()" [title]="t('common.save')">
+                    <i class="fas fa-save"></i>
+                </button>
+                <button type="button" (click)="deleteRole()" class="toolbar-btn" [disabled]="isSaving() || isNew() || isLocked()" [title]="t('common.delete')">
+                    <i class="fas fa-trash"></i>
+                </button>
+            </div>
+        </div>
+
+        <div class="flex items-center gap-2 text-sm">
+            <label class="w-32 shrink-0 font-semibold text-gray-700">{{ t('roles.name') }} *</label>
+            <input type="text" [value]="roleName()" (input)="roleName.set($any($event.target).value)" [disabled]="isLocked()"
+                class="w-full max-w-md px-3 disabled:bg-gray-100 disabled:text-gray-500">
+        </div>
+
+        <!-- POS discount limit -->
+        <div class="flex items-center gap-2 text-sm">
+            <label class="w-32 shrink-0 font-semibold text-gray-700">{{ t('roles.maxDiscount') }}</label>
+            <input type="number" min="0" max="100" step="0.01" dir="ltr" [value]="isLocked() ? '' : maxDiscount()"
+                (input)="maxDiscount.set($any($event.target).value)" [disabled]="isLocked()"
+                [placeholder]="t('roles.noLimit')" class="w-32 px-3 disabled:bg-gray-100">
+            <span class="text-gray-500">%</span>
+        </div>
+        <p class="text-xs text-gray-500 -mt-2">{{ t('roles.maxDiscountHint') }}</p>
+
+        @if (isLocked()) {
+        <div class="text-sm text-amber-800 bg-amber-50 border border-amber-200 rounded-lg p-2">
+            <i class="fas fa-lock me-2"></i>{{ t('roles.adminLocked') }}
+        </div>
+        }
+
+        <div>
+            <h3 class="font-semibold text-gray-700 mb-1">{{ t('roles.pages') }}</h3>
+            <p class="text-xs text-gray-500 mb-2">{{ t('roles.pagesHint') }}</p>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-2">
+                @for (group of catalog(); track group.group) {
+                <div class="border border-gray-200 rounded-lg overflow-hidden">
+                    <label class="flex items-center gap-2 px-3 py-2 bg-gray-50 border-b border-gray-200 font-semibold text-gray-700 cursor-pointer">
+                        <input type="checkbox" class="w-4" [checked]="isGroupChecked(group)" [disabled]="isLocked()"
+                            (change)="toggleGroup(group, $any($event.target).checked)">
+                        {{ t('nav.' + group.group) }}
+                    </label>
+                    <div class="p-2 space-y-1">
+                        @for (permission of group.permissions; track permission) {
+                        <label class="flex items-center gap-2 px-1 text-sm text-gray-700 cursor-pointer">
+                            <input type="checkbox" class="w-4" [checked]="isChecked(permission)" [disabled]="isLocked()"
+                                (change)="toggle(permission, $any($event.target).checked)">
+                            {{ t('permissions.' + permission) }}
+                        </label>
+                        }
+                    </div>
+                </div>
+                }
+            </div>
+        </div>
+    </div>
+</div>
+</ng-container>

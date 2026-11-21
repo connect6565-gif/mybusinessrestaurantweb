@@ -1,0 +1,98 @@
+<ng-container *transloco="let t">
+<div class="min-h-screen bg-gray-50 p-2 space-y-2">
+
+    <!-- Header -->
+    <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-3">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+            <div>
+                <h1 class="text-2xl font-bold text-gray-800">{{ t('specialPrices.title') }}</h1>
+                <p class="text-xs text-gray-500 max-w-3xl">{{ t('specialPrices.subtitle') }}</p>
+            </div>
+            <div class="flex items-center">
+                <a routerLink="/specialprice/new" class="toolbar-btn" [title]="t('specialPrices.add')">
+                    <i class="fas fa-plus"></i>
+                </a>
+                <app-toolbar-back />
+            </div>
+        </div>
+    </div>
+
+    <!-- Filters -->
+    <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-3 flex flex-wrap items-end gap-3 text-sm">
+        <input type="search" class="w-64 border rounded-lg px-3 py-2" [placeholder]="t('product.listSearch')"
+            [value]="search()" (input)="search.set($any($event.target).value)" (keyup.enter)="load()">
+        <app-search-select class="block min-w-48" [selected]="filterLocationId()" (picked)="setFilterLocation($event)"
+            [options]="locations() | searchOptions:'locationId':'locationName'" [noneLabel]="t('specialPrices.anyLocation')"
+            [placeholder]="t('specialPrices.anyLocation')" [noResultsText]="t('common.noResults')" />
+        <select class="border rounded-lg px-2 py-2" [value]="state()" (change)="setState($any($event.target).value)">
+            <option value="1">{{ t('specialPrices.states.1') }}</option>
+            <option value="2">{{ t('specialPrices.states.2') }}</option>
+            <option value="3">{{ t('specialPrices.states.3') }}</option>
+            <option value="0">{{ t('specialPrices.states.0') }}</option>
+        </select>
+        <button type="button" (click)="load()" class="px-3 py-2 rounded-lg border hover:bg-gray-50"><i class="fa-solid fa-magnifying-glass me-1"></i>{{ t('common.search') }}</button>
+    </div>
+
+    <!-- The list -->
+    <div class="bg-white rounded-xl shadow-sm border border-gray-200">
+        <div class="overflow-x-auto">
+        <table class="w-full text-sm text-start">
+            <thead class="text-xs font-semibold text-gray-600 uppercase bg-gray-50">
+                <tr class="border-b">
+                    <th class="px-3 py-2">{{ t('lines.product') }}</th>
+                    <th class="px-3 py-2">{{ t('lines.unit') }}</th>
+                    <th class="px-3 py-2">{{ t('common.location') }}</th>
+                    <th class="px-3 py-2 text-end">{{ t('specialPrices.regular') }}</th>
+                    <th class="px-3 py-2 text-end">{{ t('specialPrices.price') }}</th>
+                    <th class="px-3 py-2">{{ t('specialPrices.from') }}</th>
+                    <th class="px-3 py-2">{{ t('specialPrices.to') }}</th>
+                    <th class="px-3 py-2">{{ t('specialPrices.appliesTo') }}</th>
+                    <th class="px-3 py-2">{{ t('common.status') }}</th>
+                    <th class="px-3 py-2 w-20"></th>
+                </tr>
+            </thead>
+            <tbody>
+                @for (r of rows(); track r.specialPriceId) {
+                <tr class="border-b border-gray-100" [class.text-gray-400]="!r.isActive || r.state === 3">
+                    <td class="px-3 py-1.5">
+                        <div class="font-semibold">{{ r.productName }}</div>
+                        @if (r.barcode) { <div class="text-[11px] text-gray-400 font-mono" dir="ltr">{{ r.barcode }}</div> }
+                        @if (r.note) { <div class="text-[11px] text-gray-500">{{ r.note }}</div> }
+                    </td>
+                    <td class="px-3 py-1.5 whitespace-nowrap">{{ r.unitName }}</td>
+                    <td class="px-3 py-1.5">{{ r.locationName || t('specialPrices.allLocations') }}</td>
+                    <td class="px-3 py-1.5 text-end font-mono text-gray-400 line-through">{{ r.unitSell | price }}</td>
+                    <td class="px-3 py-1.5 text-end font-mono">
+                        <span class="font-bold text-red-600">{{ r.specialPrice | price }}</span>
+                        <div class="text-[11px] text-gray-500">{{ percentOff(r.specialPrice, r.unitSell) }}</div>
+                    </td>
+                    <td class="px-3 py-1.5 whitespace-nowrap" dir="ltr">{{ date(r.dateFrom) }}</td>
+                    <td class="px-3 py-1.5 whitespace-nowrap" dir="ltr">{{ date(r.dateTo) }}</td>
+                    <td class="px-3 py-1.5 whitespace-nowrap text-xs">
+                        @if (r.forPos) { <span class="rounded bg-blue-50 text-blue-700 px-1.5 py-0.5 me-1">{{ t('specialPrices.pos') }}</span> }
+                        @if (r.forOnline) { <span class="rounded bg-purple-50 text-purple-700 px-1.5 py-0.5">{{ t('specialPrices.online') }}</span> }
+                    </td>
+                    <td class="px-3 py-1.5 whitespace-nowrap text-xs">
+                        @if (!r.isActive) { <span class="rounded bg-gray-100 px-1.5 py-0.5">{{ t('specialPrices.inactive') }}</span> }
+                        @else {
+                        <span class="rounded px-1.5 py-0.5" [class.bg-emerald-50]="r.state === 1" [class.text-green-700]="r.state === 1"
+                            [class.bg-amber-50]="r.state === 2" [class.text-amber-700]="r.state === 2" [class.bg-gray-100]="r.state === 3">{{ t('specialPrices.states.' + r.state) }}</span>
+                        }
+                    </td>
+                    <td class="px-3 py-1.5 whitespace-nowrap text-end">
+                        <a [routerLink]="['/specialprice', r.specialPriceId]" class="text-gray-500 hover:text-blue-700 px-1" [title]="t('common.edit')"><i class="fas fa-pen"></i></a>
+                        <button type="button" (click)="remove(r)" class="text-gray-500 hover:text-red-600 px-1" [title]="t('common.delete')"><i class="fas fa-trash"></i></button>
+                    </td>
+                </tr>
+                } @empty {
+                <tr><td colspan="10" class="px-3 py-6 text-center text-gray-400">
+                    @if (loading()) { <i class="fa-solid fa-spinner fa-spin"></i> } @else { {{ t('specialPrices.none') }} }
+                </td></tr>
+                }
+            </tbody>
+        </table>
+        </div>
+        <app-pager [total]="list().length" [(page)]="page" [(pageSize)]="pageSize" />
+    </div>
+</div>
+</ng-container>

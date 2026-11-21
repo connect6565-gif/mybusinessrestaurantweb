@@ -1,0 +1,86 @@
+<ng-container *transloco="let t">
+<div class="min-h-screen bg-gray-50 p-2 space-y-2">
+    <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-3">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+            <div>
+                <h1 class="text-2xl font-bold text-gray-800">{{ t('hr.payroll.title') }}</h1>
+                <p class="text-xs text-gray-500 max-w-3xl">{{ t('hr.payroll.subtitle') }}</p>
+            </div>
+            <div class="flex items-center">
+                <a routerLink="/hr/payroll/new" class="toolbar-btn" [title]="t('hr.payroll.new')"><i class="fas fa-plus"></i></a>
+                <app-toolbar-back />
+            </div>
+        </div>
+    </div>
+
+    <div class="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
+        <form class="p-3 border-b flex flex-wrap items-end gap-2 text-sm" (submit)="$event.preventDefault(); search()">
+            <label class="flex flex-col gap-1"><span class="text-gray-600">{{ t('hr.payroll.year') }}</span>
+                <select class="border rounded-lg px-2 py-1.5" (change)="year.set(+$any($event.target).value || null)">
+                    <option value="">{{ t('common.all') }}</option>
+                    @for (y of years; track y) { <option [value]="y" [selected]="y === year()">{{ y }}</option> }
+                </select></label>
+            <label class="flex flex-col gap-1"><span class="text-gray-600">{{ t('hr.salaryCycle') }}</span>
+                <select class="border rounded-lg px-2 py-1.5" (change)="cycleId.set(+$any($event.target).value || null)">
+                    <option value="">{{ t('common.all') }}</option>
+                    @for (c of cycles(); track c.id) { <option [value]="c.id">{{ c.name }}</option> }
+                </select></label>
+            <label class="flex flex-col gap-1"><span class="text-gray-600">{{ t('common.status') }}</span>
+                <select class="border rounded-lg px-2 py-1.5" (change)="statusId.set(+$any($event.target).value || null)">
+                    <option value="">{{ t('common.all') }}</option>
+                    @for (s of [1, 2, 3]; track s) { <option [value]="s">{{ t('hr.payrollStatus.' + s) }}</option> }
+                </select></label>
+            <button type="submit" class="bg-blue-600 text-white px-4 py-1.5 rounded-lg font-semibold hover:bg-blue-700"><i class="fa-solid fa-magnifying-glass me-1"></i>{{ t('common.search') }}</button>
+        </form>
+        <div class="overflow-x-auto">
+            <table class="w-full text-sm text-start">
+                <thead class="text-xs font-semibold text-gray-600 uppercase bg-gray-50">
+                    <tr class="border-b">
+                        <th class="px-3 py-2">{{ t('common.code') }}</th>
+                        <th class="px-3 py-2">{{ t('hr.salaryCycle') }}</th>
+                        <th class="px-3 py-2">{{ t('hr.payroll.period') }}</th>
+                        <th class="px-3 py-2">{{ t('hr.payroll.payDate') }}</th>
+                        <th class="px-3 py-2 text-end">{{ t('hr.payroll.employees') }}</th>
+                        <th class="px-3 py-2 text-end">{{ t('hr.payroll.gross') }}</th>
+                        <th class="px-3 py-2 text-end">{{ t('hr.payroll.deductions') }}</th>
+                        <th class="px-3 py-2 text-end">{{ t('hr.payroll.net') }}</th>
+                        <th class="px-3 py-2">{{ t('common.status') }}</th>
+                        <th class="px-3 py-2">{{ t('hr.payroll.voucher') }}</th>
+                        <th class="px-3 py-2 text-center w-32">{{ t('common.actions') }}</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @for (r of rows(); track r.payrollRunId) {
+                    <tr class="border-b border-gray-100 hover:bg-gray-50">
+                        <td class="px-3 py-2 font-mono" dir="ltr"><a [routerLink]="['/hr/payroll', r.payrollRunId]" class="hover:underline hover:text-green-700">{{ r.payrollCode }}</a></td>
+                        <td class="px-3 py-2">{{ r.cycleName }}</td>
+                        <td class="px-3 py-2 whitespace-nowrap">{{ r.periodFrom | date:'dd-MM-yyyy' }} – {{ r.periodTo | date:'dd-MM-yyyy' }}</td>
+                        <td class="px-3 py-2">{{ r.payDate | date:'dd-MM-yyyy' }}</td>
+                        <td class="px-3 py-2 text-end font-mono">{{ r.employees ?? 0 }}</td>
+                        <td class="px-3 py-2 text-end font-mono">{{ r.totalGross | price }}</td>
+                        <td class="px-3 py-2 text-end font-mono">{{ r.totalDeductions | price }}</td>
+                        <td class="px-3 py-2 text-end font-mono font-semibold">{{ r.totalNet | price }}</td>
+                        <td class="px-3 py-2"><span class="text-xs font-semibold rounded px-2 py-0.5" [class]="statusClass(r.statusId)">{{ t('hr.payrollStatus.' + r.statusId) }}</span></td>
+                        <td class="px-3 py-2 font-mono text-xs" dir="ltr">{{ r.voucherCode || '' }}</td>
+                        <td class="px-3 py-2">
+                            <div class="flex items-center justify-center gap-3 whitespace-nowrap">
+                                <a [routerLink]="['/hr/payroll', r.payrollRunId]" class="text-blue-700 hover:text-blue-900" [title]="r.statusId === 1 ? t('common.edit') : t('common.view')">
+                                    <i class="fa" [class.fa-edit]="r.statusId === 1" [class.fa-eye]="r.statusId !== 1"></i></a>
+                                @if (r.statusId === 1) {
+                                <button type="button" (click)="approve(r)" [disabled]="busyId() !== null" class="text-gray-500 hover:text-green-700" [title]="t('common.approve')"><i class="fas fa-check-circle"></i></button>
+                                <button type="button" (click)="cancel(r)" [disabled]="busyId() !== null" class="text-gray-500 hover:text-red-600" [title]="t('common.cancel')"><i class="fas fa-ban"></i></button>
+                                }
+                                @if (busyId() === r.payrollRunId) { <i class="fa-solid fa-spinner fa-spin text-gray-400"></i> }
+                            </div>
+                        </td>
+                    </tr>
+                    } @empty {
+                    <tr><td colspan="11" class="px-3 py-6 text-center text-gray-400">{{ loading() ? t('common.loading') : t('common.noResults') }}</td></tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+        <app-pager [total]="runs().length" [(page)]="page" [(pageSize)]="pageSize" />
+    </div>
+</div>
+</ng-container>

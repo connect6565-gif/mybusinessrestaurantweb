@@ -1,0 +1,140 @@
+<ng-container *transloco="let t">
+<div class="min-h-screen bg-gray-50 p-2 space-y-2">
+
+    <!-- Title and toolbar -->
+    <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-3 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+            <div>
+                <h1 class="text-2xl font-bold text-gray-800">{{ t('recipes.recipeTitle') }}
+                    @if (recipe(); as r) {
+                    @if (!r.hasRecipe) { <span class="ms-2 align-middle text-xs font-semibold text-amber-700 bg-amber-50 border border-amber-200 rounded px-2 py-0.5">{{ t('recipes.newRecipe') }}</span> }
+                    @if (isDirty()) { <span class="ms-2 align-middle text-xs font-semibold text-blue-700 bg-blue-50 border border-blue-200 rounded px-2 py-0.5">{{ t('recipes.unsaved') }}</span> }
+                    }
+                </h1>
+                <p class="text-xs text-gray-500 max-w-3xl">{{ t('recipes.subtitle') }}</p>
+            </div>
+            <div class="flex justify-end">
+                <button type="button" (click)="newRecipe()" class="toolbar-btn" [title]="t('recipes.newRecipe')">
+                    <i class="fas fa-plus"></i>
+                </button>
+                <button type="button" (click)="save()" class="toolbar-btn" [disabled]="!recipe() || isSaving()" [title]="t('common.save')">
+                    <i class="fas fa-save"></i>
+                </button>
+                <button type="button" (click)="remove()" class="toolbar-btn" [disabled]="!recipe()?.hasRecipe" [title]="t('common.delete')">
+                    <i class="fas fa-trash"></i>
+                </button>
+                <button type="button" (click)="produce()" class="toolbar-btn" [disabled]="!recipe()?.hasRecipe" [title]="t('recipes.produce')">
+                    <i class="fa-solid fa-industry"></i>
+                </button>
+                <button type="button" (click)="backToList()" class="toolbar-btn" [title]="t('common.back')">
+                    <i class="fa-solid fa-arrow-right-to-bracket flip-rtl"></i>
+                </button>
+            </div>
+        </div>
+
+        <!-- The finished product: chosen first on a new recipe -->
+        @if (recipe(); as r) {
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-2 text-sm">
+            <div class="flex items-center gap-2">
+                <span class="w-36 shrink-0 font-semibold text-gray-700">{{ t('common.id') }}</span>
+                <span class="w-full px-3 py-2 border border-gray-200 rounded-lg bg-gray-50 font-mono">{{ r.productId }}</span>
+            </div>
+            <div class="flex items-center gap-2 md:col-span-2">
+                <span class="w-36 shrink-0 font-semibold text-gray-700">{{ t('recipes.finishedProduct') }}</span>
+                <span class="w-full px-3 py-2 border border-gray-200 rounded-lg bg-gray-50 font-medium">{{ r.productName }}</span>
+            </div>
+        </div>
+        <div class="flex items-center gap-2 text-sm">
+            <span class="w-36 shrink-0 font-semibold text-gray-700">{{ t('common.note') }}</span>
+            <input type="text" maxlength="500" [value]="note()" (input)="note.set($any($event.target).value)" class="w-full !px-3 py-2 border rounded-lg">
+        </div>
+        <p class="text-xs text-gray-500">{{ t('recipes.perUnit', { unit: r.unitName || '—' }) }}</p>
+        } @else if (loading()) {
+        <p class="text-sm text-gray-400">{{ t('common.loading') }}</p>
+        } @else {
+        <div class="relative w-full sm:w-[28rem]">
+            <label class="flex flex-col gap-1 text-sm">
+                <span class="font-semibold text-gray-700">{{ t('recipes.chooseProduct') }}</span>
+                <input type="text" [formControl]="productSearch" (keydown.enter)="scanProduct()" autofocus
+                    class="w-full !px-3 py-2 border rounded-lg" [placeholder]="t('recipes.searchPlaceholder')">
+            </label>
+            @if (productResults().length > 0) {
+            <ul class="absolute z-20 mt-1 w-full max-h-72 overflow-auto bg-white border rounded-lg shadow-lg text-sm">
+                @for (p of productResults(); track p.productId) {
+                <li><button type="button" (click)="pickProduct(p.productId)" class="w-full text-start px-3 py-2 hover:bg-green-50">{{ p.productName }}</button></li>
+                }
+            </ul>
+            }
+            <p class="mt-1 text-xs text-gray-500">{{ t('recipes.chooseProductHint') }}</p>
+        </div>
+        }
+    </div>
+
+    @if (recipe(); as r) {
+    <!-- Lines: one row per material, as on the other documents -->
+    <div class="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
+        <div class="p-4 border-b border-gray-100 bg-gray-50 flex justify-between items-center">
+            <h2 class="font-bold text-gray-700 uppercase text-sm tracking-wider">{{ t('recipes.materials') }}</h2>
+            <button type="button" (click)="addRow()" class="toolbar-btn" [title]="t('common.addRow')"><i class="fas fa-plus"></i></button>
+        </div>
+
+        <div class="overflow-x-auto max-h-125 overflow-y-auto">
+            <table class="w-full text-start border-collapse">
+                <thead>
+                    <tr class="text-xs font-semibold text-gray-600 uppercase">
+                        <th class="sticky top-0 z-10 bg-gray-50 px-4 py-3 border-b border-gray-200 min-w-72">{{ t('recipes.material') }}</th>
+                        <th class="sticky top-0 z-10 bg-gray-50 px-4 py-3 border-b border-gray-200 min-w-28">{{ t('lines.unit') }}</th>
+                        <th class="sticky top-0 z-10 bg-gray-50 px-4 py-3 border-b border-gray-200 w-40 text-end">{{ t('recipes.quantityPerUnit', { unit: r.unitName || '—' }) }}</th>
+                        <th class="sticky top-0 z-10 bg-gray-50 px-4 py-3 border-b border-gray-200 w-32 text-end">{{ t('lines.cost') }}</th>
+                        <th class="sticky top-0 z-10 bg-gray-50 px-4 py-3 border-b border-gray-200 w-32 text-end">{{ t('lines.totalCost') }}</th>
+                        <th class="sticky top-0 z-10 bg-gray-50 px-4 py-3 border-b border-gray-200 text-center">{{ t('common.action') }}</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @for (row of rows(); track row.key) {
+                    <tr class="border-b border-gray-100 hover:bg-gray-50 transition-colors">
+                        <!-- Product: typed or scanned ("barcode - name") -->
+                        <td class="px-4 py-3">
+                            <input type="text" [value]="displayName(row)" list="recipeMaterialList"
+                                (input)="onRowInput(row, $any($event.target).value)"
+                                (keydown.enter)="$event.preventDefault(); onRowEnter(row, $any($event.target).value)"
+                                (focus)="rowQuery.set('')"
+                                [placeholder]="t('lines.productSearchPlaceholder')"
+                                class="w-full bg-transparent border-0 focus:ring-2 focus:ring-blue-500 rounded p-1" autocomplete="off" />
+                        </td>
+                        <td class="px-4 py-3 text-sm text-gray-600">{{ row.unitName || '—' }}</td>
+                        <td class="px-4 py-3 text-end">
+                            <input type="number" min="0" step="0.001" [value]="row.quantity" (input)="setQuantity(row.key, $any($event.target).value)"
+                                [disabled]="row.materialId === null"
+                                class="w-full border-b border-gray-200 focus:border-blue-500 text-end font-mono outline-none px-1 disabled:bg-gray-100 disabled:text-gray-400"
+                                [class.border-red-500]="row.materialId !== null && !(row.quantity > 0)">
+                        </td>
+                        <td class="px-4 py-3 text-end font-mono text-gray-500">{{ row.materialId === null ? '' : (row.unitCost | price:'cost') }}</td>
+                        <td class="px-4 py-3 text-end font-mono text-gray-500">{{ row.materialId === null ? '' : ((row.quantity * row.unitCost) | price:'cost') }}</td>
+                        <td class="px-4 py-3 text-center">
+                            <button type="button" (click)="removeRow(row.key)" [title]="t('common.remove')"
+                                class="text-red-400 hover:text-red-600 transition-colors"><i class="fas fa-trash"></i></button>
+                        </td>
+                    </tr>
+                    }
+                </tbody>
+            </table>
+            <datalist id="recipeMaterialList">
+                @for (p of suggestions(); track p.productId) {
+                <option [value]="p.unitBarcode + ' - ' + p.productName">{{ p.productCode || '' }}</option>
+                }
+            </datalist>
+        </div>
+
+        <!-- Footer -->
+        <div class="p-4 bg-gray-50 border-t border-gray-200 flex flex-col md:flex-row justify-between items-center gap-4 text-sm">
+            <p class="text-xs text-gray-500 max-w-2xl">{{ t('recipes.materialsHint') }}</p>
+            <div class="text-gray-600 tracking-tighter whitespace-nowrap">
+                {{ t('recipes.estimatedCost', { unit: r.unitName || '—' }) }}:
+                <span class="text-gray-900 font-semibold ms-2 font-mono">{{ unitCost() | price:'cost' }}</span>
+            </div>
+        </div>
+    </div>
+    }
+</div>
+</ng-container>

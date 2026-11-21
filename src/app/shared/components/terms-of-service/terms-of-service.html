@@ -1,0 +1,170 @@
+@if (isAr()) {
+    <article dir="rtl" lang="ar" class="max-w-3xl mx-auto px-4 py-8 text-slate-700 leading-8 text-[15px]">
+        <p class="mb-4 text-sm" dir="ltr" lang="en"><button type="button" (click)="show('en')" class="text-blue-700 underline">English</button></p>
+        <header class="mb-6 border-b border-slate-200 pb-4">
+            <h1 class="text-2xl font-bold text-slate-900">شروط الاستخدام</h1>
+            <p class="text-sm text-slate-500 mt-1">{{ companyName() }} · آخر تحديث: {{ updated }}</p>
+        </header>
+
+        <p class="mb-6">
+            هذه الشروط بينك وبين <b>{{ companyName() }}</b> («نحن»). باستخدامك المتجر أو إنشاء حساب أو تقديم طلب أو حجز موعد
+            فإنك توافق عليها. يُرجى قراءتها مع <a routerLink="/privacy" class="text-blue-700 underline">سياسة الخصوصية</a>.
+        </p>
+
+        <section class="mb-6">
+            <h2 class="text-lg font-bold text-slate-900 mb-2">١. استخدام المتجر</h2>
+            <ul class="list-disc ps-6 space-y-1">
+                <li>تستخدم المتجر لأغراض مشروعة فقط.</li>
+                <li>يُمنع: محاولة اختراق المتجر أو تعطيله، وتقديم طلبات أو حجوزات وهمية، وإساءة استخدام العروض أو نقاط الولاء، ونشر محتوى مسيء أو مخالف للقانون.</li>
+                <li>نحرص على دقة الأسعار والصور والكميات المتوفرة. إذا ظهر خطأ واضح في سعر أو توفّر منتج بعد طلبك، نتواصل معك، ولك أن تُكمل الطلب بالسعر الصحيح أو تلغيه دون أي رسوم.</li>
+            </ul>
+        </section>
+
+        <section class="mb-6">
+            <h2 class="text-lg font-bold text-slate-900 mb-2">٢. الحساب</h2>
+            <ul class="list-disc ps-6 space-y-1">
+                <li>تُدخل بيانات صحيحة (الاسم والبريد والهاتف والعنوان) وتحدّثها عند تغيّرها.</li>
+                <li>أنت مسؤول عن سرّية كلمة المرور وعن كل ما يتم من خلال حسابك. أبلغنا فورًا إذا اشتبهت في استخدام غير مصرّح به.</li>
+                <li>يحق لنا تعليق الحساب أو إغلاقه عند مخالفة هذه الشروط، مع إبلاغك بالسبب.</li>
+            </ul>
+        </section>
+
+        <section class="mb-6">
+            <h2 class="text-lg font-bold text-slate-900 mb-2">٣. الطلبات والدفع والإلغاء</h2>
+            <ul class="list-disc ps-6 space-y-1">
+                <li><b>الطلب:</b> يُعتمد عند تأكيده وظهور رقمه لك، ويخضع لتوفّر الكمية.</li>
+                <li><b>الأسعار:</b> بالدينار الكويتي، وتظهر الضريبة (إن وُجدت) ورسوم التوصيل قبل تأكيد الطلب.</li>
+                <li><b>الدفع:</b> بإحدى الطرق المعروضة عند إتمام الطلب، ومنها الدفع عند الاستلام، والدفع بالنقاط لأعضاء برنامج الولاء. لا نطّلع على أرقام البطاقات المصرفية ولا نحفظها.</li>
+                <li><b>إلغاء الطلب:</b> تواصل معنا قبل خروج الطلب للتوصيل لإلغائه دون رسوم.</li>
+                <li><b>الإرجاع والاستبدال:</b> وفق سياسة الإرجاع لدينا، ودون إخلال بحقوقك التي يكفلها قانون حماية المستهلك في دولة الكويت.</li>
+                <li><b>المواعيد:</b> يمكنك إلغاء الحجز من حسابك حتى المدة المحددة قبل موعده (تظهر لك عند الإلغاء)، وبعدها يُرجى الاتصال بنا.</li>
+                <li><b>نقاط الولاء:</b> ليست لها قيمة نقدية ولا تُحوَّل إلى غيرك، وتخضع لقواعد البرنامج المعلنة.</li>
+            </ul>
+        </section>
+
+        <section class="mb-6">
+            <h2 class="text-lg font-bold text-slate-900 mb-2">٤. الملكية الفكرية</h2>
+            <ul class="list-disc ps-6 space-y-1">
+                <li>محتوى المتجر من شعار وصور ونصوص وتصميم مملوك لنا أو مرخّص لنا، ولا يجوز نسخه أو استخدامه تجاريًا دون إذن مكتوب.</li>
+                <li>عند نشر تقييم لمنتج فإنك تمنحنا حق عرضه في المتجر، وتبقى مسؤولًا عن محتواه، ويحق لنا حذف المسيء أو المخالف منه.</li>
+            </ul>
+        </section>
+
+        <section class="mb-6">
+            <h2 class="text-lg font-bold text-slate-900 mb-2">٥. حدود المسؤولية</h2>
+            <ul class="list-disc ps-6 space-y-1">
+                <li>نبذل عناية معقولة لتوفير المتجر دون انقطاع، لكننا لا نضمن خلوّه التام من الأعطال.</li>
+                <li>لا نتحمّل الأضرار غير المباشرة، ولا ما ينشأ عن إدخال بيانات خاطئة، أو سوء استخدام حسابك، أو أعطال الإنترنت والجهات الخارجية، أو الظروف القاهرة.</li>
+                <li>لا تتجاوز مسؤوليتنا عن أي طلب المبلغ الذي دفعته عن ذلك الطلب.</li>
+                <li>لا يُعفى أحد من المسؤولية عن الغش أو الخطأ الجسيم، ولا عمّا لا يجوز الإعفاء منه بموجب القانون الكويتي.</li>
+            </ul>
+        </section>
+
+        <section class="mb-6">
+            <h2 class="text-lg font-bold text-slate-900 mb-2">٦. القانون الواجب التطبيق</h2>
+            <ul class="list-disc ps-6 space-y-1">
+                <li>تخضع هذه الشروط لقوانين دولة الكويت وتُفسَّر وفقًا لها.</li>
+                <li>نسعى أولًا إلى حلّ أي خلاف وديًّا، فإن تعذّر ذلك خلال 30 يومًا من إشعارنا به، تختص محاكم دولة الكويت بالنظر فيه.</li>
+            </ul>
+        </section>
+
+        <section class="mb-2">
+            <h2 class="text-lg font-bold text-slate-900 mb-2">٧. أحكام عامة والتواصل</h2>
+            <ul class="list-disc ps-6 space-y-1">
+                <li>قد نعدّل هذه الشروط ونغيّر تاريخ «آخر تحديث» أعلاه، ولا تسري التعديلات على الطلبات التي سبقتها.</li>
+                <li>بطلان أي بند لا يُبطل بقية الشروط.</li>
+                <li>للاستفسار: <b>{{ companyName() }}</b>
+                    @if (email()) { — البريد: <a [href]="'mailto:' + email()" class="text-blue-700 underline" dir="ltr">{{ email() }}</a> }
+                    @if (phone()) { — الهاتف: <a [href]="'tel:' + phone()" class="text-blue-700 underline" dir="ltr">{{ phone() }}</a> }
+                </li>
+            </ul>
+        </section>
+
+        <p class="mt-8 text-sm"><a routerLink="/" class="text-blue-700 underline">العودة إلى الصفحة الرئيسية</a></p>
+    </article>
+} @else {
+    <article dir="ltr" lang="en" class="max-w-3xl mx-auto px-4 py-8 text-slate-700 leading-7 text-[15px]">
+        <p class="mb-4 text-sm" dir="rtl" lang="ar"><button type="button" (click)="show('ar')" class="text-blue-700 underline">العربية</button></p>
+        <header class="mb-6 border-b border-slate-200 pb-4">
+            <h1 class="text-2xl font-bold text-slate-900">Terms of service</h1>
+            <p class="text-sm text-slate-500 mt-1">{{ companyNameEn() }} · Last updated: {{ updatedEn }}</p>
+        </header>
+
+        <p class="mb-3 text-sm text-slate-500 italic">This is an English translation. If it differs from the Arabic text, the Arabic text prevails.</p>
+        <p class="mb-6">
+            These terms are between you and <b>{{ companyNameEn() }}</b> ("we"). By using the store, creating an account, placing an
+            order or booking an appointment you agree to them. Please read them together with the <a routerLink="/privacy" class="text-blue-700 underline">privacy policy</a>.
+        </p>
+
+        <section class="mb-6">
+            <h2 class="text-lg font-bold text-slate-900 mb-2">1. Using the store</h2>
+            <ul class="list-disc ps-6 space-y-1">
+                <li>You use the store for lawful purposes only.</li>
+                <li>Not allowed: trying to break into or disrupt the store, placing fake orders or bookings, misusing offers or loyalty points, and posting offensive or unlawful content.</li>
+                <li>We take care that prices, pictures and available quantities are correct. If an obvious error in a price or in availability appears after you order, we will contact you, and you may complete the order at the correct price or cancel it free of charge.</li>
+            </ul>
+        </section>
+
+        <section class="mb-6">
+            <h2 class="text-lg font-bold text-slate-900 mb-2">2. Your account</h2>
+            <ul class="list-disc ps-6 space-y-1">
+                <li>You give correct details (name, e-mail, phone and address) and keep them up to date.</li>
+                <li>You are responsible for keeping your password secret and for everything done through your account. Tell us at once if you suspect unauthorised use.</li>
+                <li>We may suspend or close an account that breaks these terms, and we will tell you why.</li>
+            </ul>
+        </section>
+
+        <section class="mb-6">
+            <h2 class="text-lg font-bold text-slate-900 mb-2">3. Orders, payment and cancellation</h2>
+            <ul class="list-disc ps-6 space-y-1">
+                <li><b>Orders:</b> an order is accepted once it is confirmed and its number is shown to you, subject to available stock.</li>
+                <li><b>Prices:</b> in Kuwaiti dinars. Tax (if any) and the delivery charge are shown before you confirm the order.</li>
+                <li><b>Payment:</b> by one of the methods offered at checkout, including cash on delivery, and points for loyalty members. We never see or store bank card numbers.</li>
+                <li><b>Cancelling an order:</b> contact us before the order leaves for delivery to cancel it free of charge.</li>
+                <li><b>Returns and exchanges:</b> under our returns policy, without prejudice to your rights under Kuwait's consumer protection law.</li>
+                <li><b>Appointments:</b> you can cancel a booking from your account up to the set time before it (shown to you when you cancel); after that, please call us.</li>
+                <li><b>Loyalty points:</b> have no cash value, cannot be transferred to anyone else, and follow the published programme rules.</li>
+            </ul>
+        </section>
+
+        <section class="mb-6">
+            <h2 class="text-lg font-bold text-slate-900 mb-2">4. Intellectual property</h2>
+            <ul class="list-disc ps-6 space-y-1">
+                <li>The store's content, including the logo, pictures, texts and design, is owned by or licensed to us, and may not be copied or used commercially without written permission.</li>
+                <li>When you post a product review you allow us to show it in the store. You remain responsible for its content, and we may remove anything offensive or unlawful.</li>
+            </ul>
+        </section>
+
+        <section class="mb-6">
+            <h2 class="text-lg font-bold text-slate-900 mb-2">5. Limitation of liability</h2>
+            <ul class="list-disc ps-6 space-y-1">
+                <li>We take reasonable care to keep the store available, but we do not guarantee it will be completely free of faults.</li>
+                <li>We are not liable for indirect damage, or for anything caused by wrong details, misuse of your account, internet or third-party failures, or force majeure.</li>
+                <li>Our liability for any order does not exceed the amount you paid for that order.</li>
+                <li>Nothing excludes liability for fraud or gross negligence, or any liability that cannot be excluded under Kuwaiti law.</li>
+            </ul>
+        </section>
+
+        <section class="mb-6">
+            <h2 class="text-lg font-bold text-slate-900 mb-2">6. Governing law</h2>
+            <ul class="list-disc ps-6 space-y-1">
+                <li>These terms are governed by and interpreted under the laws of the State of Kuwait.</li>
+                <li>We first try to settle any dispute amicably. If that fails within 30 days of you notifying us, the courts of the State of Kuwait have jurisdiction.</li>
+            </ul>
+        </section>
+
+        <section class="mb-2">
+            <h2 class="text-lg font-bold text-slate-900 mb-2">7. General terms and contact</h2>
+            <ul class="list-disc ps-6 space-y-1">
+                <li>We may change these terms and update the "last updated" date above. Changes do not apply to orders placed before them.</li>
+                <li>If any term is invalid, the rest of the terms remain in force.</li>
+                <li>Questions: <b>{{ companyNameEn() }}</b>
+                    @if (email()) { — e-mail: <a [href]="'mailto:' + email()" class="text-blue-700 underline">{{ email() }}</a> }
+                    @if (phone()) { — phone: <a [href]="'tel:' + phone()" class="text-blue-700 underline">{{ phone() }}</a> }
+                </li>
+            </ul>
+        </section>
+
+        <p class="mt-8 text-sm"><a routerLink="/" class="text-blue-700 underline">Back to the home page</a></p>
+    </article>
+}

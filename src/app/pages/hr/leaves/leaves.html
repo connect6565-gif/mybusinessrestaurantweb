@@ -1,0 +1,111 @@
+<ng-container *transloco="let t">
+<div class="min-h-screen bg-gray-50 p-2 space-y-2">
+
+    <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-3">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+            <div>
+                <h1 class="text-2xl font-bold text-gray-800">{{ sickOnly ? t('hr.leaves.sickTitle') : t('hr.leaves.title') }}
+                    @if (pendingCount() > 0) { <span class="ms-2 align-middle text-xs font-semibold text-amber-800 bg-amber-100 rounded px-2 py-0.5">{{ t('hr.leaves.pendingCount', { n: pendingCount() }) }}</span> }
+                </h1>
+                <p class="text-xs text-gray-500 max-w-3xl">{{ sickOnly ? t('hr.leaves.sickSubtitle') : t('hr.leaves.subtitle') }}</p>
+            </div>
+            <div class="flex items-center">
+                <button type="button" (click)="openNew()" class="toolbar-btn" [title]="t('hr.leaves.new')"><i class="fas fa-plus"></i></button>
+                <app-toolbar-back />
+            </div>
+        </div>
+    </div>
+
+    <div class="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
+        <form class="p-3 border-b flex flex-wrap items-end gap-2 text-sm" (submit)="$event.preventDefault(); search()">
+            <label class="flex flex-col gap-1"><span class="text-gray-600">{{ t('common.dateFrom') }}</span>
+                <app-date-input inputClass="border rounded-lg !px-2 py-1.5" [value]="dateFrom()" (valueChange)="dateFrom.set($event)" /></label>
+            <label class="flex flex-col gap-1"><span class="text-gray-600">{{ t('common.dateTo') }}</span>
+                <app-date-input inputClass="border rounded-lg !px-2 py-1.5" [value]="dateTo()" (valueChange)="dateTo.set($event)" /></label>
+            <label class="flex flex-col gap-1"><span class="text-gray-600">{{ t('hr.employee') }}</span>
+                <app-search-select class="block min-w-56" [selected]="employeeId()" (picked)="employeeId.set($event)"
+                    [options]="employees() | searchOptions:'employeeId':'name':'employeeCode'" [noneLabel]="t('common.all')" [placeholder]="t('common.all')" [noResultsText]="t('common.noResults')" /></label>
+            @if (!sickOnly) {
+            <label class="flex flex-col gap-1"><span class="text-gray-600">{{ t('hr.leaveType') }}</span>
+                <select class="border rounded-lg px-2 py-1.5" (change)="leaveTypeId.set(+$any($event.target).value || null)">
+                    <option value="">{{ t('common.all') }}</option>
+                    @for (lt of types(); track lt.id) { <option [value]="lt.id">{{ lt.name }}</option> }
+                </select></label>
+            }
+            <label class="flex flex-col gap-1"><span class="text-gray-600">{{ t('common.status') }}</span>
+                <select class="border rounded-lg px-2 py-1.5" (change)="statusId.set(+$any($event.target).value || null)">
+                    <option value="">{{ t('common.all') }}</option>
+                    @for (s of [1, 2, 3, 4]; track s) { <option [value]="s">{{ t('hr.leaveStatus.' + s) }}</option> }
+                </select></label>
+            <button type="submit" class="bg-blue-600 text-white px-4 py-1.5 rounded-lg font-semibold hover:bg-blue-700">
+                <i class="fa-solid fa-magnifying-glass me-1"></i>{{ t('common.search') }}</button>
+        </form>
+
+        <div class="overflow-x-auto">
+            <table class="w-full text-sm text-start">
+                <thead class="text-xs font-semibold text-gray-600 uppercase bg-gray-50">
+                    <tr class="border-b">
+                        <th class="px-3 py-2">{{ t('hr.employee') }}</th>
+                        <th class="px-3 py-2">{{ t('hr.leaveType') }}</th>
+                        <th class="px-3 py-2">{{ t('hr.leaves.from') }}</th>
+                        <th class="px-3 py-2">{{ t('hr.leaves.to') }}</th>
+                        <th class="px-3 py-2 text-end">{{ t('hr.leaves.days') }}</th>
+                        <th class="px-3 py-2">{{ t('hr.leaves.reason') }}</th>
+                        <th class="px-3 py-2">{{ t('common.status') }}</th>
+                        <th class="px-3 py-2">{{ t('hr.leaves.decidedBy') }}</th>
+                        <th class="px-3 py-2 text-center w-36">{{ t('common.actions') }}</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @for (l of rows(); track l.leaveRequestId) {
+                    <tr class="border-b border-gray-100 hover:bg-gray-50">
+                        <td class="px-3 py-2"><span class="font-mono text-xs text-gray-500">{{ l.employeeCode }}</span> {{ l.employeeName }}</td>
+                        <td class="px-3 py-2">{{ l.typeName }} @if (l.payPercent < 100) { <span class="text-xs text-amber-700">({{ t('hr.leaves.paidPercent', { p: l.payPercent }) }})</span> }</td>
+                        <td class="px-3 py-2">{{ l.fromDate | date:'dd-MM-yyyy' }}</td>
+                        <td class="px-3 py-2">{{ l.toDate | date:'dd-MM-yyyy' }}</td>
+                        <td class="px-3 py-2 text-end font-mono">{{ l.days | number:'1.0-2' }}</td>
+                        <td class="px-3 py-2 text-gray-600">{{ l.reason || '' }}</td>
+                        <td class="px-3 py-2"><span class="text-xs font-semibold rounded px-2 py-0.5" [class]="statusClass(l.statusId)">{{ t('hr.leaveStatus.' + l.statusId) }}</span></td>
+                        <td class="px-3 py-2 text-xs text-gray-500">{{ l.decidedByName || '' }} @if (l.decisionNote) { <span class="block italic">{{ l.decisionNote }}</span> }</td>
+                        <td class="px-3 py-2">
+                            <div class="flex items-center justify-center gap-3 whitespace-nowrap">
+                                <button type="button" (click)="open(l)" class="text-blue-700 hover:text-blue-900" [title]="t(l.statusId === 1 ? 'common.edit' : 'hr.leaves.open')"><i class="fa" [class.fa-edit]="l.statusId === 1" [class.fa-eye]="l.statusId !== 1"></i></button>
+                                @if (l.statusId === 2) {
+                                <button type="button" (click)="unapprove(l)" [disabled]="busyId() !== null" class="text-gray-500 hover:text-amber-700" [title]="t('hr.leaves.unapprove')"><i class="fa-solid fa-rotate-left"></i></button>
+                                }
+                                @if (l.statusId === 1) {
+                                <button type="button" (click)="decide(l, true)" [disabled]="busyId() !== null" class="text-gray-500 hover:text-green-700" [title]="t('common.approve')"><i class="fas fa-check-circle"></i></button>
+                                <button type="button" (click)="decide(l, false)" [disabled]="busyId() !== null" class="text-gray-500 hover:text-red-600" [title]="t('hr.leaves.reject')"><i class="fas fa-times-circle"></i></button>
+                                }
+                                @if (l.statusId === 1 || l.statusId === 2) {
+                                <button type="button" (click)="cancel(l)" [disabled]="busyId() !== null" class="text-gray-500 hover:text-red-600" [title]="t('common.cancel')"><i class="fas fa-ban"></i></button>
+                                }
+                                @if (busyId() === l.leaveRequestId) { <i class="fa-solid fa-spinner fa-spin text-gray-400"></i> }
+                            </div>
+                        </td>
+                    </tr>
+                    } @empty {
+                    <tr><td colspan="9" class="px-3 py-6 text-center text-gray-400">{{ loading() ? t('common.loading') : t('common.noResults') }}</td></tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+        <app-pager [total]="leaves().length" [(page)]="page" [(pageSize)]="pageSize" />
+    </div>
+</div>
+
+<!-- Reject: the note -->
+@if (rejecting(); as r) {
+<div class="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4" (click)="rejecting.set(null)">
+    <div class="bg-white rounded-xl shadow-xl w-full max-w-md p-4 space-y-3 text-sm" (click)="$event.stopPropagation()">
+        <h2 class="text-lg font-bold text-gray-800"><i class="fas fa-times-circle me-2 text-red-500"></i>{{ t('hr.leaves.reject') }} · {{ r.leave.employeeName }}</h2>
+        <label class="flex flex-col gap-1"><span class="font-semibold text-gray-700">{{ t('hr.leaves.rejectReason') }}</span>
+            <input type="text" maxlength="500" class="border rounded-lg !px-3 py-2" [value]="r.note" (input)="rejecting.set({ leave: r.leave, note: $any($event.target).value })" (keydown.enter)="reject()"></label>
+        <div class="flex justify-end gap-2">
+            <button type="button" (click)="rejecting.set(null)" class="px-4 py-2 rounded-lg border hover:bg-gray-50">{{ t('common.close') }}</button>
+            <button type="button" (click)="reject()" class="px-4 py-2 rounded-lg bg-red-600 text-white font-semibold hover:bg-red-700">{{ t('hr.leaves.reject') }}</button>
+        </div>
+    </div>
+</div>
+}
+</ng-container>

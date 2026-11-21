@@ -1,0 +1,133 @@
+<ng-container *transloco="let t">
+<div class="min-h-screen bg-gray-50 p-2 space-y-2">
+    <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-3">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+            <div>
+                <h1 class="text-2xl font-bold text-gray-800">{{ t('posTerminals.title') }}</h1>
+                <p class="text-xs text-gray-500 max-w-4xl">{{ t('posTerminals.subtitle') }}</p>
+            </div>
+            <div class="flex items-center gap-2">
+                <button type="button" (click)="openNew()" class="toolbar-btn" [title]="t('posTerminals.new')"><i class="fas fa-plus"></i></button>
+                <app-toolbar-back />
+            </div>
+        </div>
+    </div>
+
+    <div class="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
+        <div class="p-3 border-b flex flex-wrap items-end gap-2 text-sm">
+            <label class="flex flex-col gap-1"><span class="text-gray-600">{{ t('common.location') }}</span>
+                <app-search-select class="block min-w-48" [selected]="locationId()" (picked)="locationId.set($event)"
+                    [options]="locations() | searchOptions:'locationId':'locationName'" [noneLabel]="t('common.all')" [placeholder]="t('common.all')" [noResultsText]="t('common.noResults')" /></label>
+        </div>
+        <div class="overflow-x-auto">
+            <table class="w-full text-sm text-start">
+                <thead class="text-xs font-semibold text-gray-600 uppercase bg-gray-50">
+                    <tr class="border-b">
+                        <th class="px-3 py-2">{{ t('posTerminals.code') }}</th>
+                        <th class="px-3 py-2">{{ t('posTerminals.name') }}</th>
+                        <th class="px-3 py-2 text-center">{{ t('posTerminals.webTerminal') }}</th>
+                        <th class="px-3 py-2">{{ t('common.location') }}</th>
+                        <th class="px-3 py-2">{{ t('posTerminals.linkedPc') }}</th>
+                        <th class="px-3 py-2">{{ t('posTerminals.lastSeen') }}</th>
+                        <th class="px-3 py-2 text-end">{{ t('posTerminals.openSales') }}</th>
+                        <th class="px-3 py-2">{{ t('common.status') }}</th>
+                        <th class="px-3 py-2 text-center w-40">{{ t('common.actions') }}</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @for (x of shown(); track x.terminalId) {
+                    <tr class="border-b border-gray-100 hover:bg-gray-50 align-top" [class.bg-blue-50]="x.isVirtual">
+                        <td class="px-3 py-2 font-mono font-bold" dir="ltr">{{ x.code }}</td>
+                        <td class="px-3 py-2">{{ x.name || '—' }}@if (x.paperWidthMm === 58) { <span class="ms-1 text-[11px] text-gray-500">58 mm</span> }</td>
+                        <td class="px-3 py-2 text-center">
+                            @if (x.isVirtual) { <i class="fa-solid fa-circle-check text-blue-600" [title]="t('posTerminals.webTerminalHint')"></i> }
+                            @else { <i class="fa-solid fa-mobile-screen text-gray-400" [title]="t('posTerminals.appTerminal')"></i> }</td>
+                        <td class="px-3 py-2">{{ x.locationName }}</td>
+                        <td class="px-3 py-2">
+                            @if (x.isVirtual) {
+                            <span class="text-gray-600">{{ t('posTerminals.webTerminalDevices') }}</span>
+                            } @else if (x.deviceId) {
+                            <div><i class="{{ platformIcon(x.platform) }} me-1 text-gray-500"></i>{{ x.deviceName || t('posTerminals.unnamedPc') }}</div>
+                            <div class="text-[11px] text-gray-400">{{ t('posTerminals.registeredBy', { name: x.registeredByName || '—', at: (x.registeredAt | date:'dd-MM-yyyy HH:mm') }) }}</div>
+                            } @else {
+                            <span class="text-amber-700 font-semibold">{{ t('posTerminals.noPc') }}</span>
+                            }
+                        </td>
+                        <td class="px-3 py-2 text-xs">@if (x.lastSeenAt) { {{ x.lastSeenAt | date:'dd-MM-yyyy HH:mm' }}<div class="text-gray-400">{{ x.lastSeenByName }}</div> }</td>
+                        <td class="px-3 py-2 text-end font-mono">{{ x.openSales || '' }}</td>
+                        <td class="px-3 py-2"><span class="text-xs font-semibold rounded-full px-2 py-0.5" [class]="x.isActive ? 'bg-emerald-100 text-emerald-800' : 'bg-gray-200 text-gray-600'">{{ x.isActive ? t('common.active') : t('posTerminals.inactive') }}</span></td>
+                        <td class="px-3 py-2">
+                            <div class="flex items-center justify-center gap-3 whitespace-nowrap">
+                                <button type="button" (click)="edit(x)" class="text-blue-700 hover:text-blue-900" [title]="t('common.edit')"><i class="fa fa-edit"></i></button>
+                                @if (x.deviceId) {
+                                <button type="button" (click)="unlink(x)" [disabled]="busy()" class="text-gray-500 hover:text-red-600" [title]="t('posTerminals.unlink')"><i class="fa-solid fa-link-slash"></i></button>
+                                }
+                                @if (!x.isUsed) {
+                                <button type="button" (click)="remove(x)" [disabled]="busy()" class="text-gray-500 hover:text-red-600" [title]="t('common.delete')"><i class="fa-solid fa-trash"></i></button>
+                                }
+                            </div>
+                        </td>
+                    </tr>
+                    } @empty {
+                    <tr><td colspan="9" class="px-3 py-6 text-center text-gray-400">{{ loading() ? t('common.loading') : t('posTerminals.none') }}</td></tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+        <p class="px-4 py-2 text-xs text-gray-500 border-t">{{ t('posTerminals.howTo') }}</p>
+    </div>
+</div>
+
+@if (form(); as f) {
+<div class="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4" (click)="form.set(null)">
+    <div class="bg-white rounded-xl shadow-xl w-full max-w-2xl p-4 space-y-3 text-sm max-h-[92vh] overflow-y-auto" (click)="$event.stopPropagation()">
+        <div class="flex items-center justify-between">
+            <h2 class="text-lg font-bold text-gray-800">{{ f.terminalId ? t('posTerminals.editTitle', { code: f.code }) : t('posTerminals.new') }}</h2>
+            <button type="button" (click)="form.set(null)" class="text-gray-400 hover:text-gray-700" [title]="t('common.close')"><i class="fa-solid fa-xmark text-lg"></i></button>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <label class="flex flex-col gap-1"><span class="font-semibold text-gray-700">{{ t('posTerminals.code') }}</span>
+                <input type="text" dir="ltr" maxlength="8" class="border rounded-lg px-2 py-1.5 font-mono uppercase" [value]="f.code" (input)="patch({ code: $any($event.target).value })">
+                <span class="text-[11px] text-gray-500">{{ t('posTerminals.codeHint') }}</span></label>
+            <label class="flex flex-col gap-1"><span class="font-semibold text-gray-700">{{ t('posTerminals.nameEn') }}</span>
+                <input type="text" dir="ltr" maxlength="100" class="border rounded-lg px-2 py-1.5" [value]="f.nameEn ?? ''" (input)="patch({ nameEn: $any($event.target).value })"></label>
+            <label class="flex flex-col gap-1"><span class="font-semibold text-gray-700">{{ t('posTerminals.nameAr') }}</span>
+                <input type="text" dir="rtl" maxlength="100" class="border rounded-lg px-2 py-1.5" [value]="f.nameAr ?? ''" (input)="patch({ nameAr: $any($event.target).value })"></label>
+            <label class="flex flex-col gap-1 sm:col-span-2"><span class="font-semibold text-gray-700">{{ t('common.location') }}</span>
+                <app-search-select class="block" [selected]="f.locationId || null" (picked)="patch({ locationId: $event ?? 0 })" [disabled]="isSavedWeb(f)"
+                    [options]="locations() | searchOptions:'locationId':'locationName'" [noneLabel]="'—'" [placeholder]="t('common.selectLocation')" [noResultsText]="t('common.noResults')" /></label>
+            <label class="flex items-center gap-2 pt-6"><input type="checkbox" class="w-4" [checked]="f.isActive" (change)="patch({ isActive: $any($event.target).checked })">{{ t('common.active') }}</label>
+            <label class="flex items-center gap-2 sm:col-span-3 text-gray-700" [title]="t('posTerminals.webTerminalHint')">
+                <input type="checkbox" class="w-4" [checked]="!!f.isVirtual" (change)="patch({ isVirtual: $any($event.target).checked })">{{ t('posTerminals.webTerminalFlag') }}
+                <span class="text-[11px] text-gray-500">{{ f.isVirtual ? t('posTerminals.webTerminalSwitch') : t('posTerminals.appTerminalHint') }}</span></label>
+        </div>
+
+        <h3 class="font-bold text-gray-700 uppercase text-xs tracking-wider pt-2 border-t">{{ t('posTerminals.receipt') }}</h3>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <label class="flex flex-col gap-1"><span class="font-semibold text-gray-700">{{ t('posTerminals.receiptHeader') }}</span>
+                <textarea rows="3" maxlength="500" class="border rounded-lg px-2 py-1.5" [placeholder]="t('posTerminals.receiptHeaderHint')" [value]="f.receiptHeader ?? ''" (input)="patch({ receiptHeader: $any($event.target).value })"></textarea></label>
+            <label class="flex flex-col gap-1"><span class="font-semibold text-gray-700">{{ t('posTerminals.receiptFooter') }}</span>
+                <textarea rows="3" maxlength="500" class="border rounded-lg px-2 py-1.5" [placeholder]="t('posTerminals.receiptFooterHint')" [value]="f.receiptFooter ?? ''" (input)="patch({ receiptFooter: $any($event.target).value })"></textarea></label>
+            <div class="flex flex-col gap-1"><span class="font-semibold text-gray-700">{{ t('posTerminals.paper') }}</span>
+                <div class="inline-flex rounded-lg border overflow-hidden w-fit">
+                    @for (w of [80, 58]; track w) {
+                    <button type="button" class="px-4 py-1.5 font-semibold" [class]="f.paperWidthMm === w ? 'bg-blue-600 text-white' : 'bg-white text-gray-600 hover:bg-gray-50'" (click)="patch({ paperWidthMm: w })">{{ w }} mm</button>
+                    }
+                </div></div>
+            <label class="flex items-center gap-2 pt-6"><input type="checkbox" class="w-4" [checked]="f.autoPrint" (change)="patch({ autoPrint: $any($event.target).checked })">{{ t('posTerminals.autoPrint') }}</label>
+            <label class="flex flex-col gap-1"><span class="font-semibold text-gray-700">{{ t('posTerminals.defaultCustomer') }}</span>
+                <app-search-select class="block" [selected]="f.defaultCustomerId" (picked)="patch({ defaultCustomerId: $event })"
+                    [options]="customers() | searchOptions:'customerId':'customerName':'phone'" [noneLabel]="t('posTerminals.walkIn')" [placeholder]="t('posTerminals.walkIn')" [noResultsText]="t('common.noResults')" /></label>
+            <label class="flex flex-col gap-1"><span class="font-semibold text-gray-700">{{ t('posTerminals.printer') }}</span>
+                <input type="text" maxlength="200" class="border rounded-lg px-2 py-1.5" [placeholder]="t('posTerminals.printerHint')" [value]="f.printerName ?? ''" (input)="patch({ printerName: $any($event.target).value })"></label>
+            <label class="flex flex-col gap-1 sm:col-span-2"><span class="font-semibold text-gray-700">{{ t('common.note') }}</span>
+                <input type="text" maxlength="300" class="border rounded-lg px-2 py-1.5" [value]="f.notes ?? ''" (input)="patch({ notes: $any($event.target).value })"></label>
+        </div>
+        <div class="flex justify-end gap-2 pt-1">
+            <button type="button" (click)="form.set(null)" class="px-4 py-2 rounded-lg border hover:bg-gray-50">{{ t('common.cancel') }}</button>
+            <button type="button" (click)="save()" [disabled]="busy()" class="px-4 py-2 rounded-lg bg-blue-600 text-white font-semibold hover:bg-blue-700"><i class="fas fa-save me-1"></i>{{ t('common.save') }}</button>
+        </div>
+    </div>
+</div>
+}
+</ng-container>

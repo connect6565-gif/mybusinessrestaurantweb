@@ -1,0 +1,204 @@
+<ng-container *transloco="let t">
+<div class="min-h-screen bg-gray-50 p-2 space-y-2">
+
+    <!-- Title and toolbar -->
+    <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-3 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+            <div>
+                <h1 class="text-2xl font-bold text-gray-800">{{ t('offers.offerTitle') }}
+                    @if (isNew()) { <span class="ms-2 align-middle text-xs font-semibold text-amber-700 bg-amber-50 border border-amber-200 rounded px-2 py-0.5">{{ t('offers.newOffer') }}</span> }
+                    @if (isDirty()) { <span class="ms-2 align-middle text-xs font-semibold text-blue-700 bg-blue-50 border border-blue-200 rounded px-2 py-0.5">{{ t('offers.unsaved') }}</span> }
+                </h1>
+                <p class="text-xs text-gray-500 max-w-3xl">{{ t('offers.offerHint') }}</p>
+            </div>
+            <div class="flex justify-end">
+                <button type="button" (click)="newOffer()" class="toolbar-btn" [title]="t('offers.newOffer')"><i class="fas fa-plus"></i></button>
+                <button type="button" (click)="save()" class="toolbar-btn" [disabled]="isSaving() || loading()" [title]="t('common.save')">
+                    <i class="fas" [class.fa-save]="!isSaving()" [class.fa-spinner]="isSaving()" [class.fa-spin]="isSaving()"></i>
+                </button>
+                <button type="button" (click)="remove()" class="toolbar-btn" [disabled]="isNew() || (offer().timesUsed ?? 0) > 0"
+                    [title]="(offer().timesUsed ?? 0) > 0 ? t('offers.usedNoDelete') : t('common.delete')"><i class="fas fa-trash"></i></button>
+                <button type="button" (click)="backToList()" class="toolbar-btn" [title]="t('common.back')"><i class="fa-solid fa-arrow-right-to-bracket flip-rtl"></i></button>
+            </div>
+        </div>
+
+        @if (loading()) {
+        <p class="text-sm text-gray-400">{{ t('common.loading') }}</p>
+        } @else {
+        <!-- What it is -->
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-3 text-sm">
+            <label class="flex flex-col gap-1">
+                <span class="font-semibold text-gray-700">{{ t('offers.nameEn') }}</span>
+                <input type="text" dir="ltr" maxlength="150" [value]="offer().nameEn ?? ''" (input)="set('nameEn', $any($event.target).value)"  [style.border-color]="invalid('nameEn') ? '#ef4444' : null" [style.background-color]="invalid('nameEn') ? '#fef2f2' : null" class="w-full !px-3 py-2 border rounded-lg">
+            </label>
+            <label class="flex flex-col gap-1">
+                <span class="font-semibold text-gray-700">{{ t('offers.nameAr') }}</span>
+                <input type="text" dir="rtl" maxlength="150" [value]="offer().nameAr ?? ''" (input)="set('nameAr', $any($event.target).value)"  [style.border-color]="invalid('nameAr') ? '#ef4444' : null" [style.background-color]="invalid('nameAr') ? '#fef2f2' : null" class="w-full !px-3 py-2 border rounded-lg">
+            </label>
+            <label class="flex flex-col gap-1">
+                <span class="font-semibold text-gray-700">{{ t('offers.code') }}</span>
+                <input type="text" dir="ltr" maxlength="20" [value]="offer().code ?? ''" (input)="set('code', $any($event.target).value)" class="w-full !px-3 py-2 border rounded-lg font-mono">
+            </label>
+        </div>
+
+        <!-- The type: one card each -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
+            @for (type of types; track type) {
+            <button type="button" (click)="setType(type)"
+                class="text-start border rounded-lg p-3 transition-colors hover:border-green-400"
+                [class.border-green-600]="offer().offerType === type" [class.bg-emerald-50]="offer().offerType === type">
+                <div class="font-semibold text-gray-800 text-sm">
+                    <i class="fa-solid me-1 text-green-700"
+                        [class.fa-clone]="type === 'SAME'" [class.fa-gift]="type === 'OTHER'"
+                        [class.fa-layer-group]="type === 'MIX'" [class.fa-tags]="type === 'MULTI'"></i>
+                    {{ t('offers.types.' + type) }}
+                </div>
+                <div class="text-xs text-gray-500 mt-1">{{ t('offers.typeHints.' + type) }}</div>
+            </button>
+            }
+        </div>
+
+        <!-- The rule -->
+        <div class="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-3 text-sm items-end">
+            <label class="flex flex-col gap-1">
+                <span class="font-semibold text-gray-700">{{ isMulti() ? t('offers.multiQty') : t('offers.buyQty') }}</span>
+                <input type="number" min="1" step="1" [value]="offer().buyQty" (input)="setNumber('buyQty', $any($event.target).value)"  [style.border-color]="invalid('buyQty') ? '#ef4444' : null" [style.background-color]="invalid('buyQty') ? '#fef2f2' : null" class="w-full !px-3 py-2 border rounded-lg text-end font-mono">
+            </label>
+            @if (isMulti()) {
+            <label class="flex flex-col gap-1">
+                <span class="font-semibold text-gray-700">{{ t('offers.bundlePrice') }}</span>
+                <input type="number" min="0" step="0.001" [value]="offer().bundlePrice ?? ''" (input)="setBundle($any($event.target).value)"  [style.border-color]="invalid('bundlePrice') ? '#ef4444' : null" [style.background-color]="invalid('bundlePrice') ? '#fef2f2' : null" class="w-full !px-3 py-2 border rounded-lg text-end font-mono">
+            </label>
+            } @else {
+            <label class="flex flex-col gap-1">
+                <span class="font-semibold text-gray-700">{{ t('offers.getQty') }}</span>
+                <input type="number" min="1" step="1" [value]="offer().getQty" (input)="setNumber('getQty', $any($event.target).value)"  [style.border-color]="invalid('getQty') ? '#ef4444' : null" [style.background-color]="invalid('getQty') ? '#fef2f2' : null" class="w-full !px-3 py-2 border rounded-lg text-end font-mono">
+            </label>
+            <label class="flex items-center gap-2 py-2 font-semibold text-gray-700">
+                <input type="checkbox" class="w-4 h-4" [checked]="free()" (change)="setFree($any($event.target).checked)">
+                {{ t('offers.free') }}
+            </label>
+            @if (!free()) {
+            <label class="flex flex-col gap-1">
+                <span class="font-semibold text-gray-700">{{ t('offers.percentOff') }}</span>
+                <input type="number" min="1" max="99.999" step="0.5" [value]="offer().rewardPercent" (input)="setPercent($any($event.target).value)"  [style.border-color]="invalid('percent') ? '#ef4444' : null" [style.background-color]="invalid('percent') ? '#fef2f2' : null" class="w-full !px-3 py-2 border rounded-lg text-end font-mono">
+            </label>
+            }
+            }
+            <label class="flex flex-col gap-1">
+                <span class="font-semibold text-gray-700" [title]="t('offers.maxPerSaleHint')">{{ t('offers.maxPerSale') }}</span>
+                <input type="number" min="1" step="1" [value]="offer().maxPerSale ?? ''" (input)="setMax($any($event.target).value)" [placeholder]="t('offers.noLimit')" class="w-full !px-3 py-2 border rounded-lg text-end font-mono">
+            </label>
+            <label class="flex flex-col gap-1">
+                <span class="font-semibold text-gray-700" [title]="t('offers.priorityHint')">{{ t('offers.priority') }}</span>
+                <input type="number" step="1" [value]="offer().priority" (input)="setNumber('priority', $any($event.target).value)" class="w-full !px-3 py-2 border rounded-lg text-end font-mono">
+            </label>
+        </div>
+        <div class="text-sm rounded-lg bg-purple-50 border border-purple-200 text-purple-900 px-3 py-2">
+            <i class="fa-solid fa-gift me-1"></i>{{ summary() }}
+        </div>
+
+        <!-- When and where -->
+        <div class="grid grid-cols-2 md:grid-cols-4 gap-3 text-sm items-end">
+            <label class="flex flex-col gap-1">
+                <span class="font-semibold text-gray-700">{{ t('offers.startDate') }}</span>
+                <app-date-input inputClass="w-full !px-3 py-2 border rounded-lg" [value]="offer().startDate ?? ''" (valueChange)="setDate('startDate', $event)" />
+            </label>
+            <label class="flex flex-col gap-1">
+                <span class="font-semibold text-gray-700">{{ t('offers.endDate') }}</span>
+                <app-date-input [inputClass]="invalid('dates') ? 'w-full !px-3 py-2 border rounded-lg !border-red-500 !bg-red-50' : 'w-full !px-3 py-2 border rounded-lg'" [value]="offer().endDate ?? ''" (valueChange)="setDate('endDate', $event)" />
+            </label>
+            <label class="flex items-center gap-2 py-2 font-semibold text-gray-700">
+                <input type="checkbox" class="w-4 h-4" [checked]="offer().isActive" (change)="set('isActive', $any($event.target).checked)">
+                {{ t('common.active') }}
+            </label>
+            <label class="flex items-center gap-2 py-2 font-semibold text-gray-700">
+                <input type="checkbox" class="w-4 h-4" [checked]="offer().allLocations" (change)="set('allLocations', $any($event.target).checked)">
+                {{ t('offers.allLocations') }}
+            </label>
+        </div>
+        @if (!offer().allLocations) {
+        <div class="text-sm rounded-lg" [class.ring-2]="invalid('locations')" [class.ring-red-400]="invalid('locations')" [class.p-2]="invalid('locations')">
+            <span class="font-semibold text-gray-700">{{ t('offers.locations') }}</span>
+            <div class="mt-1 flex flex-wrap gap-2">
+                @for (l of locations(); track l.locationId) {
+                <label class="flex items-center gap-1.5 border rounded-lg px-2 py-1 cursor-pointer" [class.bg-emerald-50]="hasLocation(l.locationId)" [class.border-green-600]="hasLocation(l.locationId)">
+                    <input type="checkbox" [checked]="hasLocation(l.locationId)" (change)="toggleLocation(l.locationId, $any($event.target).checked)">
+                    {{ l.locationName }}
+                </label>
+                }
+            </div>
+        </div>
+        }
+        <label class="flex items-center gap-2 text-sm">
+            <span class="w-36 shrink-0 font-semibold text-gray-700">{{ t('common.note') }}</span>
+            <input type="text" maxlength="300" [value]="offer().note ?? ''" (input)="set('note', $any($event.target).value)" class="w-full !px-3 py-2 border rounded-lg">
+        </label>
+        }
+    </div>
+
+    @if (!loading()) {
+    <ng-container *ngTemplateOutlet="itemsCard; context: { role: 'B', rows: buyItems(), title: offer().offerType === 'OTHER' ? t('offers.buyItems') : t('offers.items'), bad: invalid('items') }" />
+    @if (offer().offerType === 'OTHER') {
+    <ng-container *ngTemplateOutlet="itemsCard; context: { role: 'G', rows: getItems(), title: t('offers.getItems'), bad: invalid('getItems') }" />
+    }
+    <p class="text-xs text-gray-500 px-1">{{ t('offers.rulesHint') }}</p>
+    }
+
+    <!-- A list of items: products (typed / scanned) and categories (with their sub-categories) -->
+    <ng-template #itemsCard let-role="role" let-rows="rows" let-title="title" let-bad="bad">
+    <div class="bg-white rounded-xl shadow-sm border overflow-hidden" [class.border-gray-200]="!bad" [class.border-red-400]="bad" [class.ring-2]="bad" [class.ring-red-200]="bad">
+        <div class="p-4 border-b border-gray-100 bg-gray-50 flex flex-wrap justify-between items-center gap-2">
+            <h2 class="font-bold text-gray-700 uppercase text-sm tracking-wider">{{ title }} <span class="text-gray-400 font-normal">({{ rows.length }})</span></h2>
+            <div class="flex flex-wrap items-center gap-2 text-sm">
+                <input #add type="text" list="offerProductList" (input)="onQuery(role, add)"
+                    (keydown.enter)="$event.preventDefault(); onEnter(role, add)"
+                    [placeholder]="t('lines.productSearchPlaceholder')" autocomplete="off"
+                    class="w-72 !px-3 py-1.5 border rounded-lg">
+                <select #cat class="py-1.5 px-2 border rounded-lg" (change)="addCategory(role, cat)">
+                    <option value="">{{ t('offers.addCategory') }}</option>
+                    @for (c of categories(); track c.categoryId) {
+                    <option [value]="c.categoryId">{{ c.categoryName }}</option>
+                    }
+                </select>
+            </div>
+        </div>
+        <div class="overflow-x-auto max-h-96 overflow-y-auto">
+            <table class="w-full text-start text-sm">
+                <thead class="text-xs font-semibold text-gray-600 uppercase bg-gray-50">
+                    <tr>
+                        <th class="px-4 py-2 w-28">{{ t('offers.kind') }}</th>
+                        <th class="px-4 py-2">{{ t('offers.itemName') }}</th>
+                        <th class="px-4 py-2 w-40">{{ t('product.barcode') }}</th>
+                        <th class="px-4 py-2 w-16 text-center">{{ t('common.action') }}</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @for (row of rows; track row.key) {
+                    <tr class="border-b border-gray-100 hover:bg-gray-50">
+                        <td class="px-4 py-2 text-xs">
+                            @if (row.productId) { <span class="rounded bg-gray-100 px-2 py-0.5">{{ t('offers.product') }}</span> }
+                            @else { <span class="rounded bg-amber-100 text-amber-800 px-2 py-0.5">{{ t('offers.category') }}</span> }
+                        </td>
+                        <td class="px-4 py-2 font-medium">{{ row.name }}</td>
+                        <td class="px-4 py-2 font-mono text-gray-500">{{ row.barcode || '' }}</td>
+                        <td class="px-4 py-2 text-center">
+                            <button type="button" (click)="removeItem(row.key)" [title]="t('common.remove')" class="text-red-400 hover:text-red-600"><i class="fas fa-trash"></i></button>
+                        </td>
+                    </tr>
+                    } @empty {
+                    <tr><td colspan="4" class="px-4 py-6 text-center" [class.text-gray-400]="!bad" [class.text-red-600]="bad">{{ t('offers.noItems') }}</td></tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+    </ng-template>
+
+    <datalist id="offerProductList">
+        @for (p of suggestions(); track p.productId) {
+        <option [value]="p.unitBarcode + ' - ' + p.productName">{{ p.productCode || '' }}</option>
+        }
+    </datalist>
+</div>
+</ng-container>

@@ -1,0 +1,295 @@
+import { Component, computed, DestroyRef, inject, OnInit, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { CommonModule } from '@angular/common';
+import { ActivatedRoute, Router } from '@angular/router';
+import { TranslocoDirective, TranslocoService } from '@jsverse/transloco';
+import { Observable } from 'rxjs';
+import { Hrservice } from '../../../core/services/hr/hrservice';
+import { CompanyStateService } from '../../../core/services/company/company-state-service';
+import { HrEmployeeOption, HrLeave, HrLeaveBalance, HrLeaveType } from '../../../shared/interfaces/hr';
+import { DateInput } from '../../../shared/components/date-input/date-input';
+import { SearchSelect } from '../../../shared/components/search-select/search-select';
+import { SearchOptionsPipe } from '../../../shared/components/search-select/search-options.pipe';
+
+import { NoticeService } from '../../../core/services/notice/notice-service';
+// The request on the page
+interface LeaveForm {
+  employeeId: number | null;
+  leaveTypeId: number | null;
+  fromDate: string;
+  toDate: string;
+  days: number | null;
+  reason: string;
+}
+
+// Human Resources > Leaves > one request (/hr/leaves/new?employeeId=, /hr/leaves/:id; the same under /hr/sickleaves
+// with route data sickOnly: only sick leave types). The toolbar: back to the list, save (pending), approve (post),
+// undo the approval, reject (with a note), cancel, print, new. Only a pending request can be changed: an approved
+// one is returned to pending first (undo the approval).
+@Component({
+  selector: 'app-hr-leave',
+  imports: [DateInput, SearchSelect, SearchOptionsPipe, CommonModule, TranslocoDirective],
+  templateUrl: './leave.html',
+})
+export class HrLeavePage implements OnInit {
+  protected readonly notice = inject(NoticeService);   // messages (shared/components/notice-host)
+  private readonly service = inject(Hrservice);
+  private readonly transloco = inject(TranslocoService);
+  private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
+  private readonly destroyRef = inject(DestroyRef);
+  private readonly company = inject(CompanyStateService);
+
+  readonly sickOnly = !!this.route.snapshot.data['sickOnly'];
+  private readonly listPath = this.sickOnly ? '/hr/sickleaves' : '/hr/leaves';
+
+  employees = signal<HrEmployeeOption[]>([]);
+  types = signal<HrLeaveType[]>([]);
+  // the employee's gender decides the leave types for one gender (maternity leave: women)
+  private readonly employeeGender = computed(() => this.employees().find(e => e.employeeId === this.form().employeeId)?.gender ?? null);
+  readonly formTypes = computed(() => this.types().filter(t =>
+    (t.isActive || t.id === this.form().leaveTypeId) && (!this.sickOnly || t.isSick)
+    && (!t.gender || !this.employeeGender() || t.gender === this.employeeGender() || t.id === this.current()?.leaveTypeId)));
+  readonly activeEmployees = computed(() => this.employees().filter(e => e.statusId !== 3 || e.employeeId === this.form().employeeId));
+
+  current = signal<HrLeave | null>(null);
+  form = signal<LeaveForm>(emptyForm(null));
+  private saved = signal('');
+  balance = signal<HrLeaveBalance | null>(null);
+  isBusy = signal(false);
+  rejectNote = signal<string | null>(null);   // the reject dialog (null: closed)
+
+  readonly isNew = computed(() => !this.current());
+  readonly statusId = computed(() => this.current()?.statusId ?? 1);
+  readonly isPending = computed(() => this.statusId() === 1);
+  readonly isApproved = computed(() => this.statusId() === 2);
+  readonly isDirty = computed(() => this.isPending() && JSON.stringify(this.form()) !== this.saved());
+  readonly calendarDays = computed(() => {
+    const f = this.form();
+    if (!f.fromDate || !f.toDate) return 0;
+    const d = Math.round((new Date(f.toDate + 'T00:00:00').getTime() - new Date(f.fromDate + 'T00:00:00').getTime()) / 86400000) + 1;
+    return d > 0 ? d : 0;
+  });
+  readonly requestedDays = computed(() => Number(this.form().days) || this.calendarDays());
+  readonly formType = computed(() => this.types().find(t => t.id === this.form().leaveTypeId) ?? null);
+
+  ngOnInit(): void {
+    this.company.ensureLoaded();
+    this.service.employeeOptions().subscribe({ next: l => this.employees.set(l ?? []), error: () => {} });
+    this.service.leaveTypes().subscribe({
+      next: l => {
+        this.types.set(l ?? []);
+        // A new request and only one type to choose: chosen
+        const choices = this.formTypes();
+        if (this.isNew() && !this.form().leaveTypeId && choices.length === 1) this.patch({ leaveTypeId: choices[0].id }, true);
+      },
+      error: () => {}
+    });
+    this.route.paramMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(p => {
+      const id = Number(p.get('id'));
+      if (id > 0) this.load(id);
+      else this.reset(Number(this.route.snapshot.queryParamMap.get('employeeId')) || null);
+    });
+  }
+
+  private reset(employeeId: number | null): void {
+    this.current.set(null);
+    const choices = this.formTypes();
+    const f = { ...emptyForm(employeeId), leaveTypeId: choices.length === 1 ? choices[0].id : null };
+    this.form.set(f);
+    this.saved.set(JSON.stringify(f));
+    this.loadBalance();
+  }
+
+  private load(id: number): void {
+    this.service.leave(id).subscribe({ next: l => this.show(l), error: err => this.showError(err) });
+  }
+
+  private show(l: HrLeave): void {
+    this.current.set(l);
+    const f: LeaveForm = {
+      employeeId: l.employeeId, leaveTypeId: l.leaveTypeId, fromDate: l.fromDate.substring(0, 10), toDate: l.toDate.substring(0, 10),
+      days: Number(l.days), reason: l.reason ?? '',
+    };
+    this.form.set(f);
+    this.saved.set(JSON.stringify(f));
+    this.loadBalance();
+  }
+
+  // asIs: a change made by the page itself (the saved state moves with it)
+  patch(change: Partial<LeaveForm>, asIs = false): void {
+    const next = { ...this.form(), ...change };
+    // another employee: a leave type of the other gender is cleared
+    if ('employeeId' in change && next.leaveTypeId) {
+      const type = this.types().find(t => t.id === next.leaveTypeId);
+      const gender = this.employees().find(e => e.employeeId === next.employeeId)?.gender;
+      if (type?.gender && gender && type.gender !== gender) next.leaveTypeId = null;
+    }
+    // Dates changed: the days follow them (unless typed after)
+    if (('fromDate' in change || 'toDate' in change) && !('days' in change)) next.days = null;
+    if (next.fromDate && next.toDate && next.toDate < next.fromDate) next.toDate = next.fromDate;
+    this.form.set(next);
+    if (asIs) this.saved.set(JSON.stringify(next));
+    if ('employeeId' in change || 'leaveTypeId' in change || 'fromDate' in change) this.loadBalance();
+  }
+
+  private loadBalance(): void {
+    const f = this.form();
+    this.balance.set(null);
+    if (!f.employeeId || !f.leaveTypeId) return;
+    const typeId = f.leaveTypeId;
+    this.service.leaveBalances(f.fromDate || today(), f.employeeId).subscribe({
+      next: (list) => this.balance.set((list ?? []).find(b => b.leaveTypeId === typeId) ?? null),
+      error: () => {}
+    });
+  }
+
+  // ---- Toolbar ----
+  private async canLeave(): Promise<boolean> {
+    return !this.isDirty() || (await this.notice.ask(this.transloco.translate('hr.discardChanges'), { danger: true }));
+  }
+
+  async backToList(): Promise<void> {
+    if (await this.canLeave()) this.router.navigate([this.listPath]);
+  }
+
+  async newLeave(): Promise<void> {
+    if (!(await this.canLeave())) return;
+    if (this.route.snapshot.paramMap.get('id')) this.router.navigate([this.listPath, 'new']);
+    else this.reset(null);
+  }
+
+  save(): void {
+    if (!this.validate()) return;
+    const wasNew = this.isNew();
+    this.exec(this.saveRequest(), 'hr.leaves.saved', wasNew);
+  }
+
+  private validate(): boolean {
+    const f = this.form();
+    if (!f.employeeId || !f.leaveTypeId) {
+      this.notice.say(this.transloco.translate('hr.leaves.chooseEmployeeType'), 'warning');
+      return false;
+    }
+    return true;
+  }
+
+  private saveRequest(): Observable<HrLeave> {
+    const f = this.form();
+    return this.service.saveLeave(this.current()?.leaveRequestId ?? 0, {
+      employeeId: f.employeeId!, leaveTypeId: f.leaveTypeId!, fromDate: f.fromDate, toDate: f.toDate,
+      days: f.days ? Number(f.days) : null, reason: f.reason.trim() || null,
+    });
+  }
+
+  // Approve (post): what is on the page is saved first (a new request too)
+  async approve(): Promise<void> {
+    if (!this.validate()) return;
+    const f = this.form();
+    const name = this.employees().find(e => e.employeeId === f.employeeId)?.name ?? '';
+    if (!(await this.notice.ask(this.transloco.translate('hr.leaves.confirmApprove', { name, days: this.requestedDays() })))) return;
+    const wasNew = this.isNew();
+    const before = this.isDirty() || wasNew ? this.saveRequest() : null;
+    this.isBusy.set(true);
+    const decide = (id: number) => this.exec(this.service.decideLeave(id, true, null), 'hr.leaves.approved', wasNew);
+    if (!before) { this.isBusy.set(false); decide(this.current()!.leaveRequestId); return; }
+    before.subscribe({
+      next: (l) => { this.isBusy.set(false); this.show(l); decide(l.leaveRequestId); },
+      error: (err) => { this.isBusy.set(false); this.showError(err); }
+    });
+  }
+
+  async unapprove(): Promise<void> {
+    const c = this.current();
+    if (!c || !(await this.notice.ask(this.transloco.translate('hr.leaves.confirmUnapprove', { name: c.employeeName, days: c.days })))) return;
+    this.exec(this.service.unapproveLeave(c.leaveRequestId), 'hr.leaves.unapproved', false);
+  }
+
+  openReject(): void {
+    if (this.current() && !this.isDirty()) { this.rejectNote.set(''); return; }
+    if (this.current()) this.notice.say(this.transloco.translate('hr.leaves.saveFirst'), 'warning');
+  }
+
+  reject(): void {
+    const c = this.current();
+    const note = this.rejectNote();
+    if (!c || note === null) return;
+    this.rejectNote.set(null);
+    this.exec(this.service.decideLeave(c.leaveRequestId, false, note.trim() || null), null, false);
+  }
+
+  async cancel(): Promise<void> {
+    const c = this.current();
+    if (!c || !(await this.notice.ask(this.transloco.translate('hr.leaves.confirmCancel', { name: c.employeeName }), { danger: true }))) return;
+    this.exec(this.service.cancelLeave(c.leaveRequestId), null, false);
+  }
+
+  private exec(request: Observable<HrLeave>, messageKey: string | null, wasNew: boolean): void {
+    this.isBusy.set(true);
+    request.subscribe({
+      next: (l) => {
+        this.isBusy.set(false);
+        this.show(l);
+        if (messageKey) this.notice.say(this.transloco.translate(messageKey, { id: l.leaveRequestId }), 'success');
+        if (wasNew) this.router.navigate([this.listPath, l.leaveRequestId], { replaceUrl: true });
+      },
+      error: (err) => { this.isBusy.set(false); this.showError(err); }
+    });
+  }
+
+  // ---- The request printed ----
+  print(): void {
+    const c = this.current();
+    if (!c) return;
+    const t = (k: string, p?: object) => this.transloco.translate(k, p);
+    const rtl = document.documentElement.dir === 'rtl';
+    const d = (s: string | null) => s ? `${s.substring(8, 10)}-${s.substring(5, 7)}-${s.substring(0, 4)}` : '';
+    const esc = (s: unknown) => String(s ?? '').replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]!));
+    const row = (label: string, value: string) => `<tr><td>${esc(label)}</td><td>${value}</td></tr>`;
+    const b = this.balance();
+    const w = window.open('', '_blank');
+    if (!w) return;
+    w.document.write(`<!doctype html><html dir="${rtl ? 'rtl' : 'ltr'}"><head><meta charset="utf-8"><title>${esc(t(this.sickOnly ? 'hr.leaves.sickPrintTitle' : 'hr.leaves.printTitle'))} ${c.leaveRequestId}</title>
+      <style>body{font-family:Tahoma,Arial,sans-serif;font-size:13px;padding:24px;color:#111} h1{font-size:18px;margin:0;text-align:center}
+      h2{font-size:15px;text-align:center;color:#4338ca;margin:4px 0 14px} table{width:100%;border-collapse:collapse;margin-bottom:14px}
+      td{padding:6px 8px;border-bottom:1px solid #eee} td:first-child{width:35%;color:#555}
+      footer{display:flex;justify-content:space-between;margin-top:60px} footer span{border-top:1px solid #999;padding-top:4px;width:40%;text-align:center}</style></head><body>
+      <h1>${esc(this.company.name() ?? '')}</h1><h2>${esc(t(this.sickOnly ? 'hr.leaves.sickPrintTitle' : 'hr.leaves.printTitle'))} #${c.leaveRequestId}</h2>
+      <table>
+        ${row(t('hr.employee'), esc(c.employeeCode + ' - ' + (c.employeeName ?? '')))}
+        ${row(t('hr.leaveType'), esc(c.typeName) + (c.payPercent < 100 ? ` (${esc(t('hr.leaves.paidPercent', { p: c.payPercent }))})` : ''))}
+        ${row(t('hr.leaves.from'), d(c.fromDate))}
+        ${row(t('hr.leaves.to'), d(c.toDate))}
+        ${row(t('hr.leaves.days'), String(Number(c.days)))}
+        ${row(t('hr.leaves.reason'), esc(c.reason))}
+        ${row(t('common.status'), esc(t('hr.leaveStatus.' + c.statusId)))}
+        ${c.decidedByName ? row(t('hr.leaves.decidedBy'), esc(c.decidedByName) + ' · ' + d(c.decidedAt)) : ''}
+        ${c.decisionNote ? row(t('common.note'), esc(c.decisionNote)) : ''}
+        ${b ? row(t('hr.leaves.balanceNow'), (+b.balance).toFixed(2)) : ''}
+      </table>
+      <footer><span>${esc(t('hr.payslip.employeeSignature'))}</span><span>${esc(t('hr.payslip.approvedBy'))}</span></footer>
+      </body></html>`);
+    w.document.close();
+    w.focus();
+    setTimeout(() => w.print(), 300);
+  }
+
+  statusClass(statusId: number): string {
+    return statusId === 2 ? 'bg-emerald-100 text-emerald-800' : statusId === 1 ? 'bg-amber-100 text-amber-800'
+      : statusId === 3 ? 'bg-red-100 text-red-700' : 'bg-gray-200 text-gray-600';
+  }
+
+  private showError(err: any): void {
+    if (err?.status === 403) return;
+    this.notice.say(err?.error?.message || this.transloco.translate('messages.unexpectedError'), 'error');
+  }
+}
+
+function emptyForm(employeeId: number | null): LeaveForm {
+  return { employeeId, leaveTypeId: null, fromDate: today(), toDate: today(), days: null, reason: '' };
+}
+
+function today(): string {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}

@@ -1,0 +1,44 @@
+<ng-container *transloco="let t">
+<footer class="bg-slate-900 text-slate-300 mt-12">
+    <div class="max-w-7xl mx-auto px-4 py-10 grid grid-cols-1 sm:grid-cols-3 gap-8 text-sm">
+        <!-- The company: its name, address and how to reach it (Company in the back office) -->
+        <div class="space-y-2">
+            <h3 class="text-white font-bold text-lg">{{ company.name() }}</h3>
+            @if (company.address()) { <p><i class="fa-solid fa-location-dot w-5 text-slate-400"></i>{{ company.address() }}</p> }
+            @if (company.company()?.companyPhone; as phone) { <p dir="ltr" class="text-start"><i class="fa-solid fa-phone w-5 text-slate-400"></i><a [href]="'tel:' + phone" class="hover:text-white">{{ phone }}</a></p> }
+            @if (company.company()?.companyEmail; as email) { <p><i class="fa-solid fa-envelope w-5 text-slate-400"></i><a [href]="'mailto:' + email" class="hover:text-white">{{ email }}</a></p> }
+        </div>
+        <div>
+            <h4 class="text-white font-semibold mb-3">{{ t('shop.nav.shop') }}</h4>
+            <ul class="space-y-2">
+                <li><a routerLink="/products" class="hover:text-white">{{ t('shop.header.allProducts') }}</a></li>
+                @for (c of catalog.topCategories().slice(0, 5); track c.categoryId) {
+                <li><a routerLink="/products" [queryParams]="{ category: c.categoryId }" class="hover:text-white">{{ c.categoryName }}</a></li>
+                }
+                @if (catalog.offers().length) { <li><a routerLink="/products" [queryParams]="{ offers: 1 }" class="hover:text-white">{{ t('shop.header.offers') }}</a></li> }
+            </ul>
+        </div>
+        <div>
+            <h4 class="text-white font-semibold mb-3">{{ t('myAccount.title') }}</h4>
+            <ul class="space-y-2">
+                @if (userState.isLoggedIn()) {
+                <li><a routerLink="/account" class="hover:text-white">{{ t('myAccount.tabs.profile') }}</a></li>
+                <li><a routerLink="/account" [queryParams]="{ tab: 'orders' }" class="hover:text-white">{{ t('myAccount.tabs.orders') }}</a></li>
+                <li><a routerLink="/cart" class="hover:text-white">{{ t('nav.cart') }}</a></li>
+                } @else {
+                <li><a routerLink="/login" class="hover:text-white">{{ t('auth.signIn') }}</a></li>
+                <li><a routerLink="/register" class="hover:text-white">{{ t('auth.register') }}</a></li>
+                }
+            </ul>
+        </div>
+    </div>
+    <div class="border-t border-slate-800">
+        <div class="max-w-7xl mx-auto px-4 py-4 flex flex-wrap items-center justify-between gap-3 text-xs text-slate-400">
+            <span>© {{ year }} {{ company.name() }} · <a routerLink="/terms" class="underline hover:text-white">{{ t('terms.link') }}</a> · <a routerLink="/privacy" class="underline hover:text-white">{{ t('privacy.link') }}</a></span>
+            <span class="flex items-center gap-3 text-2xl text-slate-500">
+                <i class="fa-brands fa-cc-visa"></i><i class="fa-brands fa-cc-mastercard"></i><i class="fa-solid fa-money-bill-wave text-xl"></i>
+            </span>
+        </div>
+    </div>
+</footer>
+</ng-container>

@@ -1,0 +1,19 @@
+<ng-container *transloco="let t">
+@if (location) {
+<div class="bg-white p-6 rounded shadow">
+    <h2 class="text-xl font-bold mb-4">{{ location.locationName }}</h2>
+    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div><span class="font-semibold">{{ t('common.type') }}:</span> {{ location.locationTypeId }}</div>
+        <div><span class="font-semibold">{{ t('location.parent') }}:</span> {{ location.parentId }}</div>
+        <div><span class="font-semibold">{{ t('common.address') }}:</span> {{ location.locationAddress }}</div>
+        <div><span class="font-semibold">{{ t('common.phone') }}:</span> {{ location.locationPhone }}</div>
+        <div><span class="font-semibold">{{ t('location.latitude') }}:</span> {{ location.latitude }}</div>
+        <div><span class="font-semibold">{{ t('location.longitude') }}:</span> {{ location.longitude }}</div>
+        <div><span class="font-semibold">{{ t('location.geofence.radius') }}:</span> {{ location.geofenceRadiusM || t('location.geofence.none') }}</div>
+        <div><span class="font-semibold">{{ t('common.status') }}:</span> {{ location.locationStatusId }}</div>
+    </div>
+</div>
+} @else {
+<div class="text-gray-400 italic">{{ t('location.selectToView') }}</div>
+}
+</ng-container>

@@ -1,0 +1,305 @@
+<ng-container *transloco="let t">
+<div class="min-h-screen bg-gray-50 p-2 space-y-2">
+
+    <!-- Title and toolbar -->
+    <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-3">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+            <div>
+                <h1 class="text-2xl font-bold text-gray-800">
+                    @if (asset(); as a) {
+                    {{ t('assets.asset') }} <span dir="ltr">{{ a.assetCode }}</span>
+                    <span class="ms-2 align-middle text-xs font-semibold rounded-full px-2 py-0.5" [class]="statusClass(a.statusId)">{{ t('assets.status.' + a.statusId) }}</span>
+                    } @else {
+                    {{ t('assets.new') }}
+                    @if (copiedFrom(); as from) { <span class="ms-2 align-middle text-xs font-semibold text-gray-600 bg-gray-100 border border-gray-200 rounded px-2 py-0.5">{{ t('assets.copyOf', { code: from }) }}</span> }
+                    }
+                    @if (isDirty()) { <span class="ms-2 align-middle text-xs font-semibold text-blue-700 bg-blue-50 border border-blue-200 rounded px-2 py-0.5">{{ t('assets.unsaved') }}</span> }
+                </h1>
+                <p class="text-xs text-gray-500 max-w-3xl">{{ t('assets.pageSubtitle') }}</p>
+            </div>
+            <div class="flex justify-end">
+                <button type="button" (click)="newAsset()" class="toolbar-btn" [title]="t('assets.new')"><i class="fas fa-plus"></i></button>
+                <button type="button" (click)="save()" class="toolbar-btn" [disabled]="!canEditInfo() || busy() || loading()" [title]="t('common.save')">
+                    <i class="fas" [class.fa-save]="!busy()" [class.fa-spinner]="busy()" [class.fa-spin]="busy()"></i>
+                </button>
+                <button type="button" (click)="act('activate')" class="toolbar-btn" [disabled]="!asset() || status() !== 1 || busy()" [title]="t('assets.activate')"><i class="fas fa-check"></i></button>
+                <button type="button" (click)="act('deactivate')" class="toolbar-btn" [disabled]="status() !== 2 || busy() || (asset()?.depreciation?.length ?? 0) > 0 || (asset()?.transfers?.length ?? 0) > 0"
+                    [title]="t('assets.deactivate')"><i class="fas fa-rotate-left"></i></button>
+                <button type="button" (click)="act('cancel')" class="toolbar-btn" [disabled]="!asset() || status() !== 1 || busy()" [title]="t('assets.cancel')"><i class="fas fa-ban"></i></button>
+                <button type="button" (click)="openTransfer()" class="toolbar-btn" [disabled]="status() !== 2 || busy()" [title]="t('assets.transfer')"><i class="fas fa-right-left"></i></button>
+                <button type="button" (click)="openDispose()" class="toolbar-btn" [disabled]="status() !== 2 || busy()" [title]="t('assets.dispose')"><i class="fas fa-hand-holding-dollar"></i></button>
+                <button type="button" (click)="copyAsset()" class="toolbar-btn" [disabled]="!asset() || busy()" [title]="t('assets.copy')"><i class="fas fa-copy"></i></button>
+                <button type="button" (click)="backToList()" class="toolbar-btn" [title]="t('common.back')"><i class="fa-solid fa-arrow-right-to-bracket flip-rtl"></i></button>
+            </div>
+        </div>
+    </div>
+
+    @if (loading()) {
+    <p class="text-sm text-gray-400 p-3"><i class="fa-solid fa-spinner fa-spin me-1"></i>{{ t('common.loading') }}</p>
+    } @else {
+    @let f = form();
+    <div class="grid grid-cols-1 xl:grid-cols-3 gap-2">
+        <!-- The asset -->
+        <div class="xl:col-span-2 bg-white rounded-xl shadow-sm border border-gray-200 p-4 space-y-4 text-sm">
+            <h2 class="font-bold text-gray-700 uppercase text-sm tracking-wider">{{ t('assets.details') }}</h2>
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                <label class="flex flex-col gap-1"><span class="font-semibold text-gray-700">{{ t('common.code') }}</span>
+                    <input type="text" dir="ltr" maxlength="30" class="border rounded-lg px-2 py-1.5 font-mono" [disabled]="!canEditInfo()" [placeholder]="t('assets.codeAuto')"
+                        [value]="f.assetCode" (input)="patch({ assetCode: $any($event.target).value })"></label>
+                <label class="flex flex-col gap-1"><span class="font-semibold text-gray-700">{{ t('assets.nameEn') }}</span>
+                    <input type="text" dir="ltr" maxlength="200" class="border rounded-lg px-2 py-1.5" [disabled]="!canEditInfo()"
+                        [value]="f.nameEn" (input)="patch({ nameEn: $any($event.target).value })"></label>
+                <label class="flex flex-col gap-1"><span class="font-semibold text-gray-700">{{ t('assets.nameAr') }}</span>
+                    <input type="text" dir="rtl" maxlength="200" class="border rounded-lg px-2 py-1.5" [disabled]="!canEditInfo()"
+                        [value]="f.nameAr" (input)="patch({ nameAr: $any($event.target).value })"></label>
+                <label class="flex flex-col gap-1"><span class="font-semibold text-gray-700">{{ t('assets.category') }}</span>
+                    <select class="border rounded-lg px-2 py-1.5" [disabled]="!isDraft()" (change)="onCategory(+$any($event.target).value || null)">
+                        <option value="" [selected]="!f.categoryId">{{ t('common.select') }}</option>
+                        @for (c of activeCategories(); track c.categoryId) { <option [value]="c.categoryId" [selected]="c.categoryId === f.categoryId">{{ c.name }}</option> }
+                    </select></label>
+                <label class="flex flex-col gap-1"><span class="font-semibold text-gray-700">{{ t('assets.serialNumber') }}</span>
+                    <input id="asset-serial" type="text" dir="ltr" maxlength="100" class="border rounded-lg px-2 py-1.5" [disabled]="!canEditInfo()"
+                        [class.border-blue-400]="copiedFrom() && !f.serialNumber" [class.bg-blue-50]="copiedFrom() && !f.serialNumber"
+                        [value]="f.serialNumber" (input)="patch({ serialNumber: $any($event.target).value })"></label>
+                <label class="flex flex-col gap-1"><span class="font-semibold text-gray-700">{{ t('assets.supplier') }}</span>
+                    <app-search-select class="block" [selected]="f.supplierId" (picked)="patch({ supplierId: $event })" [disabled]="!canEditInfo()"
+                        [options]="suppliers() | codeSearchOptions:'supplierId':'supplierCode':'supplierName'" [noneLabel]="'—'" [placeholder]="'—'" [noResultsText]="t('common.noResults')" /></label>
+                <label class="flex flex-col gap-1 sm:col-span-2 lg:col-span-3"><span class="font-semibold text-gray-700">{{ t('assets.description') }}</span>
+                    <input type="text" maxlength="500" class="border rounded-lg px-2 py-1.5" [disabled]="!canEditInfo()"
+                        [value]="f.description" (input)="patch({ description: $any($event.target).value })"></label>
+            </div>
+
+            <h2 class="font-bold text-gray-700 uppercase text-sm tracking-wider pt-2 border-t">{{ t('assets.costAndDepreciation') }}</h2>
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                <label class="flex flex-col gap-1"><span class="font-semibold text-gray-700">{{ t('assets.purchaseDate') }}</span>
+                    <app-date-input inputClass="border rounded-lg px-2 py-1.5 w-full" [disabled]="!isDraft()" [value]="f.purchaseDate" (valueChange)="patch({ purchaseDate: $event })" /></label>
+                <label class="flex flex-col gap-1"><span class="font-semibold text-gray-700">{{ t('assets.depreciationStart') }}</span>
+                    <app-date-input inputClass="border rounded-lg px-2 py-1.5 w-full" [disabled]="!isDraft()" [value]="f.depreciationStart" (valueChange)="patch({ depreciationStart: $event })" />
+                    @if (!f.depreciationStart && isDraft()) { <span class="text-[11px] text-gray-500">{{ t('assets.startAuto') }}</span> }</label>
+                <label class="flex flex-col gap-1"><span class="font-semibold text-gray-700">{{ t('assets.cost') }}</span>
+                    <input type="number" min="0" step="0.001" dir="ltr" class="border rounded-lg px-2 py-1.5 text-end font-mono" [disabled]="!isDraft()"
+                        [value]="f.cost ?? ''" (change)="patch({ cost: num($any($event.target).value) })"></label>
+                <label class="flex flex-col gap-1"><span class="font-semibold text-gray-700">{{ t('assets.salvageValue') }}</span>
+                    <input type="number" min="0" step="0.001" dir="ltr" class="border rounded-lg px-2 py-1.5 text-end font-mono" [disabled]="!isDraft()"
+                        [value]="f.salvageValue ?? ''" (change)="patch({ salvageValue: num($any($event.target).value) })"></label>
+                <label class="flex flex-col gap-1"><span class="font-semibold text-gray-700">{{ t('assets.openingDepreciation') }}</span>
+                    <input type="number" min="0" step="0.001" dir="ltr" class="border rounded-lg px-2 py-1.5 text-end font-mono" [disabled]="!isDraft()"
+                        [value]="f.openingDepreciation ?? ''" (change)="patch({ openingDepreciation: num($any($event.target).value) })">
+                    <span class="text-[11px] text-gray-500">{{ t('assets.openingHint') }}</span></label>
+                <label class="flex flex-col gap-1"><span class="font-semibold text-gray-700">{{ t('assets.method') }}</span>
+                    <select class="border rounded-lg px-2 py-1.5" [disabled]="!isDraft()" (change)="patch({ method: $any($event.target).value })">
+                        @for (m of ['SL', 'DB']; track m) { <option [value]="m" [selected]="f.method === m">{{ t('assets.methods.' + m) }}</option> }
+                    </select></label>
+                <label class="flex flex-col gap-1"><span class="font-semibold text-gray-700">{{ t('assets.lifeMonths') }}</span>
+                    <input type="number" min="1" max="1200" step="1" dir="ltr" class="border rounded-lg px-2 py-1.5 text-end font-mono" [disabled]="!isDraft()"
+                        [value]="f.usefulLifeMonths ?? ''" (change)="patch({ usefulLifeMonths: num($any($event.target).value) })">
+                    @if (f.usefulLifeMonths) { <span class="text-[11px] text-gray-500">{{ t('assets.years', { n: (f.usefulLifeMonths / 12).toFixed(1) }) }}</span> }</label>
+                @if (f.method === 'DB') {
+                <label class="flex flex-col gap-1"><span class="font-semibold text-gray-700">{{ t('assets.rate') }}</span>
+                    <input type="number" min="0" max="100" step="0.01" dir="ltr" class="border rounded-lg px-2 py-1.5 text-end font-mono" [disabled]="!isDraft()"
+                        [value]="f.decliningRate ?? ''" (change)="patch({ decliningRate: num($any($event.target).value) })"></label>
+                }
+                <label class="flex flex-col gap-1"><span class="font-semibold text-gray-700">{{ t('assets.creditAccount') }}</span>
+                    <app-search-select class="block" [selected]="f.creditAccountId" (picked)="patch({ creditAccountId: $event })" [disabled]="!isDraft()"
+                        [options]="accounts() | codeSearchOptions:'accountId':'accountCode':'accountNameEn':'accountNameAr'"
+                        [noneLabel]="t('assets.noVoucher')" [placeholder]="t('assets.noVoucher')" [noResultsText]="t('common.noResults')" />
+                    <span class="text-[11px] text-gray-500">{{ t('assets.creditHint') }}</span></label>
+            </div>
+
+            <h2 class="font-bold text-gray-700 uppercase text-sm tracking-wider pt-2 border-t">{{ t('assets.whereAndWho') }}</h2>
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                <label class="flex flex-col gap-1"><span class="font-semibold text-gray-700">{{ t('common.location') }}</span>
+                    <app-search-select class="block" [selected]="f.locationId" (picked)="patch({ locationId: $event })" [disabled]="!isDraft()"
+                        [options]="locations() | searchOptions:'locationId':'locationName'" [noneLabel]="'—'" [placeholder]="t('common.select')" [noResultsText]="t('common.noResults')" /></label>
+                <label class="flex flex-col gap-1"><span class="font-semibold text-gray-700">{{ t('assets.custodian') }}</span>
+                    <app-search-select class="block" [selected]="f.employeeId" (picked)="patch({ employeeId: $event })" [disabled]="!isDraft()"
+                        [options]="activeEmployees() | codeSearchOptions:'employeeId':'employeeCode':'name'" [noneLabel]="'—'" [placeholder]="'—'" [noResultsText]="t('common.noResults')" /></label>
+                <label class="flex flex-col gap-1"><span class="font-semibold text-gray-700">{{ t('common.note') }}</span>
+                    <input type="text" maxlength="500" class="border rounded-lg px-2 py-1.5" [disabled]="!canEditInfo()"
+                        [value]="f.notes" (input)="patch({ notes: $any($event.target).value })"></label>
+            </div>
+            @if (status() === 2) { <p class="text-xs text-gray-500">{{ t('assets.activeHint') }}</p> }
+        </div>
+
+        <!-- Where it stands -->
+        <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-4 space-y-2 text-sm h-fit">
+            <h2 class="font-bold text-gray-700 uppercase text-sm tracking-wider mb-1"><i class="fa-solid fa-scale-balanced me-1"></i>{{ t('assets.position') }}</h2>
+            @if (asset(); as a) {
+            <div class="flex justify-between"><span class="text-gray-500">{{ t('assets.cost') }}</span><span class="font-mono">{{ a.cost | price }}</span></div>
+            <div class="flex justify-between"><span class="text-gray-500">{{ t('assets.accumulated') }}</span><span class="font-mono text-red-700">{{ a.accumulated | price }}</span></div>
+            <div class="flex justify-between text-lg font-black border-t pt-1"><span>{{ t('assets.bookValue') }}</span>
+                <span class="font-mono text-green-700">{{ a.statusId === 3 ? '—' : (a.bookValue | price) }}</span></div>
+            @if (a.monthlyDepreciation !== null) {
+            <div class="flex justify-between"><span class="text-gray-500">{{ t('assets.monthly') }}</span><span class="font-mono">{{ a.monthlyDepreciation | price }}</span></div>
+            }
+            <div class="flex justify-between"><span class="text-gray-500">{{ t('assets.lastDepreciated') }}</span><span>{{ a.lastMonth ? (a.lastMonth | date:'MM-yyyy') : '—' }}</span></div>
+            <div class="flex justify-between"><span class="text-gray-500">{{ t('assets.lifeEnds') }}</span><span>{{ a.lastLifeMonth | date:'MM-yyyy' }}</span></div>
+            @if (a.voucherCode) {
+            <div class="flex justify-between"><span class="text-gray-500">{{ t('assets.registrationVoucher') }}</span><span class="font-mono" dir="ltr">{{ a.voucherCode }}</span></div>
+            }
+            @if (a.statusId === 3) {
+            <div class="border-t pt-2 space-y-1">
+                <div class="font-semibold text-red-700">{{ t('assets.disposalTypes.' + a.disposalType) }} — {{ a.disposalDate | date:'dd-MM-yyyy' }}</div>
+                <div class="flex justify-between"><span class="text-gray-500">{{ t('assets.bookAtDisposal') }}</span><span class="font-mono">{{ a.disposalBookValue | price }}</span></div>
+                @if (a.disposalType === 'SALE') {
+                <div class="flex justify-between"><span class="text-gray-500">{{ t('assets.proceeds') }}</span><span class="font-mono">{{ a.disposalProceeds | price }}</span></div>
+                <div class="flex justify-between"><span class="text-gray-500">{{ t('assets.proceedsAccount') }}</span><span>{{ a.disposalAccountName }}</span></div>
+                }
+                <div class="flex justify-between font-semibold" [class.text-green-700]="(a.disposalGainLoss ?? 0) >= 0" [class.text-red-700]="(a.disposalGainLoss ?? 0) < 0">
+                    <span>{{ (a.disposalGainLoss ?? 0) >= 0 ? t('assets.gain') : t('assets.loss') }}</span><span class="font-mono">{{ abs(a.disposalGainLoss) | price }}</span></div>
+                @if (a.disposalVoucherCode) { <div class="flex justify-between"><span class="text-gray-500">{{ t('assets.voucher') }}</span><span class="font-mono" dir="ltr">{{ a.disposalVoucherCode }}</span></div> }
+                @if (a.disposalNotes) { <div class="text-gray-600">{{ a.disposalNotes }}</div> }
+            </div>
+            }
+            <div class="text-xs text-gray-500 flex flex-col gap-0.5 border-t pt-2">
+                <span>{{ t('assets.createdBy', { name: a.createdByName || '—', at: (a.createdAt | date:'dd-MM-yyyy HH:mm') }) }}</span>
+                @if (a.activatedAt) { <span>{{ t('assets.activatedBy', { name: a.activatedByName || '—', at: (a.activatedAt | date:'dd-MM-yyyy HH:mm') }) }}</span> }
+                @if (a.disposedAt) { <span>{{ t('assets.disposedBy', { name: a.disposedByName || '—', at: (a.disposedAt | date:'dd-MM-yyyy HH:mm') }) }}</span> }
+            </div>
+            } @else {
+            @if (monthly() !== null && monthly()! > 0) {
+            <div class="flex justify-between"><span class="text-gray-500">{{ t('assets.monthly') }}</span><span class="font-mono">{{ monthly() | price }}</span></div>
+            }
+            <p class="text-gray-400">{{ t('assets.newHint') }}</p>
+            }
+        </div>
+    </div>
+
+    @if (asset(); as a) {
+    <div class="grid grid-cols-1 xl:grid-cols-2 gap-2">
+        <!-- Depreciation -->
+        <div class="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
+            <div class="px-4 py-3 border-b bg-gray-50"><h2 class="font-bold text-gray-700 uppercase text-sm tracking-wider">{{ t('assets.depreciationHistory') }} ({{ a.depreciation.length }})</h2></div>
+            <div class="overflow-x-auto max-h-96 overflow-y-auto">
+                <table class="w-full text-sm text-start">
+                    <thead class="text-xs font-semibold text-gray-600 uppercase bg-white sticky top-0">
+                        <tr class="border-b">
+                            <th class="px-3 py-2">{{ t('assets.month') }}</th>
+                            <th class="px-3 py-2">{{ t('assets.run') }}</th>
+                            <th class="px-3 py-2 text-end">{{ t('assets.depreciation') }}</th>
+                            <th class="px-3 py-2 text-end">{{ t('assets.accumulated') }}</th>
+                            <th class="px-3 py-2 text-end">{{ t('assets.bookValue') }}</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @for (d of a.depreciation; track d.runId) {
+                        <tr class="border-b border-gray-100" [class.text-amber-700]="d.statusId === 1">
+                            <td class="px-3 py-1.5">{{ d.periodMonth | date:'MM-yyyy' }}</td>
+                            <td class="px-3 py-1.5 font-mono" dir="ltr">{{ d.runCode }}@if (d.statusId === 1) { <span class="text-xs"> ({{ t('assets.runStatus.1') }})</span> }</td>
+                            <td class="px-3 py-1.5 text-end font-mono">{{ d.amount | price }}</td>
+                            <td class="px-3 py-1.5 text-end font-mono">{{ d.accumulatedAfter | price }}</td>
+                            <td class="px-3 py-1.5 text-end font-mono">{{ d.bookAfter | price }}</td>
+                        </tr>
+                        } @empty {
+                        <tr><td colspan="5" class="px-3 py-4 text-center text-gray-400">{{ t('assets.noDepreciation') }}</td></tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- Transfers -->
+        <div class="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
+            <div class="px-4 py-3 border-b bg-gray-50"><h2 class="font-bold text-gray-700 uppercase text-sm tracking-wider">{{ t('assets.transfers') }} ({{ a.transfers.length }})</h2></div>
+            <div class="overflow-x-auto max-h-96 overflow-y-auto">
+                <table class="w-full text-sm text-start">
+                    <thead class="text-xs font-semibold text-gray-600 uppercase bg-white sticky top-0">
+                        <tr class="border-b">
+                            <th class="px-3 py-2">{{ t('common.date') }}</th>
+                            <th class="px-3 py-2">{{ t('assets.from') }}</th>
+                            <th class="px-3 py-2">{{ t('assets.to') }}</th>
+                            <th class="px-3 py-2">{{ t('common.note') }}</th>
+                            <th class="px-3 py-2 w-10"></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @for (tr of a.transfers; track tr.transferId) {
+                        <tr class="border-b border-gray-100 align-top">
+                            <td class="px-3 py-1.5 whitespace-nowrap">{{ tr.transferDate | date:'dd-MM-yyyy' }}</td>
+                            <td class="px-3 py-1.5">{{ tr.fromLocationName }}@if (tr.fromEmployeeName) { <div class="text-xs text-gray-500">{{ tr.fromEmployeeName }}</div> }</td>
+                            <td class="px-3 py-1.5">{{ tr.toLocationName }}@if (tr.toEmployeeName) { <div class="text-xs text-gray-500">{{ tr.toEmployeeName }}</div> }</td>
+                            <td class="px-3 py-1.5 text-gray-600">{{ tr.notes }}<div class="text-[11px] text-gray-400">{{ tr.createdByName }}</div></td>
+                            <td class="px-3 py-1.5 text-center">
+                                @if (a.statusId === 2 && tr.transferId === latestTransferId()) {
+                                <button type="button" (click)="undoTransfer(tr)" [disabled]="busy()" class="text-gray-400 hover:text-red-600" [title]="t('assets.undoTransfer')"><i class="fa-solid fa-rotate-left"></i></button>
+                                }
+                            </td>
+                        </tr>
+                        } @empty {
+                        <tr><td colspan="5" class="px-3 py-4 text-center text-gray-400">{{ t('assets.noTransfers') }}</td></tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+    }
+    }
+</div>
+
+<!-- Transfer -->
+@if (transferForm(); as tf) {
+<div class="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4" (click)="transferForm.set(null)">
+    <div class="bg-white rounded-xl shadow-xl w-full max-w-lg p-4 space-y-3 text-sm" (click)="$event.stopPropagation()">
+        <div class="flex items-center justify-between">
+            <h2 class="text-lg font-bold text-gray-800">{{ t('assets.transferTitle', { code: asset()?.assetCode }) }}</h2>
+            <button type="button" (click)="transferForm.set(null)" class="text-gray-400 hover:text-gray-700" [title]="t('common.close')"><i class="fa-solid fa-xmark text-lg"></i></button>
+        </div>
+        <p class="text-gray-500">{{ t('assets.now', { location: asset()?.locationName, custodian: asset()?.employeeName || '—' }) }}</p>
+        <label class="flex flex-col gap-1"><span class="font-semibold text-gray-700">{{ t('common.date') }}</span>
+            <app-date-input inputClass="border rounded-lg px-2 py-1.5 w-full" [value]="tf.transferDate" (valueChange)="patchTransfer({ transferDate: $event })" /></label>
+        <label class="flex flex-col gap-1"><span class="font-semibold text-gray-700">{{ t('assets.toLocation') }}</span>
+            <app-search-select class="block" [selected]="tf.toLocationId" (picked)="patchTransfer({ toLocationId: $event })"
+                [options]="locations() | searchOptions:'locationId':'locationName'" [noneLabel]="'—'" [placeholder]="t('common.select')" [noResultsText]="t('common.noResults')" /></label>
+        <label class="flex flex-col gap-1"><span class="font-semibold text-gray-700">{{ t('assets.toCustodian') }}</span>
+            <app-search-select class="block" [selected]="tf.toEmployeeId" (picked)="patchTransfer({ toEmployeeId: $event })"
+                [options]="activeEmployees() | codeSearchOptions:'employeeId':'employeeCode':'name'" [noneLabel]="'—'" [placeholder]="'—'" [noResultsText]="t('common.noResults')" /></label>
+        <label class="flex flex-col gap-1"><span class="font-semibold text-gray-700">{{ t('common.note') }}</span>
+            <input type="text" maxlength="500" class="border rounded-lg px-2 py-1.5" [value]="tf.notes" (input)="patchTransfer({ notes: $any($event.target).value })"></label>
+        <div class="flex justify-end gap-2 pt-1">
+            <button type="button" (click)="transferForm.set(null)" class="px-4 py-2 rounded-lg border hover:bg-gray-50">{{ t('common.cancel') }}</button>
+            <button type="button" (click)="submitTransfer()" [disabled]="busy()" class="px-4 py-2 rounded-lg bg-blue-600 text-white font-semibold hover:bg-blue-700"><i class="fas fa-right-left me-1"></i>{{ t('assets.transfer') }}</button>
+        </div>
+    </div>
+</div>
+}
+
+<!-- Disposal -->
+@if (disposeForm(); as df) {
+<div class="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4" (click)="disposeForm.set(null)">
+    <div class="bg-white rounded-xl shadow-xl w-full max-w-lg p-4 space-y-3 text-sm" (click)="$event.stopPropagation()">
+        <div class="flex items-center justify-between">
+            <h2 class="text-lg font-bold text-gray-800">{{ t('assets.disposeTitle', { code: asset()?.assetCode }) }}</h2>
+            <button type="button" (click)="disposeForm.set(null)" class="text-gray-400 hover:text-gray-700" [title]="t('common.close')"><i class="fa-solid fa-xmark text-lg"></i></button>
+        </div>
+        <div class="inline-flex rounded-lg border overflow-hidden">
+            @for (k of ['SALE', 'WRITEOFF']; track k) {
+            <button type="button" class="px-4 py-1.5 font-semibold" [class]="df.disposalType === k ? 'bg-blue-600 text-white' : 'bg-white text-gray-600 hover:bg-gray-50'"
+                (click)="patchDispose({ disposalType: $any(k) })">{{ t('assets.disposalTypes.' + k) }}</button>
+            }
+        </div>
+        <label class="flex flex-col gap-1"><span class="font-semibold text-gray-700">{{ t('common.date') }}</span>
+            <app-date-input inputClass="border rounded-lg px-2 py-1.5 w-full" [value]="df.disposalDate" (valueChange)="patchDispose({ disposalDate: $event })" /></label>
+        @if (df.disposalType === 'SALE') {
+        <label class="flex flex-col gap-1"><span class="font-semibold text-gray-700">{{ t('assets.proceeds') }}</span>
+            <input type="number" min="0" step="0.001" dir="ltr" class="border rounded-lg px-2 py-1.5 text-end font-mono" [value]="df.proceeds ?? ''" (input)="patchDispose({ proceeds: num($any($event.target).value) })"></label>
+        <label class="flex flex-col gap-1"><span class="font-semibold text-gray-700">{{ t('assets.proceedsAccount') }}</span>
+            <app-search-select class="block" [selected]="df.accountId" (picked)="patchDispose({ accountId: $event })"
+                [options]="accounts() | codeSearchOptions:'accountId':'accountCode':'accountNameEn':'accountNameAr'" [noneLabel]="'—'" [placeholder]="t('common.select')" [noResultsText]="t('common.noResults')" /></label>
+        }
+        <label class="flex flex-col gap-1"><span class="font-semibold text-gray-700">{{ t('common.note') }}</span>
+            <input type="text" maxlength="500" class="border rounded-lg px-2 py-1.5" [value]="df.notes" (input)="patchDispose({ notes: $any($event.target).value })"></label>
+        <div class="bg-gray-50 border rounded-lg p-3 space-y-1">
+            <div class="flex justify-between"><span class="text-gray-500">{{ t('assets.bookValue') }}</span><span class="font-mono">{{ asset()?.bookValue | price }}</span></div>
+            <div class="flex justify-between font-semibold" [class.text-green-700]="disposeGainLoss() >= 0" [class.text-red-700]="disposeGainLoss() < 0">
+                <span>{{ disposeGainLoss() >= 0 ? t('assets.gain') : t('assets.loss') }}</span><span class="font-mono">{{ (disposeGainLoss() < 0 ? -disposeGainLoss() : disposeGainLoss()) | price }}</span></div>
+            <p class="text-xs text-gray-500">{{ t('assets.disposeHint') }}</p>
+        </div>
+        <div class="flex justify-end gap-2 pt-1">
+            <button type="button" (click)="disposeForm.set(null)" class="px-4 py-2 rounded-lg border hover:bg-gray-50">{{ t('common.cancel') }}</button>
+            <button type="button" (click)="submitDispose()" [disabled]="busy()" class="px-4 py-2 rounded-lg bg-red-600 text-white font-semibold hover:bg-red-700"><i class="fas fa-hand-holding-dollar me-1"></i>{{ t('assets.dispose') }}</button>
+        </div>
+    </div>
+</div>
+}
+</ng-container>

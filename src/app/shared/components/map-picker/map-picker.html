@@ -1,0 +1,52 @@
+<ng-container *transloco="let t">
+<div class="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-3" (click)="closed.emit()">
+    <div class="w-full max-w-3xl bg-white rounded-xl shadow-2xl overflow-hidden flex flex-col" (click)="$event.stopPropagation()">
+        <div class="flex items-center justify-between px-4 py-3 border-b bg-gray-50">
+            <div>
+                <h3 class="font-bold text-gray-800"><i class="fa-solid fa-map-location-dot text-indigo-600 me-2"></i>{{ t('mapPicker.title') }}</h3>
+                <p class="text-xs text-gray-500">{{ t('mapPicker.hint') }}</p>
+            </div>
+            <button type="button" (click)="closed.emit()" class="text-gray-400 hover:text-red-500" [title]="t('common.close')"><i class="fa fa-times text-lg"></i></button>
+        </div>
+
+        <!-- Search a place, or this device's position -->
+        <div class="flex flex-wrap items-center gap-2 px-4 py-2 border-b text-sm">
+            <input #q type="text" autocomplete="off" [placeholder]="t('mapPicker.search')"
+                (keydown.enter)="$event.preventDefault(); search(q.value)"
+                class="flex-1 min-w-48 border border-gray-300 rounded-lg px-3 py-1.5 focus:ring-2 focus:ring-indigo-500 outline-none">
+            <button type="button" (click)="search(q.value)" [disabled]="searching() || loading() || failed()"
+                class="rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white px-3 py-1.5 disabled:opacity-50">
+                <i class="fa-solid" [class.fa-magnifying-glass]="!searching()" [class.fa-spinner]="searching()" [class.fa-spin]="searching()"></i>
+            </button>
+            <button type="button" (click)="myPosition()" [disabled]="loading() || failed()"
+                class="rounded-lg border border-indigo-200 text-indigo-700 hover:bg-indigo-50 px-3 py-1.5 disabled:opacity-50">
+                <i class="fa-solid fa-location-arrow me-1"></i>{{ t('location.geofence.useMine') }}
+            </button>
+            @if (searchError()) {
+            <p class="w-full text-xs text-red-600">{{ searchError() }}</p>
+            }
+        </div>
+
+        <div class="relative h-[60vh] min-h-72 bg-gray-100">
+            <div #map class="absolute inset-0" dir="ltr"></div>
+            @if (loading()) {
+            <div class="absolute inset-0 flex items-center justify-center text-gray-400"><i class="fa-solid fa-spinner fa-spin text-2xl"></i></div>
+            }
+            @if (failed()) {
+            <div class="absolute inset-0 flex items-center justify-center p-6 text-center text-sm text-amber-800">{{ t('mapPicker.loadFailed') }}</div>
+            }
+        </div>
+
+        <div class="flex flex-wrap items-center justify-between gap-2 px-4 py-3 border-t bg-gray-50 text-sm">
+            <span class="font-mono text-gray-600" dir="ltr">
+                @if (current(); as p) { {{ p.latitude }}, {{ p.longitude }} } @else { {{ t('mapPicker.noPoint') }} }
+            </span>
+            <div class="flex gap-2">
+                <button type="button" (click)="closed.emit()" class="px-4 py-2 rounded-lg border border-gray-300 text-gray-700 hover:bg-gray-100">{{ t('common.cancel') }}</button>
+                <button type="button" (click)="apply()" [disabled]="!current()"
+                    class="px-4 py-2 rounded-lg bg-indigo-600 text-white hover:bg-indigo-700 font-medium disabled:opacity-50">{{ t('mapPicker.use') }}</button>
+            </div>
+        </div>
+    </div>
+</div>
+</ng-container>

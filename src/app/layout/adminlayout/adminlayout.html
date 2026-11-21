@@ -1,0 +1,43 @@
+<app-navbar></app-navbar>
+
+<!-- The subscription: ends soon, has ended, or there is none -->
+@if (license.info(); as l) {
+@if (l.status !== 'active') {
+<ng-container *transloco="let t">
+<div class="mx-2 mt-2 rounded-lg border px-3 py-2 text-sm flex flex-wrap items-center gap-2"
+    [class.border-amber-300]="l.status === 'expiring' || l.status === 'grace'" [class.bg-amber-50]="l.status === 'expiring' || l.status === 'grace'"
+    [class.text-amber-800]="l.status === 'expiring' || l.status === 'grace'"
+    [class.border-red-300]="l.status !== 'expiring' && l.status !== 'grace'" [class.bg-red-50]="l.status !== 'expiring' && l.status !== 'grace'"
+    [class.text-red-800]="l.status !== 'expiring' && l.status !== 'grace'">
+    <i class="fa-solid fa-key"></i>
+    <span>{{ t('license.banner.' + l.status, { days: l.daysLeft }) }}</span>
+    @if (canManageLicense()) {
+    <a routerLink="/license" class="font-semibold underline">{{ t('license.banner.open') }}</a>
+    }
+</div>
+</ng-container>
+}
+}
+
+<!-- Nothing (or nothing dated today) can be saved: say why and what to do -->
+@if (periods.status(); as s) {
+@if (s.periods === 0 || !s.todayOpen) {
+<ng-container *transloco="let t">
+<div class="mx-2 mt-2 rounded-lg border px-3 py-2 text-sm flex flex-wrap items-center gap-2"
+    [class.border-red-300]="s.periods === 0" [class.bg-red-50]="s.periods === 0" [class.text-red-800]="s.periods === 0"
+    [class.border-amber-300]="s.periods > 0" [class.bg-amber-50]="s.periods > 0" [class.text-amber-800]="s.periods > 0">
+    <i class="fa-solid fa-triangle-exclamation"></i>
+    <span>{{ s.periods === 0 ? t('periods.banner.none') : t('periods.banner.todayClosed') }}</span>
+    @if (canManagePeriods()) {
+    <a routerLink="/financialperiods" class="font-semibold underline">{{ t('periods.banner.open') }}</a>
+    } @else {
+    <span class="font-semibold">{{ t('periods.banner.askAdmin') }}</span>
+    }
+</div>
+</ng-container>
+}
+}
+
+<div class="mx-auto px-2 py-2 "> <!-- optional padding if navbar is fixed -->
+    <router-outlet></router-outlet>
+</div>

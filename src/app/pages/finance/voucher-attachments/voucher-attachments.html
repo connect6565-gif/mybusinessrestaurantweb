@@ -1,0 +1,62 @@
+<ng-container *transloco="let t">
+<div class="bg-white rounded-xl shadow-sm border border-gray-200 p-3">
+    <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+        <h2 class="font-bold text-gray-700">
+            <i class="fa-solid fa-paperclip me-1"></i>{{ t('voucher.attachments.title') }}
+            @if (attachments().length) { <span class="text-xs text-gray-500">({{ attachments().length }})</span> }
+        </h2>
+        @if (canAttach()) {
+        <label class="cursor-pointer bg-blue-50 text-blue-700 hover:bg-blue-100 px-3 py-1.5 rounded-lg text-sm font-medium"
+            [class.opacity-50]="isUploading()" [class.pointer-events-none]="isUploading()">
+            <i class="fa-solid me-1" [class.fa-upload]="!isUploading()" [class.fa-spinner]="isUploading()" [class.fa-spin]="isUploading()"></i>
+            {{ t('voucher.attachments.add') }}
+            <input type="file" multiple class="hidden" (change)="onAttachmentsChosen($event)"
+                accept=".pdf,.png,.jpg,.jpeg,.gif,.webp,.bmp,.doc,.docx,.xls,.xlsx,.csv,.txt">
+        </label>
+        }
+    </div>
+    @if (savedVoucherId() === 0) {
+    <p class="text-sm text-gray-500"><i class="fa-solid fa-circle-info me-1"></i>{{ t('voucher.attachments.saveFirst') }}</p>
+    } @else if (attachments().length === 0) {
+    <p class="text-sm text-gray-400">{{ t('voucher.attachments.none') }}</p>
+    } @else {
+    <div class="overflow-x-auto">
+        <table class="w-full text-sm text-start">
+            <thead class="text-xs font-semibold text-gray-600 bg-gray-50">
+                <tr class="border-b">
+                    <th class="px-3 py-2">{{ t('voucher.attachments.file') }}</th>
+                    <th class="px-3 py-2 text-end">{{ t('voucher.attachments.size') }}</th>
+                    <th class="px-3 py-2">{{ t('voucher.attachments.uploadedBy') }}</th>
+                    <th class="px-3 py-2">{{ t('voucher.attachments.uploadedAt') }}</th>
+                    <th class="px-3 py-2 text-center">{{ t('common.actions') }}</th>
+                </tr>
+            </thead>
+            <tbody>
+                @for (a of attachments(); track a.attachmentId) {
+                <tr class="border-b border-gray-100 hover:bg-gray-50">
+                    <td class="px-3 py-2">
+                        <button type="button" (click)="downloadAttachment(a)" class="text-blue-700 hover:underline text-start">
+                            <i class="fa-solid me-1" [ngClass]="fileIcon(a)"></i>{{ a.fileName }}
+                        </button>
+                    </td>
+                    <td class="px-3 py-2 text-end whitespace-nowrap" dir="ltr">{{ fileSize(a.sizeBytes) }}</td>
+                    <td class="px-3 py-2">{{ a.uploadedByName }}</td>
+                    <td class="px-3 py-2 whitespace-nowrap" dir="ltr">{{ a.uploadedAt | date:'dd-MM-yyyy HH:mm' }}</td>
+                    <td class="px-3 py-2 text-center whitespace-nowrap">
+                        <button type="button" (click)="downloadAttachment(a)" class="text-gray-400 hover:text-blue-600 px-2" [title]="t('voucher.attachments.download')">
+                            <i class="fa-solid fa-download"></i>
+                        </button>
+                        <button type="button" (click)="deleteAttachment(a)" [disabled]="!canAttach()" [title]="t('common.delete')"
+                            class="text-gray-400 hover:text-red-600 px-2 disabled:opacity-30 disabled:cursor-not-allowed">
+                            <i class="fa-solid fa-trash"></i>
+                        </button>
+                    </td>
+                </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+    }
+    <p class="mt-2 text-xs text-gray-500">{{ t('voucher.attachments.rules') }}</p>
+</div>
+</ng-container>

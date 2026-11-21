@@ -1,0 +1,148 @@
+<ng-container *transloco="let t">
+<section class="py-6">
+    @if (isLoading()) {
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
+        <div class="aspect-square rounded-3xl bg-slate-200/60 animate-pulse"></div>
+        <div class="space-y-4"><div class="h-8 w-3/4 rounded bg-slate-200/60 animate-pulse"></div><div class="h-6 w-1/3 rounded bg-slate-200/60 animate-pulse"></div></div>
+    </div>
+    }
+    @else if (productDetails(); as p) {
+    <!-- Where we are -->
+    <nav class="text-sm text-slate-500 flex items-center flex-wrap gap-1.5 mb-5">
+        <a routerLink="/home" class="hover:text-indigo-700">{{ t('nav.home') }}</a>
+        @for (c of trail(); track c.categoryId) {
+        <i class="fa-solid fa-chevron-right text-[10px] flip-rtl"></i>
+        <a routerLink="/products" [queryParams]="{ category: c.categoryId }" class="hover:text-indigo-700">{{ c.categoryName }}</a>
+        }
+        <i class="fa-solid fa-chevron-right text-[10px] flip-rtl"></i>
+        <span class="text-slate-800 font-medium line-clamp-1">{{ p.productName }}</span>
+    </nav>
+
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-8 lg:gap-12">
+        <!-- Gallery: the chosen image, arrows, and a thumbnail for each image -->
+        <div class="space-y-3">
+            <div class="relative aspect-square bg-white border border-slate-200/80 rounded-3xl overflow-hidden flex items-center justify-center">
+                @if (selectedImage()) {
+                <img [src]="selectedImage()" [alt]="p.productName" class="max-w-full max-h-full object-contain p-6" />
+                } @else {
+                <i class="fa-regular fa-image text-6xl text-slate-300"></i>
+                }
+                @if (catalog.discountPercent(p) > 0) {
+                <span class="absolute top-4 start-4 bg-rose-600 text-white text-sm font-bold px-3 py-1 rounded-lg">-{{ catalog.discountPercent(p) }}%</span>
+                }
+                @if (images().length > 1) {
+                <!-- Arrows keep their direction on screen: previous on the left, next on the right -->
+                <button type="button" (click)="previous()" [attr.aria-label]="t('product.previousImage')"
+                    class="absolute left-3 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-white/90 hover:bg-white shadow text-slate-700">
+                    <i class="fa-solid fa-chevron-left"></i>
+                </button>
+                <button type="button" (click)="next()" [attr.aria-label]="t('product.nextImage')"
+                    class="absolute right-3 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-white/90 hover:bg-white shadow text-slate-700">
+                    <i class="fa-solid fa-chevron-right"></i>
+                </button>
+                }
+            </div>
+            @if (images().length > 1) {
+            <div class="flex gap-2 overflow-x-auto pb-1">
+                @for (img of images(); track img; let i = $index) {
+                <button type="button" (click)="select(i)" class="shrink-0 w-18 h-18 rounded-xl border-2 overflow-hidden bg-white"
+                    [class.border-indigo-600]="i === selectedIndex()" [class.border-slate-200]="i !== selectedIndex()">
+                    <img [src]="img" [alt]="p.productName" class="w-full h-full object-contain p-1" />
+                </button>
+                }
+            </div>
+            }
+        </div>
+
+        <div class="flex flex-col gap-5">
+            <div>
+                @if (catalog.categoryName(p.categoryId); as cat) {
+                <a routerLink="/products" [queryParams]="{ category: p.categoryId }" class="text-xs uppercase tracking-wide font-semibold text-indigo-700 hover:underline">{{ cat }}</a>
+                }
+                <h1 class="mt-1 text-2xl md:text-3xl font-bold text-slate-900 leading-tight">{{ p.productName }}</h1>
+                <div class="mt-2 flex items-center flex-wrap gap-x-4 gap-y-1 text-sm text-slate-500">
+                    @if ((p.ratingsQuantity ?? 0) > 0) {
+                    <span><i class="fa-solid fa-star text-amber-400 me-1"></i>{{ p.ratingsAverage }} ({{ p.ratingsQuantity }})</span>
+                    }
+                    @if (p.productCode) { <span>{{ t('shop.product.code') }}: <span class="font-mono" dir="ltr">{{ p.productCode }}</span></span> }
+                </div>
+            </div>
+
+            <!-- The price -->
+            <div class="rounded-2xl bg-white border border-slate-200/80 p-5 space-y-1">
+                <div class="flex items-baseline flex-wrap gap-x-3">
+                    <span class="text-3xl font-extrabold" [class.text-slate-900]="!catalog.isOffer(p)" [class.text-rose-600]="catalog.isOffer(p)">
+                        {{ p.unitSell | price }} <span class="text-lg font-semibold">{{ t('common.currency') }}</span>@if (p.isWeighed) {<span class="text-lg font-medium"> / {{ t('shop.kg') }}</span>}
+                    </span>
+                    @if (catalog.isOffer(p)) {
+                    <span class="text-lg text-slate-400 line-through">{{ p.regularPrice | price }}</span>
+                    <span class="text-xs font-bold rounded-full bg-rose-50 text-rose-600 px-2.5 py-1">{{ t('shop.save', { pct: catalog.discountPercent(p) }) }}</span>
+                    }
+                </div>
+                @if (catalog.isOffer(p) && p.specialTo) {
+                <p class="text-sm text-rose-700"><i class="fa-regular fa-clock me-1"></i>{{ t('shop.product.offerEnds', { date: (p.specialTo | date:'dd-MM-yyyy') }) }}</p>
+                }
+                @if (p.isWeighed) { <p class="text-xs text-slate-500">{{ t('shop.soldPerKg') }}</p> }
+                @if ((p.taxRate ?? 0) > 0) { <p class="text-xs text-slate-500">{{ t('shop.product.taxIncluded') }}</p> }
+            </div>
+
+            <!-- Buy -->
+            <div class="flex flex-col sm:flex-row gap-3">
+                @if (inCart() > 0) {
+                <div class="h-12 flex items-center justify-between rounded-xl border-2 border-indigo-600 overflow-hidden sm:w-40">
+                    <button type="button" (click)="catalog.change(p.productId, -1)" class="h-full px-4 text-indigo-700 hover:bg-indigo-50" [attr.aria-label]="t('cart.decrease')"><i class="fas fa-minus"></i></button>
+                    <span class="font-bold text-slate-900">{{ inCart() }}</span>
+                    <button type="button" (click)="catalog.change(p.productId, 1)" class="h-full px-4 text-indigo-700 hover:bg-indigo-50" [attr.aria-label]="t('cart.increase')"><i class="fas fa-plus"></i></button>
+                </div>
+                <a routerLink="/cart" class="flex-1 h-12 rounded-xl bg-slate-900 hover:bg-indigo-700 text-white font-semibold flex items-center justify-center gap-2">
+                    <i class="fa-solid fa-cart-shopping"></i>{{ t('shop.product.viewCart') }}</a>
+                } @else {
+                <button type="button" (click)="addToCart()"
+                    class="flex-1 h-12 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-semibold flex items-center justify-center gap-2">
+                    <i class="fa-solid fa-cart-plus"></i>{{ t('product.addToCart') }}</button>
+                <button type="button" (click)="buyNow()"
+                    class="flex-1 h-12 rounded-xl border-2 border-slate-900 hover:bg-slate-900 hover:text-white font-semibold transition-colors">{{ t('shop.product.buyNow') }}</button>
+                }
+            </div>
+
+            <!-- Delivery and payment -->
+            <ul class="rounded-2xl border border-slate-200/80 bg-white divide-y divide-slate-100 text-sm">
+                <li class="p-4 flex items-start gap-3">
+                    <i class="fa-solid fa-truck-fast text-indigo-600 mt-0.5"></i>
+                    <span>@if (freeFrom() > 0) { {{ t('shop.header.freeDelivery', { amount: (freeFrom() | price) + ' ' + t('common.currency') }) }} }
+                        @else if (shippingFee() > 0) { {{ t('shop.product.deliveryFee', { amount: (shippingFee() | price) + ' ' + t('common.currency') }) }} }
+                        @else { {{ t('shop.home.deliveryText') }} }</span>
+                </li>
+                <li class="p-4 flex items-start gap-3"><i class="fa-solid fa-shield-halved text-emerald-600 mt-0.5"></i><span>{{ t('shop.home.secureText') }}</span></li>
+            </ul>
+        </div>
+    </div>
+
+    @if (p.productDescription && p.productDescription !== p.productName) {
+    <div class="mt-10 rounded-2xl bg-white border border-slate-200/80 p-6">
+        <h2 class="text-lg font-bold text-slate-900 mb-3">{{ t('shop.product.description') }}</h2>
+        <p class="text-slate-600 leading-relaxed whitespace-pre-line">{{ p.productDescription }}</p>
+    </div>
+    }
+
+    @if (related().length) {
+    <div class="mt-10">
+        <div class="flex items-end justify-between mb-4">
+            <h2 class="text-xl font-bold text-slate-900">{{ t('shop.product.related') }}</h2>
+            <a routerLink="/products" [queryParams]="{ category: p.categoryId }" class="text-sm font-semibold text-indigo-700 hover:underline">{{ t('home.viewAll') }}<i class="fa-solid fa-arrow-right ms-1.5 flip-rtl"></i></a>
+        </div>
+        <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4">
+            @for (r of related(); track r.productId) { <app-product-card [product]="r" /> }
+        </div>
+    </div>
+    }
+    }
+    @else {
+    <div class="py-20 text-center space-y-3">
+        <i class="fa-regular fa-face-frown text-5xl text-slate-300"></i>
+        <p class="text-slate-600">{{ t('product.notFound') }}</p>
+        <a routerLink="/products" class="text-indigo-700 font-semibold hover:underline">{{ t('shop.header.allProducts') }}</a>
+    </div>
+    }
+</section>
+</ng-container>

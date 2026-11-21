@@ -1,0 +1,109 @@
+<ng-container *transloco="let t">
+<div class="min-h-screen bg-gray-50 p-2 space-y-2">
+
+    <!-- Header: the list, save -->
+    <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-3 space-y-3">
+        <div class="flex flex-wrap items-start justify-between gap-3">
+            <div>
+                <h1 class="text-2xl font-bold text-gray-800">{{ t('wholesalePrices.title') }}</h1>
+                <p class="text-xs text-gray-500 max-w-3xl">{{ t('wholesalePrices.subtitle') }}</p>
+            </div>
+            <div class="flex items-center gap-2">
+                @if (changedCount() > 0) {
+                <span class="text-sm text-amber-700 font-semibold">{{ t('wholesalePrices.changed', { n: changedCount() }) }}</span>
+                <button type="button" (click)="discard()" class="px-3 py-2 rounded-lg border hover:bg-gray-50 text-sm">{{ t('wholesalePrices.discard') }}</button>
+                }
+                <button type="button" (click)="save()" [disabled]="!changedCount() || saving()"
+                    class="bg-blue-600 text-white px-4 py-2 rounded-lg font-semibold hover:bg-blue-700 disabled:bg-gray-400">
+                    <i class="fa-solid me-1" [class.fa-floppy-disk]="!saving()" [class.fa-spinner]="saving()" [class.fa-spin]="saving()"></i>{{ t('common.save') }}
+                </button>
+            </div>
+        </div>
+
+        <div class="flex flex-wrap items-end gap-3 text-sm">
+            <label class="flex flex-col gap-1">
+                <span class="font-semibold text-gray-700">{{ t('wholesalePrices.list') }}</span>
+                <select class="min-w-56 border rounded-lg px-2 py-2 font-semibold" [value]="listId()" (change)="onListChange($any($event.target))">
+                    @for (l of lists(); track l.priceLevelId) {
+                    <option [value]="l.priceLevelId" [selected]="l.priceLevelId === listId()">{{ listName(l) }}</option>
+                    }
+                </select>
+            </label>
+            <a routerLink="/pricelevels" class="pb-2 text-blue-700 underline">{{ t('wholesalePrices.manageLists') }}</a>
+            <span class="pb-2 ms-auto text-gray-500">{{ t('wholesalePrices.pricedOf', { n: pricedCount(), total: rows().length }) }}</span>
+        </div>
+    </div>
+
+    <!-- Filters and bulk tools -->
+    <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-3 flex flex-wrap items-end gap-3 text-sm">
+        <input type="search" class="w-64 border rounded-lg px-3 py-2" [placeholder]="t('product.listSearch')"
+            [value]="search()" (input)="search.set($any($event.target).value)">
+        <app-search-select class="block min-w-48" [selected]="categoryId()" (picked)="categoryId.set($event)" [options]="categories() | searchOptions:'id':'name'" [noneLabel]="t('wholesalePrices.allCategories')" [placeholder]="t('wholesalePrices.allCategories')" [noResultsText]="t('common.noResults')" />
+        <select class="border rounded-lg px-2 py-2" [value]="priced()" (change)="priced.set($any($event.target).value)">
+            <option value="all">{{ t('wholesalePrices.filterAll') }}</option>
+            <option value="priced">{{ t('wholesalePrices.filterPriced') }}</option>
+            <option value="notPriced">{{ t('wholesalePrices.filterNotPriced') }}</option>
+        </select>
+        <label class="flex items-center gap-1 pb-2"><input type="checkbox" [checked]="activeOnly()" (change)="activeOnly.set($any($event.target).checked)">{{ t('wholesalePrices.activeOnly') }}</label>
+
+        <div class="ms-auto flex flex-wrap items-end gap-2 border-s ps-3">
+            <label class="flex flex-col gap-1">
+                <span class="text-gray-600">{{ t('wholesalePrices.bulkLabel') }}</span>
+                <span class="flex items-center gap-1">
+                    <input type="number" min="0" max="99" step="0.5" dir="ltr" class="w-20 border rounded-lg px-2 py-1.5 text-end"
+                        [value]="bulkPercent() ?? ''" (input)="bulkPercent.set($any($event.target).value === '' ? null : +$any($event.target).value)">%
+                </span>
+            </label>
+            <button type="button" (click)="applyPercent()" [disabled]="bulkPercent() === null || !shown().length"
+                class="px-3 py-2 rounded-lg border hover:bg-gray-50 disabled:opacity-40">{{ t('wholesalePrices.apply', { n: shown().length }) }}</button>
+            <button type="button" (click)="clearShown()" [disabled]="!shown().length"
+                class="px-3 py-2 rounded-lg border border-red-200 text-red-700 hover:bg-red-50 disabled:opacity-40">{{ t('wholesalePrices.clearShown') }}</button>
+        </div>
+    </div>
+
+    <!-- The prices -->
+    <div class="bg-white rounded-xl shadow-sm border border-gray-200 overflow-x-auto">
+        <table class="w-full text-sm text-start">
+            <thead class="text-xs font-semibold text-gray-600 uppercase bg-gray-50 sticky top-0">
+                <tr class="border-b">
+                    <th class="px-3 py-2">{{ t('lines.product') }}</th>
+                    <th class="px-3 py-2">{{ t('lines.unit') }}</th>
+                    <th class="px-3 py-2">{{ t('product.barcode') }}</th>
+                    <th class="px-3 py-2 text-end">{{ t('wholesalePrices.cost') }}</th>
+                    <th class="px-3 py-2 text-end">{{ t('priceLevels.sellPrice') }}</th>
+                    <th class="px-3 py-2 text-end w-36">{{ t('wholesalePrices.listPrice') }}</th>
+                    <th class="px-3 py-2 text-end" [title]="t('wholesalePrices.vsSellHint')">{{ t('wholesalePrices.vsSell') }}</th>
+                    <th class="px-3 py-2 text-end" [title]="t('wholesalePrices.marginHint')">{{ t('wholesalePrices.margin') }}</th>
+                </tr>
+            </thead>
+            <tbody>
+                @for (r of shown(); track key(r)) {
+                <tr class="border-b border-gray-100" [class.bg-amber-50]="isChanged(r)">
+                    <td class="px-3 py-1.5">
+                        <div class="font-semibold">{{ r.productName }}
+                            @if (!r.productActive) { <span class="ms-1 text-[10px] font-normal rounded bg-gray-200 px-1">{{ t('wholesalePrices.inactive') }}</span> }
+                        </div>
+                        <div class="text-[11px] text-gray-400">{{ r.categoryName }}</div>
+                    </td>
+                    <td class="px-3 py-1.5 whitespace-nowrap">{{ r.unitName }} @if (r.factor !== 1) { <span class="text-xs text-gray-400">×{{ r.factor }}</span> }</td>
+                    <td class="px-3 py-1.5 font-mono text-xs" dir="ltr">{{ r.barcode || '—' }}</td>
+                    <td class="px-3 py-1.5 text-end font-mono text-gray-500">{{ r.unitPurchasePrice | price:'purchase' }}</td>
+                    <td class="px-3 py-1.5 text-end font-mono">{{ r.unitSell | price:'purchase' }}</td>
+                    <td class="px-3 py-1.5">
+                        <input type="number" min="0" appDecimals="sell" dir="ltr" class="w-full border rounded px-2 py-1 text-end font-mono"
+                            [class.border-amber-400]="isChanged(r)" [class.text-red-600]="belowCost(r)"
+                            [placeholder]="r.unitSell | price" [value]="price(r) | priceInput" (change)="setPrice(r, $any($event.target).value)">
+                    </td>
+                    <td class="px-3 py-1.5 text-end text-xs text-gray-600">{{ diff(r) }}</td>
+                    <td class="px-3 py-1.5 text-end text-xs" [class.text-red-600]="belowCost(r)" [class.font-semibold]="belowCost(r)">{{ margin(r) }}</td>
+                </tr>
+                } @empty {
+                <tr><td colspan="8" class="px-3 py-6 text-center text-gray-400">
+                    @if (loading()) { <i class="fa-solid fa-spinner fa-spin"></i> } @else if (!lists().length) { {{ t('priceLevels.noLevels') }} } @else { {{ t('common.noResults') }} }
+                </td></tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>
+</ng-container>

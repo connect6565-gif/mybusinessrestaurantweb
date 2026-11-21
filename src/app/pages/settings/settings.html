@@ -1,0 +1,358 @@
+<ng-container *transloco="let t">
+<div class="min-h-screen bg-gray-50 p-2 space-y-2">
+    <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-2 flex items-center justify-between">
+        <h1 class="text-2xl font-bold text-gray-800">{{ t('settings.title') }}</h1>
+        <div class="flex items-center">
+            <button type="button" (click)="save()" class="toolbar-btn" [disabled]="isLoading() || isSaving() || loadFailed()" [title]="t('common.save')">
+                <i class="fas" [class.fa-save]="!isSaving()" [class.fa-spinner]="isSaving()" [class.fa-spin]="isSaving()"></i>
+            </button>
+            <app-toolbar-back />
+        </div>
+    </div>
+
+    <!-- Tree levels -->
+    <div class="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
+        <div class="px-4 py-3 bg-gray-50 border-b border-gray-200">
+            <h2 class="font-bold text-gray-700">
+                <i class="fa-solid fa-sitemap text-green-600 me-2"></i>{{ t('settings.treeLevels') }}
+            </h2>
+            <p class="text-xs text-gray-500 mt-1">{{ t('settings.treeLevelsHint') }}</p>
+        </div>
+
+        @if (isLoading()) {
+        <div class="p-10 text-center text-gray-400"><i class="fa-solid fa-spinner fa-spin text-2xl"></i></div>
+        } @else if (loadFailed()) {
+        <div class="p-6 text-center text-red-700 bg-red-50">{{ t('settings.messages.loadFailed') }}</div>
+        } @else {
+        <div class="divide-y divide-gray-100">
+            @for (row of rows(); track row.tree) {
+            <div class="p-4 grid grid-cols-1 md:grid-cols-3 gap-3 items-center">
+                <div class="font-semibold text-gray-800">
+                    <i class="fa-solid me-2 text-gray-400" [class.fa-tags]="row.tree === 'Category'" [class.fa-warehouse]="row.tree === 'Location'"></i>
+                    {{ t('settings.trees.' + row.tree) }}
+                </div>
+                <div class="flex items-center gap-2 text-sm">
+                    <label class="w-28 shrink-0 font-semibold text-gray-700">{{ t('settings.maxLevels') }}</label>
+                    <input type="number" appNonNegative step="1" [value]="row.maxLevels"
+                        (input)="setMaxLevels(row.tree, $any($event.target).value)"
+                        class="w-24 px-3 text-end font-mono" [class.border-red-500]="isBelowCurrent(row)">
+                    <span class="text-xs text-gray-500">{{ row.maxLevels === 0 ? t('settings.unlimited') : '' }}</span>
+                </div>
+                <div class="text-sm" [class.text-red-600]="isBelowCurrent(row)" [class.text-gray-500]="!isBelowCurrent(row)">
+                    {{ t('settings.currentDepth', { depth: row.currentDepth }) }}
+                    @if (isBelowCurrent(row)) {
+                    <i class="fas fa-exclamation-circle ms-1"></i>
+                    }
+                </div>
+            </div>
+            }
+        </div>
+        }
+    </div>
+
+    <!-- Receiving: the product types each receiving type accepts -->
+    <div class="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
+        <div class="px-4 py-3 bg-gray-50 border-b border-gray-200 flex items-start justify-between gap-2">
+            <div>
+                <h2 class="font-bold text-gray-700">
+                    <i class="fa-solid fa-truck-ramp-box text-green-600 me-2"></i>{{ t('settings.receiving.title') }}
+                </h2>
+                <p class="text-xs text-gray-500 mt-1">{{ t('settings.receiving.hint') }}</p>
+            </div>
+            <button type="button" (click)="saveReceivingTypes()" class="toolbar-btn" [disabled]="isSavingReceiving()" [title]="t('common.save')">
+                <i class="fas" [class.fa-save]="!isSavingReceiving()" [class.fa-spinner]="isSavingReceiving()" [class.fa-spin]="isSavingReceiving()"></i>
+            </button>
+        </div>
+        <div class="p-4 overflow-x-auto">
+            <table class="text-sm text-start">
+                <thead class="text-xs text-gray-500 bg-gray-50">
+                    <tr>
+                        <th class="p-2 min-w-40">{{ t('settings.receiving.receivingType') }}</th>
+                        @for (p of matrixProductTypes(); track p.id) {
+                        <th class="p-2 text-center min-w-32">{{ p.name }}</th>
+                        }
+                    </tr>
+                </thead>
+                <tbody class="divide-y">
+                    @for (r of matrixReceivingTypes(); track r.id) {
+                    <tr>
+                        <td class="p-2 font-semibold text-gray-700">{{ r.name }}</td>
+                        @for (p of matrixProductTypes(); track p.id) {
+                        <td class="p-2 text-center">
+                            <input type="checkbox" class="w-4 h-4 cursor-pointer" [checked]="isAccepted(r.id, p.id)"
+                                (change)="setAccepted(r.id, p.id, $any($event.target).checked)">
+                        </td>
+                        }
+                    </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- Payment methods: the till's methods (KNET, Visa, Mastercard ...), their names and order -->
+    <app-payment-methods />
+
+    <!-- Receipt & payment vouchers: the payment methods and the cash / bank accounts of each -->
+    <app-voucher-payment-methods />
+
+    <!-- Cheque numbers: the cheque book of each bank account -->
+    <app-cheque-numbers />
+
+    <!-- Decimal places of prices: entered and shown with these everywhere -->
+    <div class="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
+        <div class="px-4 py-3 bg-gray-50 border-b border-gray-200 flex items-start justify-between gap-2">
+            <div>
+                <h2 class="font-bold text-gray-700">
+                    <i class="fa-solid fa-calculator text-green-600 me-2"></i>{{ t('settings.decimals.title') }}
+                </h2>
+                <p class="text-xs text-gray-500 mt-1">{{ t('settings.decimals.hint') }}</p>
+            </div>
+            <button type="button" (click)="saveDecimals()" class="toolbar-btn" [disabled]="isSavingDecimals()" [title]="t('common.save')">
+                <i class="fas" [class.fa-save]="!isSavingDecimals()" [class.fa-spinner]="isSavingDecimals()" [class.fa-spin]="isSavingDecimals()"></i>
+            </button>
+        </div>
+        <div class="p-4 grid grid-cols-1 md:grid-cols-3 gap-4 text-sm">
+            @for (f of decimalFields; track f.key) {
+            <label class="flex flex-col gap-1">
+                <span class="font-semibold text-gray-700">{{ t('settings.decimals.' + f.key) }}</span>
+                <select class="w-32 px-2 font-mono" (change)="setDecimals(f.key, +$any($event.target).value)">
+                    @for (n of f.options; track n) {
+                    <option [value]="n" [selected]="decimalsDraft()[f.key] === n">{{ n }}</option>
+                    }
+                </select>
+                <span class="text-xs text-gray-500">{{ t('settings.decimals.' + f.key + 'Hint') }}</span>
+                <span class="text-xs text-gray-400 font-mono" dir="ltr">{{ t('settings.decimals.example') }}: {{ example(decimalsDraft()[f.key]) }}</span>
+            </label>
+            }
+        </div>
+    </div>
+
+    <!-- Taxes: off until switched on -->
+    <div class="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
+        <div class="px-4 py-3 bg-gray-50 border-b border-gray-200 flex items-start justify-between gap-2">
+            <div>
+                <h2 class="font-bold text-gray-700">
+                    <i class="fa-solid fa-percent text-green-600 me-2"></i>{{ t('settings.tax.title') }}
+                </h2>
+                <p class="text-xs text-gray-500 mt-1">{{ t('settings.tax.hint') }}</p>
+            </div>
+            <button type="button" (click)="saveTax()" class="toolbar-btn" [disabled]="isSavingTax()" [title]="t('common.save')">
+                <i class="fas" [class.fa-save]="!isSavingTax()" [class.fa-spinner]="isSavingTax()" [class.fa-spin]="isSavingTax()"></i>
+            </button>
+        </div>
+        <div class="p-4 grid grid-cols-1 md:grid-cols-4 gap-4 text-sm">
+            <label class="flex items-center gap-2 md:col-span-4 font-semibold text-gray-700">
+                <input type="checkbox" class="w-4 h-4" [checked]="tax().enabled" (change)="setTax('enabled', $any($event.target).checked)">
+                {{ t('settings.tax.enabled') }}
+                @if (!tax().enabled) {
+                <span class="text-xs font-normal text-gray-500">{{ t('settings.tax.offHint') }}</span>
+                }
+            </label>
+            <label class="flex flex-col gap-1">
+                <span class="font-semibold text-gray-700">{{ t('settings.tax.prices') }}</span>
+                <select class="px-2" (change)="setTax('pricesInclude', $any($event.target).value === '1')">
+                    <option value="1" [selected]="tax().pricesInclude">{{ t('settings.tax.pricesInclude') }}</option>
+                    <option value="0" [selected]="!tax().pricesInclude">{{ t('settings.tax.pricesExclude') }}</option>
+                </select>
+            </label>
+            <label class="flex flex-col gap-1">
+                <span class="font-semibold text-gray-700">{{ t('settings.tax.defaultClass') }}</span>
+                <select class="px-2" (change)="setTax('defaultClassId', $any($event.target).value ? +$any($event.target).value : null)">
+                    <option value="" [selected]="!tax().defaultClassId">-</option>
+                    @for (c of activeTaxClasses(); track c.taxClassId) {
+                    <option [value]="c.taxClassId" [selected]="tax().defaultClassId === c.taxClassId">{{ c.nameEn || c.nameAr }} ({{ c.rate }}%)</option>
+                    }
+                </select>
+                <span class="text-xs text-gray-500">{{ t('settings.tax.defaultClassHint') }}</span>
+            </label>
+            <label class="flex flex-col gap-1">
+                <span class="font-semibold text-gray-700">{{ t('settings.tax.taxNumber') }}</span>
+                <input type="text" dir="ltr" maxlength="50" [value]="tax().taxNumber ?? ''" (input)="setTax('taxNumber', $any($event.target).value)" class="w-full px-3 font-mono">
+                <span class="text-xs text-gray-500">{{ t('settings.tax.taxNumberHint') }}</span>
+            </label>
+        </div>
+
+        <!-- Tax classes: the rates products take -->
+        <div class="px-4 pb-4 space-y-2 text-sm">
+            <h3 class="font-semibold text-gray-700">{{ t('settings.tax.classes') }}</h3>
+            <p class="text-xs text-gray-500">{{ t('settings.tax.classesHint') }}</p>
+            <div class="overflow-x-auto">
+            <table class="w-full text-start">
+                <thead class="text-xs text-gray-500 bg-gray-50">
+                    <tr>
+                        <th class="p-2 w-28">{{ t('settings.tax.code') }}</th>
+                        <th class="p-2">{{ t('category.nameEn') }}</th>
+                        <th class="p-2">{{ t('category.nameAr') }}</th>
+                        <th class="p-2 w-28">{{ t('settings.tax.rate') }}</th>
+                        <th class="p-2 w-20 text-center">{{ t('settings.tax.products') }}</th>
+                        <th class="p-2 w-20 text-center">{{ t('common.active') }}</th>
+                        <th class="p-2 w-20"></th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y">
+                    @for (c of taxClasses(); track c.taxClassId) {
+                    <tr>
+                        <td class="p-2"><input type="text" dir="ltr" maxlength="20" [value]="c.code ?? ''" (input)="setTaxClass(c.taxClassId, 'code', $any($event.target).value)" class="w-full px-2 font-mono"></td>
+                        <td class="p-2"><input type="text" dir="ltr" maxlength="100" [value]="c.nameEn ?? ''" (input)="setTaxClass(c.taxClassId, 'nameEn', $any($event.target).value)" class="w-full px-2"></td>
+                        <td class="p-2"><input type="text" dir="rtl" maxlength="100" [value]="c.nameAr ?? ''" (input)="setTaxClass(c.taxClassId, 'nameAr', $any($event.target).value)" class="w-full px-2"></td>
+                        <td class="p-2"><input type="number" appNonNegative min="0" max="100" step="0.001" [value]="c.rate" (input)="setTaxClass(c.taxClassId, 'rate', $any($event.target).value)" class="w-24 px-2 text-end font-mono"></td>
+                        <td class="p-2 text-center font-mono text-gray-500">{{ c.products ?? 0 }}</td>
+                        <td class="p-2 text-center"><input type="checkbox" [checked]="c.isActive" (change)="setTaxClass(c.taxClassId, 'isActive', $any($event.target).checked)"></td>
+                        <td class="p-2 whitespace-nowrap">
+                            <button type="button" (click)="saveTaxClass(c)" class="text-gray-500 hover:text-green-700 px-1" [title]="t('common.save')"><i class="fas fa-save"></i></button>
+                            <button type="button" (click)="deleteTaxClass(c)" [disabled]="(c.products ?? 0) > 0 || tax().defaultClassId === c.taxClassId" class="text-gray-500 hover:text-red-600 px-1 disabled:opacity-30" [title]="t('common.delete')"><i class="fas fa-trash"></i></button>
+                        </td>
+                    </tr>
+                    }
+                    <!-- A new class -->
+                    <tr class="bg-green-50/40">
+                        <td class="p-2"><input type="text" dir="ltr" maxlength="20" [value]="newTaxClass().code ?? ''" (input)="setTaxClass(0, 'code', $any($event.target).value)" class="w-full px-2 font-mono"></td>
+                        <td class="p-2"><input type="text" dir="ltr" maxlength="100" [value]="newTaxClass().nameEn ?? ''" (input)="setTaxClass(0, 'nameEn', $any($event.target).value)" class="w-full px-2"></td>
+                        <td class="p-2"><input type="text" dir="rtl" maxlength="100" [value]="newTaxClass().nameAr ?? ''" (input)="setTaxClass(0, 'nameAr', $any($event.target).value)" class="w-full px-2"></td>
+                        <td class="p-2"><input type="number" appNonNegative min="0" max="100" step="0.001" [value]="newTaxClass().rate" (input)="setTaxClass(0, 'rate', $any($event.target).value)" class="w-24 px-2 text-end font-mono"></td>
+                        <td class="p-2"></td>
+                        <td class="p-2"></td>
+                        <td class="p-2">
+                            <button type="button" (click)="saveTaxClass(newTaxClass())" class="text-green-700 hover:text-green-900 px-1" [title]="t('settings.tax.addClass')"><i class="fa fa-plus"></i></button>
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- Scale stickers: products sold by weight -->
+    <div class="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
+        <div class="px-4 py-3 bg-gray-50 border-b border-gray-200 flex items-start justify-between gap-2">
+            <div>
+                <h2 class="font-bold text-gray-700">
+                    <i class="fa-solid fa-scale-balanced text-green-600 me-2"></i>{{ t('settings.scale.title') }}
+                </h2>
+                <p class="text-xs text-gray-500 mt-1">{{ t('settings.scale.hint') }}</p>
+            </div>
+            <button type="button" (click)="saveScale()" class="toolbar-btn" [disabled]="isSavingScale()" [title]="t('common.save')">
+                <i class="fas" [class.fa-save]="!isSavingScale()" [class.fa-spinner]="isSavingScale()" [class.fa-spin]="isSavingScale()"></i>
+            </button>
+        </div>
+        <div class="p-4 grid grid-cols-1 md:grid-cols-4 gap-4 text-sm">
+            <label class="flex flex-col gap-1">
+                <span class="font-semibold text-gray-700">{{ t('settings.scale.prefixes') }}</span>
+                <input type="text" dir="ltr" [value]="scale().prefixes" (input)="setScale('prefixes', $any($event.target).value)" class="w-full px-3 font-mono">
+                <span class="text-xs text-gray-500">{{ t('settings.scale.prefixesHint') }}</span>
+            </label>
+            <label class="flex flex-col gap-1">
+                <span class="font-semibold text-gray-700">{{ t('settings.scale.itemCodeLength') }}</span>
+                <input type="number" min="3" max="7" step="1" [value]="scale().itemCodeLength"
+                    (input)="setScale('itemCodeLength', +$any($event.target).value)" class="w-24 px-3 text-end font-mono">
+            </label>
+            <label class="flex flex-col gap-1">
+                <span class="font-semibold text-gray-700">{{ t('settings.scale.valueType') }}</span>
+                <select (change)="setScale('valueType', $any($event.target).value)" class="px-2">
+                    <option value="WEIGHT" [selected]="scale().valueType === 'WEIGHT'">{{ t('settings.scale.weight') }}</option>
+                    <option value="PRICE" [selected]="scale().valueType === 'PRICE'">{{ t('settings.scale.price') }}</option>
+                </select>
+            </label>
+            @if (scale().valueType === 'PRICE') {
+            <label class="flex flex-col gap-1">
+                <span class="font-semibold text-gray-700">{{ t('settings.scale.priceDecimals') }}</span>
+                <input type="number" min="0" max="3" step="1" [value]="scale().priceDecimals"
+                    (input)="setScale('priceDecimals', +$any($event.target).value)" class="w-24 px-3 text-end font-mono">
+            </label>
+            }
+            <div class="md:col-span-4 text-xs text-gray-600 bg-gray-50 rounded-lg p-2" dir="ltr">
+                <span class="font-mono">[{{ t('settings.scale.prefix') }}] [{{ t('settings.scale.itemCode') }} × {{ scale().itemCodeLength }}] [{{ scale().valueType === 'PRICE' ? t('settings.scale.price') : t('settings.scale.weight') }} × {{ scaleValueDigits() }}] [{{ t('settings.scale.check') }}]</span>
+            </div>
+        </div>
+
+        <!-- Scale departments: the number builds the PLUs of its items -->
+        <div class="px-4 pb-4 space-y-2 text-sm">
+            <h3 class="font-semibold text-gray-700">{{ t('settings.scale.departments') }}</h3>
+            <p class="text-xs text-gray-500">{{ t('settings.scale.departmentsHint') }}</p>
+            <table class="w-full text-start">
+                <thead class="text-xs text-gray-500 bg-gray-50">
+                    <tr>
+                        <th class="p-2 w-20">{{ t('settings.scale.number') }}</th>
+                        <th class="p-2">{{ t('category.nameEn') }}</th>
+                        <th class="p-2">{{ t('category.nameAr') }}</th>
+                        <th class="p-2 w-24">{{ t('settings.scale.plus') }}</th>
+                        <th class="p-2 w-20 text-center">{{ t('common.active') }}</th>
+                        <th class="p-2 w-20"></th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y">
+                    @for (d of departments(); track d.scaleDepartmentId) {
+                    <tr>
+                        <td class="p-2 font-mono">{{ d.scaleDepartmentId }}</td>
+                        <td class="p-2"><input type="text" dir="ltr" maxlength="100" [value]="d.nameEn ?? ''" (input)="setDepartment(d.scaleDepartmentId, 'nameEn', $any($event.target).value)" class="w-full px-2"></td>
+                        <td class="p-2"><input type="text" dir="rtl" maxlength="100" [value]="d.nameAr ?? ''" (input)="setDepartment(d.scaleDepartmentId, 'nameAr', $any($event.target).value)" class="w-full px-2"></td>
+                        <td class="p-2 font-mono text-xs text-gray-500" dir="ltr">{{ d.scaleDepartmentId * 10000 + 1 }}…</td>
+                        <td class="p-2 text-center"><input type="checkbox" [checked]="d.isActive" (change)="setDepartment(d.scaleDepartmentId, 'isActive', $any($event.target).checked)"></td>
+                        <td class="p-2 whitespace-nowrap">
+                            <button type="button" (click)="saveDepartment(d)" class="text-gray-500 hover:text-green-700 px-1" [title]="t('common.save')"><i class="fas fa-save"></i></button>
+                            <button type="button" (click)="deleteDepartment(d)" [disabled]="(d.products ?? 0) > 0" class="text-gray-500 hover:text-red-600 px-1 disabled:opacity-30" [title]="t('common.delete')"><i class="fas fa-trash"></i></button>
+                        </td>
+                    </tr>
+                    }
+                    <!-- A new department -->
+                    <tr class="bg-green-50/40">
+                        <td class="p-2"><input type="number" min="1" max="99" step="1" [value]="newDepartment().scaleDepartmentId" (input)="setNewDepartment('scaleDepartmentId', $any($event.target).value)" class="w-16 px-2 text-end font-mono"></td>
+                        <td class="p-2"><input type="text" dir="ltr" maxlength="100" [value]="newDepartment().nameEn ?? ''" (input)="setNewDepartment('nameEn', $any($event.target).value)" class="w-full px-2"></td>
+                        <td class="p-2"><input type="text" dir="rtl" maxlength="100" [value]="newDepartment().nameAr ?? ''" (input)="setNewDepartment('nameAr', $any($event.target).value)" class="w-full px-2"></td>
+                        <td class="p-2 font-mono text-xs text-gray-500" dir="ltr">{{ newDepartment().scaleDepartmentId * 10000 + 1 }}…</td>
+                        <td class="p-2"></td>
+                        <td class="p-2">
+                            <button type="button" (click)="saveDepartment(newDepartment())" class="text-green-700 hover:text-green-900 px-1" [title]="t('settings.scale.addDepartment')"><i class="fa fa-plus"></i></button>
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- Online shop -->
+    <div class="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
+        <div class="px-4 py-3 bg-gray-50 border-b border-gray-200 flex items-start justify-between gap-2">
+            <div>
+                <h2 class="font-bold text-gray-700">
+                    <i class="fa-solid fa-globe text-green-600 me-2"></i>{{ t('settings.shop.title') }}
+                </h2>
+                <p class="text-xs text-gray-500 mt-1">{{ t('settings.shop.hint') }}</p>
+            </div>
+            <button type="button" (click)="saveShop()" class="toolbar-btn" [disabled]="isSavingShop()" [title]="t('common.save')">
+                <i class="fas" [class.fa-save]="!isSavingShop()" [class.fa-spinner]="isSavingShop()" [class.fa-spin]="isSavingShop()"></i>
+            </button>
+        </div>
+        <div class="p-4 grid grid-cols-1 md:grid-cols-3 gap-4 text-sm">
+            <label class="flex flex-col gap-1">
+                <span class="font-semibold text-gray-700">{{ t('settings.shop.location') }}</span>
+                <app-search-select class="block w-full" [selected]="shop().shopLocationId" (picked)="setShop('shopLocationId', $event)" [options]="shopLocations() | searchOptions:'locationId':'locationName'" [noneLabel]="t('settings.shop.notSet')" [placeholder]="t('settings.shop.notSet')" [noResultsText]="t('common.noResults')" />
+                @if (!shop().shopLocationId) {
+                <span class="text-xs text-amber-700">{{ t('settings.shop.closedHint') }}</span>
+                } @else if (shopLocationInvalid()) {
+                <span class="text-xs text-red-600">{{ t('settings.shop.notOnlineStore') }}</span>
+                }
+                <span class="text-xs text-gray-500">{{ t('settings.shop.onlineStoreHint') }}</span>
+            </label>
+            <label class="flex flex-col gap-1">
+                <span class="font-semibold text-gray-700">{{ t('settings.shop.shippingFee') }}</span>
+                <input type="number" appNonNegative step="0.001" [value]="shop().shippingFee"
+                    (input)="setShop('shippingFee', $any($event.target).value)" class="w-full px-3 text-end font-mono">
+            </label>
+            <label class="flex flex-col gap-1">
+                <span class="font-semibold text-gray-700">{{ t('settings.shop.freeFrom') }}</span>
+                <input type="number" appNonNegative step="0.001" [value]="shop().freeShippingFrom"
+                    (input)="setShop('freeShippingFrom', $any($event.target).value)" class="w-full px-3 text-end font-mono">
+                <span class="text-xs text-gray-500">{{ t('settings.shop.freeFromHint') }}</span>
+            </label>
+        </div>
+    </div>
+
+    <!-- WhatsApp: how receipts are sent -->
+    <app-whatsapp-settings />
+
+    <!-- Stock alerts: the expiry window, the daily e-mail and the mail server -->
+    <app-stockalert-settings />
+</div>
+</ng-container>

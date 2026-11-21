@@ -1,0 +1,164 @@
+<ng-container *transloco="let t">
+<div class="print-report min-h-screen bg-gray-50 p-2 space-y-2">
+
+    <!-- Report header (paper only); describes the search that produced the results -->
+    @if (printed(); as p) {
+    <app-report-header [title]="t('ledger.title')" [printedAt]="printedAt()">
+            <span>{{ t('lines.product') }}: <b>{{ p.product }}</b></span>
+            <span>{{ t('common.location') }}: <b>{{ p.location }}</b></span>
+            <span>{{ t('report.period') }}: <b>{{ p.dateFrom ? (p.dateFrom | date: 'dd-MM-yyyy') : '…' }} – {{ p.dateTo ? (p.dateTo | date: 'dd-MM-yyyy') : '…' }}</b></span>
+            @if (p.type) {
+            <span>{{ t('ledger.transactionType') }}: <b>{{ t('ledger.types.' + p.type) }}</b></span>
+            }
+    </app-report-header>
+    }
+
+    <!-- Criteria (screen only) -->
+    <div class="no-print bg-white rounded-xl shadow-sm border border-gray-200 p-2">
+        <div class="flex items-center justify-between mb-3">
+            <h1 class="text-2xl font-bold text-gray-800">{{ t('ledger.title') }}</h1>
+            <div class="flex">
+                <button type="button" (click)="print()" class="toolbar-btn" [disabled]="isLoading() || !searched() || loadFailed()" [title]="t('common.print')">
+                    <i class="fas fa-print"></i>
+                </button>
+                <button type="button" (click)="search()" class="toolbar-btn" [disabled]="isLoading()" [title]="t('common.search')">
+                    <i class="fas fa-search"></i>
+                </button>
+                <app-toolbar-back />
+            </div>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-2">
+            <div class="flex items-center gap-2 text-sm">
+                <label class="w-28 shrink-0 font-semibold text-gray-700">{{ t('common.location') }} *</label>
+                <app-search-select class="block min-w-48" [selected]="locationId()" (picked)="onLocationChange($event)" [options]="locations() | searchOptions:'locationId':'locationName'" [noneLabel]="t('common.selectLocation')" [placeholder]="t('common.selectLocation')" [noResultsText]="t('common.noResults')" />
+            </div>
+            <div class="flex items-center gap-2 text-sm md:col-span-2">
+                <label class="w-28 shrink-0 font-semibold text-gray-700">{{ t('lines.product') }} *</label>
+                <input type="text" [value]="productQuery()" (input)="onProductInput($any($event.target).value)"
+                    (keydown.enter)="search()" list="ledgerProducts" autocomplete="off"
+                    [placeholder]="t('lines.productSearchPlaceholder')" class="w-full px-3">
+                <datalist id="ledgerProducts">
+                    @for (product of productOptions(); track product.productId) {
+                    <option [value]="productLabel(product)"></option>
+                    }
+                </datalist>
+            </div>
+            <div class="flex items-center gap-2 text-sm">
+                <label class="w-28 shrink-0 font-semibold text-gray-700">{{ t('common.dateFrom') }}</label>
+                <app-date-input [value]="dateFrom()" (valueChange)="dateFrom.set($event)" inputClass="w-full px-3" />
+            </div>
+            <div class="flex items-center gap-2 text-sm">
+                <label class="w-28 shrink-0 font-semibold text-gray-700">{{ t('common.dateTo') }}</label>
+                <app-date-input [value]="dateTo()" (valueChange)="dateTo.set($event)" inputClass="w-full px-3" />
+            </div>
+            <div class="flex items-center gap-2 text-sm">
+                <label class="w-28 shrink-0 font-semibold text-gray-700">{{ t('ledger.transactionType') }}</label>
+                <select (change)="onTypeChange($any($event.target).value)">
+                    <option value="" [selected]="transactionType() === null">{{ t('common.all') }}</option>
+                    @for (type of transactionTypes; track type) {
+                    <option [value]="type" [selected]="type === transactionType()">{{ t('ledger.types.' + type) }}</option>
+                    }
+                </select>
+            </div>
+        </div>
+
+        @if (showRequired()) {
+        <div class="mt-2 text-sm text-red-600"><i class="fas fa-exclamation-circle me-2"></i>{{ t('ledger.required') }}</div>
+        }
+    </div>
+
+    @if (isLoading()) {
+    <div class="bg-white rounded-xl border border-gray-200 p-10 text-center text-gray-400">
+        <i class="fa-solid fa-spinner fa-spin text-2xl"></i>
+    </div>
+    } @else if (loadFailed()) {
+    <div class="bg-red-50 rounded-xl border border-red-200 p-6 text-center text-red-700">{{ t('ledger.loadFailed') }}</div>
+    } @else if (searched()) {
+
+    <!-- Summary -->
+    <div class="grid grid-cols-2 md:grid-cols-5 gap-2">
+        <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-3">
+            <p class="text-xs font-semibold uppercase text-gray-500">{{ t('ledger.openingQty') }}</p>
+            <p class="text-xl font-bold font-mono text-gray-800">{{ opening() ? (opening()!.qty | number: '1.0-3') : '—' }}</p>
+        </div>
+        <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-3">
+            <p class="text-xs font-semibold uppercase text-gray-500">{{ t('ledger.totalIn') }}</p>
+            <p class="text-xl font-bold font-mono text-green-700">{{ totalIn() | number: '1.0-3' }}</p>
+        </div>
+        <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-3">
+            <p class="text-xs font-semibold uppercase text-gray-500">{{ t('ledger.totalOut') }}</p>
+            <p class="text-xl font-bold font-mono text-red-600">{{ totalOut() | number: '1.0-3' }}</p>
+        </div>
+        <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-3">
+            <p class="text-xs font-semibold uppercase text-gray-500">{{ t('ledger.closingQty') }}</p>
+            <p class="text-xl font-bold font-mono text-gray-800">{{ closing() ? (closing()!.qty | number: '1.0-3') : '—' }}</p>
+        </div>
+        <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-3">
+            <p class="text-xs font-semibold uppercase text-gray-500">{{ t('ledger.closingValue') }}</p>
+            <p class="text-xl font-bold font-mono text-gray-800">{{ closing() ? (closing()!.value | price:'cost') : '—' }}</p>
+        </div>
+    </div>
+
+    <!-- Movements -->
+    <div class="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
+        <div class="overflow-x-auto">
+            <table class="w-full text-sm text-start">
+                <thead class="text-xs font-semibold text-gray-600 uppercase bg-gray-50">
+                    <tr class="border-b border-gray-200">
+                        <th class="px-3 py-2">{{ t('common.date') }}</th>
+                        <th class="px-3 py-2">{{ t('ledger.transactionType') }}</th>
+                        <th class="px-3 py-2">{{ t('common.code') }}</th>
+                        <th class="px-3 py-2 text-end">{{ t('ledger.qtyIn') }}</th>
+                        <th class="px-3 py-2 text-end">{{ t('ledger.qtyOut') }}</th>
+                        <th class="px-3 py-2 text-end">{{ t('ledger.unitCost') }}</th>
+                        <th class="px-3 py-2 text-end">{{ t('ledger.balance') }}</th>
+                        <th class="px-3 py-2 text-end">{{ t('stock.avgCost') }}</th>
+                        <th class="px-3 py-2 text-end">{{ t('stock.stockValue') }}</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @if (opening()) {
+                    <tr class="border-b border-gray-100 bg-gray-50/60 text-gray-500 italic">
+                        <td class="px-3 py-2" colspan="6">{{ t('ledger.openingBalance') }}</td>
+                        <td class="px-3 py-2 text-end font-mono">{{ opening()!.qty | number: '1.0-3' }}</td>
+                        <td class="px-3 py-2" colspan="2"></td>
+                    </tr>
+                    }
+                    @for (m of movements(); track m.movementId) {
+                    <tr class="border-b border-gray-100 hover:bg-gray-50" [class.text-gray-400]="m.isReversed">
+                        <td class="px-3 py-2 whitespace-nowrap">{{ m.movementDate | date: 'dd-MM-yyyy HH:mm' }}</td>
+                        <td class="px-3 py-2 whitespace-nowrap">
+                            {{ t('ledger.types.' + m.transactionType) }}
+                            @if (m.isReversal) {
+                            <span class="ms-1 text-2xs bg-amber-50 text-amber-700 border border-amber-200 rounded px-1.5 py-0.5">{{ t('ledger.reversal') }}</span>
+                            }
+                            @if (m.isReversed) {
+                            <span class="ms-1 text-2xs bg-gray-100 text-gray-500 border border-gray-200 rounded px-1.5 py-0.5">{{ t('ledger.reversed') }}</span>
+                            }
+                        </td>
+                        <td class="px-3 py-2 font-medium text-blue-600">{{ m.transactionCode || m.transactionId }}</td>
+                        <td class="px-3 py-2 text-end font-mono text-green-700">{{ m.qtyIn ? (m.qtyIn | number: '1.0-3') : '' }}</td>
+                        <td class="px-3 py-2 text-end font-mono text-red-600">{{ m.qtyOut ? (m.qtyOut | number: '1.0-3') : '' }}</td>
+                        <td class="px-3 py-2 text-end font-mono">{{ m.unitCost | price:'cost' }}</td>
+                        <td class="px-3 py-2 text-end font-mono font-semibold" [class.text-red-600]="m.qtyAfter < 0">{{ m.qtyAfter | number: '1.0-3' }}</td>
+                        <td class="px-3 py-2 text-end font-mono">{{ m.avgCostAfter | price:'cost' }}</td>
+                        <td class="px-3 py-2 text-end font-mono">{{ m.valueAfter | price:'cost' }}</td>
+                    </tr>
+                    } @empty {
+                    <tr>
+                        <td colspan="9" class="px-3 py-10 text-center text-gray-400">
+                            <i class="fa-solid fa-box-open text-3xl mb-3 text-gray-300 block"></i>
+                            {{ t('ledger.noResults') }}
+                        </td>
+                    </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+    }
+
+    <p class="text-xs text-gray-400 italic">{{ t('stock.baseUnitNote') }}</p>
+</div>
+</ng-container>

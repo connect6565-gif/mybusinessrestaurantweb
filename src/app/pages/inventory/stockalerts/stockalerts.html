@@ -1,0 +1,141 @@
+<ng-container *transloco="let t">
+<div class="print-report min-h-screen bg-gray-50 p-2 space-y-2">
+
+    <!-- Report header (paper only) -->
+    <app-report-header [title]="t('stockAlerts.title')" [printedAt]="printedAt()">
+        <span>{{ t('common.location') }}: <b>{{ selectedLocationName() || t('stock.allLocations') }}</b></span>
+        @if (selectedCategoryName()) { <span>{{ t('stockAlerts.category') }}: <b>{{ selectedCategoryName() }}</b></span> }
+        @if (type(); as ty) { <span>{{ t('stockAlerts.types.' + ty) }}</span> }
+        @if (searchText().trim()) { <span>{{ t('common.search') }}: <b>{{ searchText() }}</b></span> }
+    </app-report-header>
+
+    <!-- Header & filters (screen only) -->
+    <div class="no-print bg-white rounded-xl shadow-sm border border-gray-200 p-2">
+        <div class="flex items-center justify-between mb-3">
+            <h1 class="text-2xl font-bold text-gray-800"><i class="fa-solid fa-bell text-amber-500 me-2"></i>{{ t('stockAlerts.title') }}</h1>
+            <div class="flex">
+                <button type="button" (click)="print()" class="toolbar-btn" [disabled]="isLoading() || groups().length === 0" [title]="t('common.print')">
+                    <i class="fas fa-print"></i>
+                </button>
+                <button type="button" (click)="load()" class="toolbar-btn" [disabled]="isLoading()" [title]="t('orders.refresh')">
+                    <i class="fa-solid fa-rotate" [class.fa-spin]="isLoading()"></i>
+                </button>
+                @if (canSettings()) {
+                <a routerLink="/settings" fragment="stock-alerts" class="toolbar-btn" [title]="t('stockAlerts.settings.title')">
+                    <i class="fa-solid fa-sliders"></i>
+                </a>
+                }
+                <app-toolbar-back />
+            </div>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-2 items-center">
+            <div class="flex items-center gap-2 text-sm">
+                <label class="w-24 shrink-0 text-sm font-semibold text-gray-700">{{ t('common.location') }}</label>
+                <app-search-select class="block min-w-48" [selected]="locationId()" (picked)="onLocationChange($event)" [options]="locations() | searchOptions:'locationId':'locationName'" [noneLabel]="t('stock.allLocations')" [placeholder]="t('stock.allLocations')" [noResultsText]="t('common.noResults')" />
+            </div>
+            <div class="flex items-center gap-2 text-sm">
+                <label class="w-24 shrink-0 text-sm font-semibold text-gray-700">{{ t('stockAlerts.category') }}</label>
+                <app-search-select class="block min-w-48" [selected]="categoryId()" (picked)="onCategoryChange($event)" [options]="categories() | searchOptions:'categoryId':'categoryName'" [noneLabel]="t('stockAlerts.allCategories')" [placeholder]="t('stockAlerts.allCategories')" [noResultsText]="t('common.noResults')" />
+            </div>
+            <div class="flex items-center gap-2 text-sm">
+                <label class="w-24 shrink-0 text-sm font-semibold text-gray-700">{{ t('common.search') }}</label>
+                <input type="text" [value]="searchText()" (input)="searchText.set($any($event.target).value)"
+                    [placeholder]="t('stockAlerts.searchPlaceholder')" class="w-full px-3">
+            </div>
+        </div>
+    </div>
+
+    <!-- The kinds of alert with their numbers (click: only that kind) -->
+    <div class="no-print grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
+        @for (ty of types; track ty) {
+        <button type="button" (click)="setType(type() === ty ? null : ty)"
+            class="rounded-xl border-2 p-3 text-start transition-colors"
+            [class]="type() === ty ? tone[ty].bg : 'bg-white border-gray-200 hover:border-gray-300'">
+            <p class="text-xs font-semibold" [class]="tone[ty].text"><i class="fa-solid me-1" [class]="tone[ty].icon"></i>{{ t('stockAlerts.types.' + ty) }}</p>
+            <p class="text-2xl font-bold" [class.text-gray-300]="!counts().get(ty)" [class.text-gray-800]="counts().get(ty)">{{ counts().get(ty) ?? 0 }}</p>
+        </button>
+        }
+    </div>
+
+    @if (isLoading() && alerts().length === 0) {
+    <div class="bg-white rounded-xl border border-gray-200 p-10 text-center text-gray-400">
+        <i class="fa-solid fa-spinner fa-spin text-2xl"></i>
+    </div>
+    } @else if (loadFailed()) {
+    <div class="bg-red-50 rounded-xl border border-red-200 p-6 text-center text-red-700">{{ t('stockAlerts.loadFailed') }}</div>
+    } @else {
+    @for (g of groups(); track g.type) {
+    <div class="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
+        <div class="px-4 py-3 border-b flex flex-wrap items-center justify-between gap-2" [class]="tone[g.type].bg">
+            <h2 class="font-bold" [class]="tone[g.type].text">
+                <i class="fa-solid me-2" [class]="tone[g.type].icon"></i>{{ t('stockAlerts.types.' + g.type) }}
+                <span class="ms-2 text-xs font-normal text-gray-500">({{ g.rows.length }})</span>
+            </h2>
+            <span class="text-xs text-gray-600">{{ t('stockAlerts.hints.' + g.type) }}</span>
+        </div>
+        <div class="overflow-x-auto">
+            <table class="w-full text-sm text-start">
+                <thead class="text-xs font-semibold text-gray-600 uppercase">
+                    <tr class="border-b border-gray-200">
+                        <th class="px-3 py-2">{{ t('common.location') }}</th>
+                        <th class="px-3 py-2">{{ t('stockAlerts.code') }}</th>
+                        <th class="px-3 py-2">{{ t('lines.product') }}</th>
+                        @if (isLotType(g.type)) {
+                        <th class="px-3 py-2">{{ t('stockAlerts.lot') }}</th>
+                        <th class="px-3 py-2">{{ t('stockAlerts.expiry') }}</th>
+                        <th class="px-3 py-2 text-end">{{ t('stockAlerts.daysLeft') }}</th>
+                        }
+                        <th class="px-3 py-2 text-end">{{ t('stock.qtyOnHand') }}</th>
+                        @if (!isLotType(g.type)) {
+                        <th class="px-3 py-2 text-end">{{ t('stockAlerts.min') }}</th>
+                        <th class="px-3 py-2 text-end">{{ t('stockAlerts.max') }}</th>
+                        <th class="px-3 py-2 text-end">{{ g.type === 'OVER' ? t('stockAlerts.excess') : t('stockAlerts.toOrder') }}</th>
+                        }
+                        <th class="px-3 py-2 text-end">{{ t('stock.stockValue') }}</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @for (a of g.rows; track $index) {
+                    <tr class="border-b border-gray-100 hover:bg-gray-50">
+                        <td class="px-3 py-1.5 text-gray-600">{{ name(a.locationNameEn, a.locationNameAr) }}</td>
+                        <td class="px-3 py-1.5 font-mono text-gray-500" dir="ltr">{{ a.productCode || a.productId }}</td>
+                        <td class="px-3 py-1.5">
+                            @if (canLedger()) {
+                            <a routerLink="/productledger" [queryParams]="{ locationId: a.locationId, itemId: a.productId }"
+                                class="text-blue-600 hover:underline" [title]="t('ledger.open')">{{ name(a.productNameEn, a.productNameAr) }}</a>
+                            } @else { {{ name(a.productNameEn, a.productNameAr) }} }
+                            @if (a.categoryNameEn || a.categoryNameAr) { <span class="block text-[11px] text-gray-400">{{ name(a.categoryNameEn, a.categoryNameAr) }}</span> }
+                        </td>
+                        @if (isLotType(g.type)) {
+                        <td class="px-3 py-1.5 font-mono" dir="ltr">{{ a.lotNo }}</td>
+                        <td class="px-3 py-1.5">{{ a.expiryDate | date:'dd-MM-yyyy' }}</td>
+                        <td class="px-3 py-1.5 text-end font-mono font-semibold" [class.text-red-700]="(a.daysLeft ?? 0) < 0">{{ a.daysLeft }}</td>
+                        }
+                        <td class="px-3 py-1.5 text-end font-mono font-semibold" [class.text-red-600]="a.qtyOnHand < 0">
+                            {{ a.qtyOnHand | number:'1.0-3' }} <span class="text-[11px] font-normal text-gray-400">{{ name(a.unitNameEn, a.unitNameAr) }}</span></td>
+                        @if (!isLotType(g.type)) {
+                        <td class="px-3 py-1.5 text-end font-mono text-gray-500">{{ a.minQty !== null ? (a.minQty | number:'1.0-3') : '—' }}</td>
+                        <td class="px-3 py-1.5 text-end font-mono text-gray-500">{{ a.maxQty !== null ? (a.maxQty | number:'1.0-3') : '—' }}</td>
+                        <td class="px-3 py-1.5 text-end font-mono font-bold" [class]="tone[g.type].text">
+                            @if (g.type === 'OVER') { {{ a.excessQty | number:'1.0-3' }} }
+                            @else { {{ a.orderQty !== null ? (a.orderQty | number:'1.0-3') : '—' }} }</td>
+                        }
+                        <td class="px-3 py-1.5 text-end font-mono">{{ a.stockValue | price:'cost' }}</td>
+                    </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+    } @empty {
+    <div class="bg-white rounded-xl border border-gray-200 p-10 text-center text-gray-400">
+        <i class="fa-solid fa-circle-check text-3xl mb-3 text-green-300"></i>
+        <p>{{ t('stockAlerts.none') }}</p>
+    </div>
+    }
+    }
+
+    <p class="text-xs text-gray-400 italic">{{ t('stockAlerts.note') }}</p>
+</div>
+</ng-container>

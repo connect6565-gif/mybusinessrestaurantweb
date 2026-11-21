@@ -1,0 +1,115 @@
+<ng-container *transloco="let t">
+@let p = pos();
+<!-- Touch mode: the dialog stays above where the pad docks (it does not jump when the pad opens or closes) -->
+<div class="fixed inset-0 z-50 flex items-center justify-center bg-gray-900/50 backdrop-blur-[2px] p-3" [style.padding-bottom]="touch.enabled() ? '16.5rem' : null" (click)="close()">
+    <div class="w-full max-w-3xl max-h-[94vh] bg-white rounded-2xl shadow-2xl flex flex-col overflow-hidden" (click)="$event.stopPropagation()">
+
+        <div class="flex items-center justify-between px-5 py-3 border-b bg-gray-50">
+            <h3 class="font-bold text-gray-800"><i class="fa-solid fa-money-bill-wave text-green-700 me-2"></i>{{ t('pos.payment') }}</h3>
+            <button type="button" (click)="close()" class="touch-big p-0! w-8 h-8 rounded-lg text-gray-400 hover:text-red-500 hover:bg-red-50" [title]="t('common.close') + ' (Esc)'">
+                <i class="fa-solid fa-xmark text-lg"></i></button>
+        </div>
+
+        <div class="overflow-y-auto grid grid-cols-1 md:grid-cols-[minmax(0,1fr)_17rem]">
+            <!-- Method, amount, quick cash -->
+            <div class="p-5 space-y-4">
+                <div>
+                    <div class="text-xs font-semibold uppercase tracking-wide text-gray-500 mb-2">{{ t('pos.selectPaymentMethod') }}</div>
+                    <div class="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                        @for (method of p.posMethods(); track method.paymentMethodId) {
+                        @let on = p.payMethodId() === method.paymentMethodId;
+                        <button type="button" (click)="pick(method.paymentMethodId)" [disabled]="p.remaining() <= 0"
+                            class="touch-big h-14 rounded-xl border-2 text-sm! font-bold transition-colors inline-flex items-center justify-center gap-2 disabled:opacity-40"
+                            [class]="on ? 'border-green-600 bg-green-50 text-green-800' : 'border-gray-200 bg-white text-gray-700 hover:border-green-400'">
+                            <i class="fa-solid text-base" [class.fa-money-bill]="p.isCash(method.paymentMethodId)" [class.fa-credit-card]="!p.isCash(method.paymentMethodId)"></i>
+                            {{ p.methodName(method) }}
+                        </button>
+                        }
+                    </div>
+                </div>
+
+                <div>
+                    <label for="txtTendered" class="block text-xs font-semibold uppercase tracking-wide text-gray-500 mb-2">{{ t('pos.amount') }}</label>
+                    <div class="flex gap-2">
+                        <input #amount id="txtTendered" type="text" appTouch="number" inputmode="decimal" autocomplete="off" dir="ltr"
+                            class="flex-1 min-w-0 px-4! h-14! border-2 rounded-xl text-2xl! font-mono font-bold focus:border-green-600 outline-none"
+                            [value]="p.tenderedShown()" [placeholder]="p.remaining() > 0 ? (p.remaining() | price) : ''"
+                            (input)="p.setTendered($any($event.target))"
+                            (keyup.enter)="enter()" [disabled]="p.remaining() <= 0">
+                        <button type="button" (click)="p.addPayment()" [disabled]="p.remaining() <= 0 || !p.payMethodId()"
+                            class="touch-big shrink-0 px-5! rounded-xl bg-gray-800 text-white text-sm! font-bold hover:bg-gray-900 disabled:bg-gray-300">
+                            <i class="fa-solid fa-plus me-1"></i>{{ t('pos.makePayment') }}</button>
+                    </div>
+                    <p class="mt-1 text-xs text-gray-500">{{ t('pos.amountHint') }}</p>
+                </div>
+
+                <!-- Quick cash: the exact amount and the next round notes -->
+                @if (p.cashMethodId() && p.remaining() > 0) {
+                <div>
+                    <div class="text-xs font-semibold uppercase tracking-wide text-gray-500 mb-2">{{ t('pos.quickCash') }}</div>
+                    <div class="grid grid-cols-5 gap-2">
+                        <button type="button" (click)="p.payCash(null)" class="touch-big h-12 rounded-xl border-2 border-green-600 text-green-800 text-base! font-bold hover:bg-green-50">{{ t('pos.touch.exact') }}</button>
+                        @for (v of p.quickCash(); track v) {
+                        <button type="button" (click)="p.payCash(v)" class="touch-big h-12 rounded-xl border bg-gray-50 text-base! font-mono font-bold hover:bg-green-50 hover:border-green-400">{{ v | number:'1.0-3' }}</button>
+                        }
+                    </div>
+                </div>
+                }
+            </div>
+
+            <!-- What is due, paid, left -->
+            <div class="p-5 bg-gray-50 border-t md:border-t-0 md:border-s flex flex-col gap-3">
+                <div class="rounded-xl bg-gray-800 text-white p-3">
+                    <div class="text-xs uppercase tracking-wide text-gray-300">{{ t('pos.totalPayable') }}</div>
+                    <div class="text-3xl font-black font-mono">{{ p.total() | price }}</div>
+                </div>
+
+                <ul class="text-sm divide-y rounded-xl border bg-white">
+                    @for (payment of p.payments(); track $index) {
+                    <li class="flex items-center gap-2 px-3 py-2">
+                        <span class="flex-1 min-w-0">
+                            <span class="block truncate">{{ p.methodName(p.methodById(payment.methodId)) }}</span>
+                            @if ((payment.received ?? payment.amount) > payment.amount) {
+                            <span class="block text-[11px] text-gray-500">{{ t('pos.forBill', { amount: (payment.amount | price) }) }} · {{ t('pos.change') }} {{ ((payment.received ?? payment.amount) - payment.amount) | price }}</span>
+                            }
+                        </span>
+                        <span class="font-mono font-semibold">{{ (payment.received ?? payment.amount) | price }}</span>
+                        <button type="button" (click)="p.removePayment($index)" [title]="t('common.remove')"
+                            class="p-0! min-h-0! w-6 h-6 rounded text-gray-400 hover:text-red-600 hover:bg-red-50"><i class="fa-solid fa-xmark"></i></button>
+                    </li>
+                    } @empty {
+                    <li class="px-3 py-4 text-center text-gray-400 text-xs">{{ t('pos.noPayments') }}</li>
+                    }
+                </ul>
+
+                <div class="space-y-1 text-sm">
+                    <div class="flex justify-between"><span class="text-gray-600">{{ t('pos.received') }}</span><span class="font-mono font-bold">{{ p.received() | price }}</span></div>
+                    <!-- Nothing owed with change to give: the change box below says it (not "Remaining 0") -->
+                    @if (p.remaining() !== 0 || p.change() === 0) {
+                    <div class="flex justify-between" [class.text-red-600]="p.remaining() !== 0" [class.text-green-700]="p.remaining() === 0">
+                        <span>{{ p.remaining() < 0 ? t('pos.overpaid') : t('pos.remaining') }}</span>
+                        <span class="font-mono font-bold">{{ (p.remaining() < 0 ? -p.remaining() : p.remaining()) | price }}</span>
+                    </div>
+                    }
+                </div>
+                @if (p.change() > 0) {
+                <div class="rounded-xl border-2 border-green-600 bg-green-50 p-3 text-green-800">
+                    <div class="text-xs uppercase tracking-wide font-semibold">{{ t('pos.change') }}</div>
+                    <div class="text-3xl font-black font-mono">{{ p.change() | price }}</div>
+                </div>
+                }
+            </div>
+        </div>
+
+        <div class="px-5 py-3 border-t flex items-center gap-2">
+            <button type="button" (click)="close()" class="touch-big px-5! py-3! rounded-xl border text-sm! font-semibold text-gray-700 hover:bg-gray-50">{{ t('common.back') }}</button>
+            <button type="button" (click)="p.saveOrder()" [disabled]="!p.isFullyPaid() || !p.locationId() || p.isSaving()"
+                class="touch-big flex-1 py-3! rounded-xl bg-green-600 text-white text-lg! font-bold hover:bg-green-700 disabled:bg-gray-300 inline-flex items-center justify-center gap-2">
+                <i class="fa-solid" [class.fa-check]="!p.isSaving()" [class.fa-spinner]="p.isSaving()" [class.fa-spin]="p.isSaving()"></i>
+                {{ t('pos.completeSale') }}
+                <kbd class="ms-1 rounded bg-green-700/60 px-1.5 py-0.5 text-[11px] font-mono font-normal">F9</kbd>
+            </button>
+        </div>
+    </div>
+</div>
+</ng-container>

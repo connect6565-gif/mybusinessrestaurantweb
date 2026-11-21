@@ -1,0 +1,145 @@
+<ng-container *transloco="let t">
+<div class="min-h-screen bg-gray-50 p-2 space-y-2">
+
+    <!-- Title and toolbar -->
+    <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-3">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+            <div>
+                <h1 class="text-2xl font-bold text-gray-800">{{ t('productImport.title') }}</h1>
+                <p class="text-xs text-gray-500 max-w-3xl">{{ t('productImport.subtitle') }}</p>
+            </div>
+            <div class="flex justify-end">
+                <button type="button" (click)="downloadTemplate()" class="toolbar-btn" [disabled]="busy() === 'template'" [title]="t('productImport.template')">
+                    <i class="fas" [class.fa-file-excel]="busy() !== 'template'" [class.fa-spinner]="busy() === 'template'" [class.fa-spin]="busy() === 'template'"></i>
+                </button>
+                <button type="button" (click)="check()" class="toolbar-btn" [disabled]="!file() || !!busy()" [title]="t('productImport.check')">
+                    <i class="fas" [class.fa-list-check]="busy() !== 'check'" [class.fa-spinner]="busy() === 'check'" [class.fa-spin]="busy() === 'check'"></i>
+                </button>
+                <button type="button" (click)="runImport()" class="toolbar-btn" [disabled]="!canImport()" [title]="t('productImport.import')">
+                    <i class="fas" [class.fa-file-import]="busy() !== 'import'" [class.fa-spinner]="busy() === 'import'" [class.fa-spin]="busy() === 'import'"></i>
+                </button>
+                <app-toolbar-back />
+            </div>
+        </div>
+    </div>
+
+    <!-- The file -->
+    <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-3 grid grid-cols-1 lg:grid-cols-3 gap-3">
+        <label class="lg:col-span-2 flex flex-col items-center justify-center gap-2 border-2 border-dashed rounded-xl p-6 cursor-pointer transition-colors text-center hover:border-green-400"
+            [class.border-green-500]="dragging()" [class.bg-emerald-50]="dragging()" [class.border-gray-300]="!dragging()"
+            (dragover)="$event.preventDefault(); dragging.set(true)" (dragleave)="dragging.set(false)" (drop)="onDrop($event)">
+            <input #picker type="file" accept=".xlsx,.csv" class="hidden" (change)="onFile(picker)">
+            @if (file(); as f) {
+            <i class="fa-solid fa-file-excel text-4xl text-green-600"></i>
+            <div class="font-semibold text-gray-800" dir="ltr">{{ f.name }}</div>
+            <div class="text-xs text-gray-500">{{ (f.size / 1024) | number:'1.0-0' }} KB · {{ t('productImport.chooseAnother') }}</div>
+            <button type="button" (click)="$event.preventDefault(); clearFile()" class="text-xs text-red-600 hover:underline">{{ t('common.remove') }}</button>
+            } @else {
+            <i class="fa-solid fa-cloud-arrow-up text-4xl text-gray-400"></i>
+            <div class="font-semibold text-gray-700">{{ t('productImport.drop') }}</div>
+            <div class="text-xs text-gray-500">{{ t('productImport.fileTypes') }}</div>
+            }
+        </label>
+        <div class="text-xs text-gray-600 space-y-1.5 bg-gray-50 rounded-xl p-3">
+            <div class="font-semibold text-gray-800 text-sm mb-1"><i class="fa-solid fa-circle-info me-1 text-blue-600"></i>{{ t('productImport.howTitle') }}</div>
+            <p>{{ t('productImport.how1') }}</p>
+            <p>{{ t('productImport.how2') }}</p>
+            <p>{{ t('productImport.how3') }}</p>
+            <p>{{ t('productImport.how4') }}</p>
+            <button type="button" (click)="downloadTemplate()" class="text-blue-700 hover:underline font-semibold"><i class="fa-solid fa-download me-1"></i>{{ t('productImport.template') }}</button>
+        </div>
+    </div>
+
+    @if (result(); as r) {
+    <!-- What is in it -->
+    <div class="grid grid-cols-2 md:grid-cols-5 gap-2">
+        <div class="bg-white rounded-xl border p-3"><div class="text-xs text-gray-500">{{ t('productImport.sum.rows') }}</div><div class="text-2xl font-bold">{{ r.rowCount }}</div></div>
+        <div class="bg-white rounded-xl border p-3"><div class="text-xs text-gray-500">{{ t('productImport.sum.products') }}</div><div class="text-2xl font-bold">{{ r.products }}</div></div>
+        @if (r.imported) {
+        <div class="bg-emerald-50 rounded-xl border border-emerald-200 p-3"><div class="text-xs text-green-700">{{ t('productImport.sum.created') }}</div><div class="text-2xl font-bold text-green-700">{{ r.created }}</div></div>
+        } @else {
+        <div class="bg-emerald-50 rounded-xl border border-emerald-200 p-3"><div class="text-xs text-green-700">{{ t('productImport.sum.new') }}</div><div class="text-2xl font-bold text-green-700">{{ r.newProducts }}</div></div>
+        }
+        <div class="bg-red-50 rounded-xl border border-red-200 p-3"><div class="text-xs text-red-700">{{ t('productImport.sum.exists') }}</div><div class="text-2xl font-bold text-red-700">{{ r.existingProducts }}</div></div>
+        <div class="bg-amber-50 rounded-xl border border-amber-200 p-3"><div class="text-xs text-amber-800">{{ t('productImport.sum.errors') }}</div><div class="text-2xl font-bold text-amber-800">{{ r.errorProducts + r.failed }}</div></div>
+    </div>
+    @if (r.unknownColumns.length) {
+    <div class="bg-amber-50 border border-amber-200 text-amber-900 rounded-xl p-3 text-sm">
+        <i class="fa-solid fa-triangle-exclamation me-1"></i>{{ t('productImport.unknownColumns') }} <b dir="ltr">{{ r.unknownColumns.join(', ') }}</b>
+    </div>
+    }
+    @if (!r.imported && r.newProducts > 0) {
+    <div class="bg-emerald-50 border border-emerald-200 rounded-xl p-3 flex flex-wrap items-center justify-between gap-2 text-sm">
+        <span class="text-green-900"><i class="fa-solid fa-circle-check me-1"></i>{{ t('productImport.ready', { count: r.newProducts }) }}</span>
+        <button type="button" (click)="runImport()" [disabled]="!canImport()" class="bg-green-700 text-white px-4 py-2 rounded-lg font-semibold hover:bg-green-800 disabled:bg-gray-400">
+            <i class="fa-solid me-1" [class.fa-file-import]="busy() !== 'import'" [class.fa-spinner]="busy() === 'import'" [class.fa-spin]="busy() === 'import'"></i>{{ t('productImport.importN', { count: r.newProducts }) }}
+        </button>
+    </div>
+    }
+
+    <!-- The rows -->
+    <div class="bg-white rounded-xl shadow-sm border border-gray-200">
+        <div class="p-3 border-b flex flex-wrap gap-1 text-sm">
+            @for (f of (r.imported ? ['all', 'created', 'exists', 'problems'] : ['all', 'new', 'exists', 'problems']); track f) {
+            <button type="button" (click)="setFilter($any(f))" class="px-3 py-1.5 rounded-lg border"
+                [class.bg-gray-800]="filter() === f" [class.text-white]="filter() === f" [class.bg-white]="filter() !== f">
+                {{ t('productImport.filters.' + f) }} <span class="opacity-70">({{ $any(counts())[f] }})</span>
+            </button>
+            }
+        </div>
+        <div class="overflow-x-auto">
+            <table class="w-full text-sm text-start">
+                <thead class="text-xs font-semibold text-gray-600 uppercase bg-gray-50">
+                    <tr class="border-b">
+                        <th class="px-3 py-2 w-14">{{ t('productImport.cols.row') }}</th>
+                        <th class="px-3 py-2">{{ t('productImport.cols.code') }}</th>
+                        <th class="px-3 py-2">{{ t('productImport.cols.name') }}</th>
+                        <th class="px-3 py-2">{{ t('productImport.cols.category') }}</th>
+                        <th class="px-3 py-2">{{ t('productImport.cols.unit') }}</th>
+                        <th class="px-3 py-2 text-end">{{ t('productImport.cols.factor') }}</th>
+                        <th class="px-3 py-2">{{ t('productImport.cols.barcode') }}</th>
+                        <th class="px-3 py-2 text-end">{{ t('productImport.cols.purchase') }}</th>
+                        <th class="px-3 py-2 text-end">{{ t('productImport.cols.sell') }}</th>
+                        <th class="px-3 py-2">{{ t('productImport.cols.status') }}</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @for (row of rows(); track row.rowNo) {
+                    <tr class="border-b border-gray-100" [class.bg-red-50]="row.status === 'exists'" [class.bg-amber-50]="row.status === 'error' || row.status === 'duplicate' || row.status === 'failed'">
+                        <td class="px-3 py-1.5 font-mono text-gray-500">{{ row.rowNo }}</td>
+                        <td class="px-3 py-1.5 font-mono" dir="ltr">
+                            @if (row.productId) { <a [routerLink]="['/product', row.productId]" class="text-green-700 hover:underline">{{ row.createdCode || row.productId }}</a> }
+                            @else { {{ row.productCode || '' }} }
+                        </td>
+                        <td class="px-3 py-1.5">
+                            <div class="font-medium">{{ name(row) }}</div>
+                            @if (!row.isBaseUnit) { <div class="text-[11px] text-indigo-700">{{ t('productImport.extraUnit') }}</div> }
+                        </td>
+                        <td class="px-3 py-1.5">{{ row.category || '' }}</td>
+                        <td class="px-3 py-1.5">{{ row.unit || '' }}</td>
+                        <td class="px-3 py-1.5 text-end font-mono">{{ row.factor ?? '' }}</td>
+                        <td class="px-3 py-1.5 font-mono" dir="ltr">
+                            <span class="rounded px-1.5 py-0.5" [class.bg-red-600]="barcodeProblem(row)" [class.text-white]="barcodeProblem(row)" [class.font-bold]="barcodeProblem(row)">{{ row.barcode || '' }}</span>
+                        </td>
+                        <td class="px-3 py-1.5 text-end font-mono">{{ row.purchasePrice !== null ? (row.purchasePrice | price:'purchase') : '' }}</td>
+                        <td class="px-3 py-1.5 text-end font-mono">{{ row.sellPrice !== null ? (row.sellPrice | price) : '' }}</td>
+                        <td class="px-3 py-1.5">
+                            <span class="text-xs font-semibold rounded-full px-2 py-0.5 whitespace-nowrap"
+                                [class.bg-emerald-100]="row.status === 'new' || row.status === 'created'" [class.text-emerald-800]="row.status === 'new' || row.status === 'created'"
+                                [class.bg-red-100]="row.status === 'exists'" [class.text-red-700]="row.status === 'exists'"
+                                [class.bg-amber-100]="row.status === 'error' || row.status === 'duplicate' || row.status === 'failed'" [class.text-amber-900]="row.status === 'error' || row.status === 'duplicate' || row.status === 'failed'"
+                                [class.bg-gray-100]="row.status === 'skipped'" [class.text-gray-600]="row.status === 'skipped'">{{ t('productImport.status.' + row.status) }}</span>
+                            @if (row.message) { <div class="text-[11px] mt-0.5" [class.text-red-700]="row.status === 'exists'" [class.text-amber-900]="row.status !== 'exists'">{{ row.message }}</div> }
+                        </td>
+                    </tr>
+                    } @empty {
+                    <tr><td colspan="10" class="px-3 py-6 text-center text-gray-400">{{ t('common.noResults') }}</td></tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+        <app-pager [total]="filtered().length" [(page)]="page" [(pageSize)]="pageSize" />
+    </div>
+    }
+</div>
+</ng-container>

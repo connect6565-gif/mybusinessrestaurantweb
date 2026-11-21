@@ -1,0 +1,124 @@
+<ng-container *transloco="let t">
+<div class="print-report min-h-screen bg-gray-50 p-2 space-y-2">
+
+    <!-- Report header (paper only) -->
+    <app-report-header [title]="t('stock.title')" [printedAt]="printedAt()">
+            <span>{{ t('common.location') }}: <b>{{ selectedLocationName() || t('stock.allLocations') }}</b></span>
+            @if (searchText().trim()) {
+            <span>{{ t('common.search') }}: <b>{{ searchText() }}</b></span>
+            }
+            @if (hideZero()) {
+            <span>{{ t('stock.hideZero') }}</span>
+            }
+    </app-report-header>
+
+    <!-- Header & filters (screen only) -->
+    <div class="no-print bg-white rounded-xl shadow-sm border border-gray-200 p-2">
+        <div class="flex items-center justify-between mb-3">
+            <h1 class="text-2xl font-bold text-gray-800">{{ t('stock.title') }}</h1>
+            <div class="flex">
+                <button type="button" (click)="print()" class="toolbar-btn" [disabled]="isLoading() || groups().length === 0" [title]="t('common.print')">
+                    <i class="fas fa-print"></i>
+                </button>
+                <button type="button" (click)="load()" class="toolbar-btn" [disabled]="isLoading()" [title]="t('orders.refresh')">
+                    <i class="fa-solid fa-rotate" [class.fa-spin]="isLoading()"></i>
+                </button>
+                <app-toolbar-back />
+            </div>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-2 items-center">
+            <div class="flex items-center gap-2 text-sm">
+                <label class="w-24 shrink-0 text-sm font-semibold text-gray-700">{{ t('common.location') }}</label>
+                <app-search-select class="block min-w-48" [selected]="locationId()" (picked)="onLocationChange($event)" [options]="locations() | searchOptions:'locationId':'locationName'" [noneLabel]="t('stock.allLocations')" [placeholder]="t('stock.allLocations')" [noResultsText]="t('common.noResults')" />
+            </div>
+            <div class="flex items-center gap-2 text-sm">
+                <label class="w-24 shrink-0 text-sm font-semibold text-gray-700">{{ t('common.search') }}</label>
+                <input type="text" [value]="searchText()" (input)="searchText.set($any($event.target).value)"
+                    [placeholder]="t('stock.searchPlaceholder')" class="w-full px-3">
+            </div>
+            <label class="flex items-center gap-2 text-sm font-semibold text-gray-700 cursor-pointer">
+                <input type="checkbox" class="w-4" [checked]="hideZero()" (change)="hideZero.set($any($event.target).checked)">
+                {{ t('stock.hideZero') }}
+            </label>
+        </div>
+    </div>
+
+    <!-- Summary -->
+    <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+        <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-3">
+            <p class="text-xs font-semibold uppercase text-gray-500">{{ t('stock.totalValue') }}</p>
+            <p class="text-2xl font-bold text-green-700 font-mono">{{ totalValue() | price:'cost' }}</p>
+        </div>
+        <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-3">
+            <p class="text-xs font-semibold uppercase text-gray-500">{{ t('nav.locations') }}</p>
+            <p class="text-2xl font-bold text-gray-800">{{ groups().length }}</p>
+        </div>
+        <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-3">
+            <p class="text-xs font-semibold uppercase text-gray-500">{{ t('stock.items') }}</p>
+            <p class="text-2xl font-bold text-gray-800">{{ itemCount() }}</p>
+        </div>
+    </div>
+
+    <!-- One card per location -->
+    @if (isLoading() && balances().length === 0) {
+    <div class="bg-white rounded-xl border border-gray-200 p-10 text-center text-gray-400">
+        <i class="fa-solid fa-spinner fa-spin text-2xl"></i>
+    </div>
+    } @else if (loadFailed()) {
+    <div class="bg-red-50 rounded-xl border border-red-200 p-6 text-center text-red-700">{{ t('stock.loadFailed') }}</div>
+    } @else {
+    @for (group of groups(); track group.locationId) {
+    <div class="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
+        <div class="px-4 py-3 bg-gray-50 border-b border-gray-200 flex flex-wrap items-center justify-between gap-2">
+            <h2 class="font-bold text-gray-700">
+                <i class="fa-solid fa-warehouse text-green-600 me-2"></i>{{ group.locationName }}
+                <span class="ms-2 text-xs font-normal text-gray-500">{{ t('stock.itemsCount', { count: group.rows.length }) }}</span>
+            </h2>
+            <div class="text-sm text-gray-600">{{ t('stock.stockValue') }}:
+                <span class="font-bold font-mono text-gray-900 ms-1">{{ group.totalValue | price:'cost' }}</span>
+            </div>
+        </div>
+        <div class="overflow-x-auto">
+            <table class="w-full text-sm text-start">
+                <thead class="text-xs font-semibold text-gray-600 uppercase">
+                    <tr class="border-b border-gray-200">
+                        <th class="px-4 py-2 w-24">{{ t('common.id') }}</th>
+                        <th class="px-4 py-2">{{ t('lines.product') }}</th>
+                        <th class="px-4 py-2 text-end">{{ t('stock.qtyOnHand') }}</th>
+                        <th class="px-4 py-2 text-end">{{ t('stock.avgCost') }}</th>
+                        <th class="px-4 py-2 text-end">{{ t('stock.stockValue') }}</th>
+                        <th class="px-4 py-2">{{ t('stock.lastMovement') }}</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @for (row of group.rows; track row.itemId) {
+                    <tr class="border-b border-gray-100 hover:bg-gray-50">
+                        <td class="px-4 py-2 text-gray-500 font-mono">{{ row.itemId }}</td>
+                        <td class="px-4 py-2">
+                            <a routerLink="/productledger" [queryParams]="{ locationId: row.locationId, itemId: row.itemId }"
+                                class="text-blue-600 hover:underline" [title]="t('ledger.open')">{{ productName(row) }}</a>
+                        </td>
+                        <td class="px-4 py-2 text-end font-mono font-semibold"
+                            [class.text-red-600]="row.qtyOnHand < 0" [class.text-gray-400]="row.qtyOnHand === 0">
+                            {{ row.qtyOnHand | number: '1.0-3' }}</td>
+                        <td class="px-4 py-2 text-end font-mono">{{ row.avgCost | price:'cost' }}</td>
+                        <td class="px-4 py-2 text-end font-mono">{{ row.stockValue | price:'cost' }}</td>
+                        <td class="px-4 py-2 text-gray-500">{{ row.lastMovementAt ? (row.lastMovementAt | date: 'dd-MM-yyyy HH:mm') : '—' }}</td>
+                    </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+    } @empty {
+    <div class="bg-white rounded-xl border border-gray-200 p-10 text-center text-gray-400">
+        <i class="fa-solid fa-box-open text-3xl mb-3 text-gray-300"></i>
+        <p>{{ t('stock.noResults') }}</p>
+    </div>
+    }
+    }
+
+    <p class="text-xs text-gray-400 italic">{{ t('stock.baseUnitNote') }}</p>
+</div>
+</ng-container>

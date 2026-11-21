@@ -1,0 +1,279 @@
+<ng-container *transloco="let t">
+<div class="min-h-screen bg-gray-50 p-2 space-y-2">
+
+    <!-- Header -->
+    <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-2 flex flex-wrap items-center justify-between gap-2">
+        <div>
+            <h1 class="text-2xl font-bold text-gray-800">{{ t('barcodeLabels.title') }}</h1>
+            <p class="text-xs text-gray-500">{{ t('barcodeLabels.subtitle') }}</p>
+        </div>
+        <div class="flex">
+            <button type="button" (click)="print()" class="toolbar-btn" [disabled]="totalLabels() === 0" [title]="t('common.print')">
+                <i class="fas fa-print"></i>
+            </button>
+            <button type="button" (click)="clear()" class="toolbar-btn" [disabled]="lines().length === 0" [title]="t('barcodeLabels.clear')">
+                <i class="fa-solid fa-eraser"></i>
+            </button>
+            <button type="button" (click)="back()" class="toolbar-btn" [title]="t('common.back')">
+                <i class="fa-solid fa-arrow-right-to-bracket flip-rtl"></i>
+            </button>
+        </div>
+    </div>
+
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-2">
+
+        <!-- Products to print -->
+        <div class="lg:col-span-2 bg-white rounded-xl shadow-sm border border-gray-200 p-3 space-y-3">
+            <div class="grid grid-cols-1 sm:grid-cols-[1fr_1fr_auto] gap-3">
+                <div class="relative">
+                    <input type="text" [formControl]="searchControl" [placeholder]="t('pos.searchProduct')"
+                        class="w-full ps-10! pe-4! py-2 border rounded-lg focus:ring-2 focus:ring-green-500 outline-none">
+                    <span class="absolute inset-y-0 start-0 flex items-center ps-3.5 pointer-events-none text-gray-400" aria-hidden="true">
+                        <i class="fa-solid fa-magnifying-glass text-sm"></i>
+                    </span>
+                    @if (searchResults().length > 0) {
+                    <ul class="absolute z-20 mt-1 w-full max-h-64 overflow-y-auto bg-white border rounded-lg shadow-lg">
+                        @for (p of searchResults(); track p.productId) {
+                        <li>
+                            <button type="button" (click)="pickResult(p)" class="w-full text-start px-3 py-2 text-sm hover:bg-green-50">
+                                {{ p.productName }}
+                                @if (p.unitBarcode) { <span class="text-xs text-gray-400 ms-2" dir="ltr">{{ p.unitBarcode }}</span> }
+                            </button>
+                        </li>
+                        }
+                    </ul>
+                    }
+                </div>
+                <div class="relative">
+                    <input type="text" [formControl]="barcodeControl" (keyup.enter)="scanBarcode()" [placeholder]="t('pos.scanBarcode')"
+                        class="w-full ps-10! pe-4! py-2 border rounded-lg focus:ring-2 focus:ring-green-500 outline-none">
+                    <span class="absolute inset-y-0 start-0 flex items-center ps-3.5 pointer-events-none text-gray-400" aria-hidden="true">
+                        <i class="fa-solid fa-barcode text-sm"></i>
+                    </span>
+                </div>
+                <button type="button" (click)="openPicker()" class="bg-blue-600 text-white px-3 py-2 rounded-lg font-semibold hover:bg-blue-700 whitespace-nowrap">
+                    <i class="fa-solid fa-list-check me-1"></i>{{ t('barcodeLabels.picker.open') }}</button>
+            </div>
+
+            <div class="overflow-x-auto">
+                <table class="w-full text-sm text-start">
+                    <thead class="bg-gray-50 text-gray-500 text-xs uppercase">
+                        <tr>
+                            <th class="p-2">{{ t('lines.product') }}</th>
+                            <th class="p-2">{{ t('barcodeLabels.unit') }}</th>
+                            <th class="p-2">{{ t('barcodeLabels.barcode') }}</th>
+                            <th class="p-2 text-end">{{ t('common.price') }}</th>
+                            <th class="p-2 text-center">{{ t('barcodeLabels.copies') }}</th>
+                            <th class="p-2"></th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y">
+                        @for (line of lines(); track line.key) {
+                        @let unit = unitOf(line);
+                        <tr>
+                            <td class="p-2 font-medium text-gray-800">{{ line.productName }}</td>
+                            <td class="p-2">
+                                <select (change)="setUnit(line.key, $any($event.target).value)" class="px-2">
+                                    @for (u of line.units; track u.unitId) {
+                                    <option [value]="u.unitId" [selected]="u.unitId === line.unitId">{{ unitName(u) }}@if (u.unitFactor > 1) { ×{{ u.unitFactor }} }</option>
+                                    }
+                                </select>
+                            </td>
+                            <td class="p-2 text-gray-600" dir="ltr"><span class="block text-start">{{ unit?.unitBarcode }}</span></td>
+                            <td class="p-2 text-end">{{ unit?.unitSell | price }}</td>
+                            <td class="p-2 text-center">
+                                <input type="number" min="0" max="1000" step="1" [value]="line.copies"
+                                    (input)="setCopies(line.key, $any($event.target).value)" class="w-20 px-2 text-center font-mono">
+                            </td>
+                            <td class="p-2 text-center">
+                                <button type="button" (click)="removeLine(line.key)" class="text-gray-400 hover:text-red-600 px-2" [title]="t('common.delete')">
+                                    <i class="fa-solid fa-trash"></i>
+                                </button>
+                            </td>
+                        </tr>
+                        } @empty {
+                        <tr><td colspan="6" class="p-8 text-center text-gray-400">
+                            @if (isAdding()) { <i class="fa-solid fa-spinner fa-spin"></i> } @else { {{ t('barcodeLabels.empty') }} }
+                        </td></tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- Label options -->
+        <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-3 space-y-3 text-sm self-start">
+            <h2 class="font-bold text-gray-700">{{ t('barcodeLabels.options') }}</h2>
+
+            <div class="space-y-1">
+                <div class="font-semibold text-gray-700">{{ t('barcodeLabels.labelSize') }}</div>
+                @for (size of ['38x25', '50x30', 'a4', 'custom']; track size) {
+                <label class="flex items-center gap-2 cursor-pointer">
+                    <input type="radio" name="labelSize" [checked]="labelSize() === size" (change)="setSize($any(size))">
+                    <span>{{ t('barcodeLabels.sizes.' + size) }}</span>
+                </label>
+                }
+            </div>
+
+            <!-- The user's label stock: kept in this browser for the next time -->
+            @if (labelSize() === 'custom') {
+            @let c = custom();
+            <div class="rounded-lg border bg-gray-50 p-2 space-y-2">
+                <label class="flex flex-col gap-1">
+                    <span class="font-semibold text-gray-700">{{ t('barcodeLabels.custom.paper') }}</span>
+                    <select (change)="setPaper($any($event.target).value)" class="px-2 bg-white">
+                        @for (p of ['roll', 'a4', 'letter']; track p) {
+                        <option [value]="p" [selected]="c.paper === p">{{ t('barcodeLabels.custom.papers.' + p) }}</option>
+                        }
+                    </select>
+                </label>
+                <div class="grid grid-cols-2 gap-2">
+                    <label class="flex flex-col gap-0.5"><span class="text-xs text-gray-600">{{ t('barcodeLabels.custom.width') }}</span>
+                        <input type="number" min="10" max="300" step="0.5" [value]="c.widthMm" (input)="setCustomNumber('widthMm', $any($event.target).value)" class="px-2 bg-white text-center" dir="ltr"></label>
+                    <label class="flex flex-col gap-0.5"><span class="text-xs text-gray-600">{{ t('barcodeLabels.custom.height') }}</span>
+                        <input type="number" min="8" max="300" step="0.5" [value]="c.heightMm" (input)="setCustomNumber('heightMm', $any($event.target).value)" class="px-2 bg-white text-center" dir="ltr"></label>
+                    <label class="flex flex-col gap-0.5"><span class="text-xs text-gray-600">{{ t('barcodeLabels.custom.columns') }}</span>
+                        <input type="number" min="1" max="10" step="1" [value]="c.columns" (input)="setCustomNumber('columns', $any($event.target).value)" class="px-2 bg-white text-center" dir="ltr"></label>
+                    @if (c.paper !== 'roll') {
+                    <label class="flex flex-col gap-0.5"><span class="text-xs text-gray-600">{{ t('barcodeLabels.custom.rows') }}</span>
+                        <input type="number" min="1" max="40" step="1" [value]="c.rows" (input)="setCustomNumber('rows', $any($event.target).value)" class="px-2 bg-white text-center" dir="ltr"></label>
+                    }
+                    @if (c.columns > 1) {
+                    <label class="flex flex-col gap-0.5"><span class="text-xs text-gray-600">{{ t('barcodeLabels.custom.gapX') }}</span>
+                        <input type="number" min="0" max="50" step="0.5" [value]="c.gapXMm" (input)="setCustomNumber('gapXMm', $any($event.target).value)" class="px-2 bg-white text-center" dir="ltr"></label>
+                    }
+                    @if (c.paper !== 'roll') {
+                    <label class="flex flex-col gap-0.5"><span class="text-xs text-gray-600">{{ t('barcodeLabels.custom.gapY') }}</span>
+                        <input type="number" min="0" max="50" step="0.5" [value]="c.gapYMm" (input)="setCustomNumber('gapYMm', $any($event.target).value)" class="px-2 bg-white text-center" dir="ltr"></label>
+                    <label class="flex flex-col gap-0.5"><span class="text-xs text-gray-600">{{ t('barcodeLabels.custom.marginTop') }}</span>
+                        <input type="number" min="0" max="100" step="0.5" [value]="c.marginTopMm" (input)="setCustomNumber('marginTopMm', $any($event.target).value)" class="px-2 bg-white text-center" dir="ltr"></label>
+                    }
+                    <label class="flex flex-col gap-0.5"><span class="text-xs text-gray-600">{{ t(c.paper === 'roll' ? 'barcodeLabels.custom.marginSide' : 'barcodeLabels.custom.marginLeft') }}</span>
+                        <input type="number" min="0" max="100" step="0.5" [value]="c.marginLeftMm" (input)="setCustomNumber('marginLeftMm', $any($event.target).value)" class="px-2 bg-white text-center" dir="ltr"></label>
+                </div>
+                <div class="text-xs" [class.text-red-600]="fitProblem()" [class.text-gray-500]="!fitProblem()">
+                    {{ fitProblem() || t('barcodeLabels.custom.perPage', { count: perPage() }) }}
+                </div>
+            </div>
+            }
+
+            <!-- The text and the bars bigger or smaller, with a preview of the label -->
+            <label class="flex flex-col gap-1">
+                <span class="font-semibold text-gray-700">{{ t('barcodeLabels.textSize') }} <span class="font-normal text-gray-500" dir="ltr">{{ (textScale() * 100).toFixed(0) }}%</span></span>
+                <input type="range" min="0.5" max="2" step="0.05" [value]="textScale()" (input)="setTextScale($any($event.target).value)">
+            </label>
+            @let pv = preview();
+            <div class="flex flex-col items-center gap-1">
+                <div class="bg-white border border-gray-400 rounded-sm shadow-sm flex flex-col items-center justify-center overflow-hidden text-black px-1"
+                    [style.width.px]="pv.w" [style.height.px]="pv.h" [style.font-size.px]="pv.font" dir="ltr">
+                    @if (showName()) { <div class="font-semibold leading-tight truncate max-w-full">{{ t('barcodeLabels.previewName') }}</div> }
+                    <div class="w-4/5 my-0.5" [style.height.px]="pv.bars"
+                        style="background: repeating-linear-gradient(90deg, #000 0 2px, #fff 2px 3px, #000 3px 4px, #fff 4px 6px, #000 6px 9px, #fff 9px 10px)"></div>
+                    <div class="leading-tight tracking-wide">6281234567890</div>
+                    @if (showPrice()) { <div class="font-bold leading-tight">{{ t('common.price') }} 1.250</div> }
+                </div>
+                <div class="text-xs text-gray-500" dir="ltr">{{ pv.mm }}</div>
+            </div>
+
+            <label class="flex items-center gap-2 cursor-pointer">
+                <input type="checkbox" [checked]="showName()" (change)="showName.set($any($event.target).checked)">
+                <span>{{ t('barcodeLabels.showName') }}</span>
+            </label>
+            <label class="flex items-center gap-2 cursor-pointer">
+                <input type="checkbox" [checked]="showPrice()" (change)="showPrice.set($any($event.target).checked)">
+                <span>{{ t('barcodeLabels.showPrice') }}</span>
+            </label>
+
+            <label class="flex flex-col gap-1">
+                <span class="font-semibold text-gray-700">{{ t('barcodeLabels.language') }}</span>
+                <select (change)="printLang.set($any($event.target).value)" class="px-2">
+                    <option value="en" [selected]="printLang() === 'en'">English</option>
+                    <option value="ar" [selected]="printLang() === 'ar'">العربية</option>
+                </select>
+            </label>
+
+            <div class="border-t pt-2 text-gray-600">
+                {{ t('barcodeLabels.total', { count: totalLabels() }) }}
+                @if (perPage() > 1 && totalLabels() > 0) {
+                <span class="text-gray-400">· {{ t('barcodeLabels.pages', { count: sheets() }) }}</span>
+                }
+            </div>
+            <button type="button" (click)="print()" [disabled]="totalLabels() === 0"
+                class="w-full bg-green-600 text-white px-3 py-2 rounded-lg font-semibold hover:bg-green-700 disabled:opacity-40">
+                <i class="fas fa-print me-1"></i>{{ t('barcodeLabels.printLabels') }}
+            </button>
+            <p class="text-xs text-gray-500">{{ t('barcodeLabels.printHint') }}</p>
+        </div>
+    </div>
+</div>
+
+<!-- Select products: many at once, by category, brand, or all -->
+@if (pickerOpen()) {
+<div class="fixed inset-0 z-50 bg-black/40 flex items-start justify-center overflow-y-auto p-2 sm:p-6" (click)="closePicker()">
+    <div class="bg-white rounded-xl shadow-xl w-full max-w-3xl flex flex-col max-h-[90vh]" (click)="$event.stopPropagation()">
+        <div class="flex items-center justify-between gap-2 p-3 border-b">
+            <h2 class="font-bold text-gray-800">{{ t('barcodeLabels.picker.title') }}</h2>
+            <button type="button" (click)="closePicker()" class="text-gray-400 hover:text-gray-700 px-2" [title]="t('common.close')"><i class="fa-solid fa-xmark"></i></button>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 p-3 border-b text-sm">
+            <input type="text" [value]="pickSearch()" (input)="pickSearch.set($any($event.target).value)" [placeholder]="t('barcodeLabels.picker.search')"
+                class="border rounded-lg px-3 py-2">
+            <select (change)="pickCategory.set(+$any($event.target).value || null)" class="border rounded-lg px-2 py-2 bg-white">
+                <option value="" [selected]="pickCategory() === null">{{ t('barcodeLabels.picker.allCategories') }}</option>
+                @for (c of categoryOptions(); track c.id) { <option [value]="c.id" [selected]="pickCategory() === c.id">{{ c.label }}</option> }
+            </select>
+            <select (change)="pickBrand.set(+$any($event.target).value || null)" class="border rounded-lg px-2 py-2 bg-white">
+                <option value="" [selected]="pickBrand() === null">{{ t('barcodeLabels.picker.allBrands') }}</option>
+                @for (b of brandOptions(); track b.id) { <option [value]="b.id" [selected]="pickBrand() === b.id">{{ b.label }}</option> }
+            </select>
+        </div>
+
+        <div class="flex items-center justify-between gap-2 px-3 py-2 border-b text-sm bg-gray-50">
+            <label class="flex items-center gap-2 cursor-pointer font-semibold text-gray-700">
+                <input type="checkbox" [checked]="allFilteredPicked()" [disabled]="pickFiltered().length === 0" (change)="toggleAllFiltered()">
+                {{ t('barcodeLabels.picker.selectAll', { count: pickFiltered().length }) }}
+            </label>
+            <span class="text-gray-500">{{ t('barcodeLabels.picker.selected', { count: picked().size }) }}</span>
+        </div>
+
+        <div class="overflow-y-auto flex-1 min-h-40">
+            @if (catalogLoading()) {
+            <div class="p-8 text-center text-gray-400"><i class="fa-solid fa-spinner fa-spin"></i></div>
+            } @else {
+            <table class="w-full text-sm text-start">
+                <tbody class="divide-y">
+                    @for (p of pickShown(); track p.productId) {
+                    @let u = p.units[0];
+                    <tr class="hover:bg-blue-50 cursor-pointer" (click)="togglePick(p.productId)">
+                        <td class="p-2 w-8"><input type="checkbox" [checked]="picked().has(p.productId)" (click)="$event.stopPropagation()" (change)="togglePick(p.productId)"></td>
+                        <td class="p-2 font-medium text-gray-800">{{ p.name }}
+                            @if (p.units.length > 1) { <span class="text-xs text-gray-400 ms-1">{{ t('barcodeLabels.picker.units', { count: p.units.length }) }}</span> }</td>
+                        <td class="p-2 text-gray-500" dir="ltr"><span class="block text-start">{{ u.unitBarcode }}</span></td>
+                        <td class="p-2 text-end">{{ u.unitSell | price }}</td>
+                    </tr>
+                    } @empty {
+                    <tr><td colspan="4" class="p-8 text-center text-gray-400">{{ t('barcodeLabels.picker.none') }}</td></tr>
+                    }
+                </tbody>
+            </table>
+            @if (pickFiltered().length > pickShown().length) {
+            <div class="p-2 text-center text-xs text-gray-500">{{ t('barcodeLabels.picker.more', { shown: pickShown().length, count: pickFiltered().length }) }}</div>
+            }
+            }
+        </div>
+
+        <div class="flex flex-wrap items-center justify-end gap-2 p-3 border-t text-sm">
+            <label class="flex items-center gap-2 me-auto">
+                <span class="text-gray-700">{{ t('barcodeLabels.picker.copies') }}</span>
+                <input type="number" min="1" max="1000" step="1" [value]="pickCopies()" (input)="setPickCopies($any($event.target).value)" class="w-20 px-2 text-center font-mono">
+            </label>
+            <button type="button" (click)="closePicker()" class="px-4 py-2 rounded-lg border hover:bg-gray-50">{{ t('common.close') }}</button>
+            <button type="button" (click)="addPicked()" [disabled]="picked().size === 0"
+                class="bg-green-600 text-white px-4 py-2 rounded-lg font-semibold hover:bg-green-700 disabled:opacity-40">
+                <i class="fa-solid fa-plus me-1"></i>{{ t('barcodeLabels.picker.add', { count: picked().size }) }}</button>
+        </div>
+    </div>
+</div>
+}
+</ng-container>

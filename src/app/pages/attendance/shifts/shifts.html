@@ -1,0 +1,79 @@
+<ng-container *transloco="let t">
+<div class="min-h-screen bg-gray-50 p-2 space-y-2">
+    <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-3">
+        <h1 class="text-2xl font-bold text-gray-800">{{ t('attendance.shifts.title') }}</h1>
+        <p class="text-xs text-gray-500 max-w-4xl">{{ t('attendance.shifts.subtitle') }}</p>
+    </div>
+
+    <div class="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
+        <div class="overflow-x-auto">
+            <table class="w-full text-sm text-start">
+                <thead class="text-xs font-semibold text-gray-600 uppercase bg-gray-50">
+                    <tr class="border-b">
+                        <th class="px-2 py-2 w-20">{{ t('common.code') }}</th>
+                        <th class="px-2 py-2 min-w-36">{{ t('hr.nameEn') }}</th>
+                        <th class="px-2 py-2 min-w-36">{{ t('hr.nameAr') }}</th>
+                        <th class="px-2 py-2">{{ t('attendance.shifts.start') }}</th>
+                        <th class="px-2 py-2">{{ t('attendance.shifts.end') }}</th>
+                        <th class="px-2 py-2 w-20 text-end">{{ t('attendance.shifts.break') }}</th>
+                        <th class="px-2 py-2 w-16 text-end">{{ t('attendance.shifts.hours') }}</th>
+                        <th class="px-2 py-2 w-20 text-end">{{ t('attendance.shifts.lateGrace') }}</th>
+                        <th class="px-2 py-2 w-20 text-end">{{ t('attendance.shifts.earlyGrace') }}</th>
+                        <th class="px-2 py-2 w-20 text-end">{{ t('attendance.shifts.overtimeMin') }}</th>
+                        <th class="px-2 py-2">{{ t('attendance.shifts.daysOff') }}</th>
+                        <th class="px-2 py-2 text-center w-14">{{ t('common.active') }}</th>
+                        <th class="px-2 py-2 text-center w-16">{{ t('attendance.shifts.default') }}</th>
+                        <th class="px-2 py-2 w-20"></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @for (r of tableRows(); track r.shiftId) {
+                    <tr class="border-b border-gray-100" [class.bg-emerald-50]="r.shiftId === 0">
+                        <td class="px-2 py-1.5"><input type="text" dir="ltr" maxlength="20" class="w-16 border-b !px-1 font-mono" [value]="r.code ?? ''" (input)="set(r.shiftId, 'code', $any($event.target).value)"></td>
+                        <td class="px-2 py-1.5"><input type="text" dir="ltr" maxlength="150" class="w-full border-b !px-1" [value]="r.nameEn ?? ''" (input)="set(r.shiftId, 'nameEn', $any($event.target).value)"></td>
+                        <td class="px-2 py-1.5"><input type="text" dir="rtl" maxlength="150" class="w-full border-b !px-1" [value]="r.nameAr ?? ''" (input)="set(r.shiftId, 'nameAr', $any($event.target).value)"></td>
+                        <td class="px-2 py-1.5"><input type="time" class="w-24 border-b !px-1" [value]="r.startTime ?? ''" (input)="set(r.shiftId, 'startTime', $any($event.target).value || null)"></td>
+                        <td class="px-2 py-1.5"><input type="time" class="w-24 border-b !px-1" [value]="r.endTime ?? ''" (input)="set(r.shiftId, 'endTime', $any($event.target).value || null)">
+                            @if (isNight(r)) { <div class="text-[11px] text-indigo-700"><i class="fa-solid fa-moon me-1"></i>{{ t('attendance.shifts.nextDay') }}</div> }</td>
+                        <td class="px-2 py-1.5"><input type="number" min="0" class="w-16 border-b !px-1 text-end font-mono" [value]="r.breakMinutes" (input)="set(r.shiftId, 'breakMinutes', +$any($event.target).value || 0)"></td>
+                        <td class="px-2 py-1.5 text-end font-mono text-gray-600" dir="ltr">{{ hours(r) }}</td>
+                        <td class="px-2 py-1.5"><input type="number" min="0" max="240" class="w-16 border-b !px-1 text-end font-mono" [value]="r.lateGraceMinutes" (input)="set(r.shiftId, 'lateGraceMinutes', +$any($event.target).value || 0)"></td>
+                        <td class="px-2 py-1.5"><input type="number" min="0" max="240" class="w-16 border-b !px-1 text-end font-mono" [value]="r.earlyGraceMinutes" (input)="set(r.shiftId, 'earlyGraceMinutes', +$any($event.target).value || 0)"></td>
+                        <td class="px-2 py-1.5"><input type="number" min="0" max="600" class="w-16 border-b !px-1 text-end font-mono" [value]="r.overtimeMinMinutes" (input)="set(r.shiftId, 'overtimeMinMinutes', +$any($event.target).value || 0)"></td>
+                        <td class="px-2 py-1.5">
+                            <div class="flex gap-0.5">
+                                @for (d of weekDays; track d) {
+                                <button type="button" (click)="toggleDay(r, d)" class="w-8 py-1 rounded border text-[11px] font-semibold"
+                                    [class]="isOff(r, d) ? 'bg-gray-600 text-white border-gray-600' : 'bg-white text-gray-500 border-gray-300 hover:bg-gray-50'"
+                                    [title]="t('attendance.weekDays.' + d)">{{ t('attendance.weekDaysShort.' + d) }}</button>
+                                }
+                            </div>
+                        </td>
+                        <td class="px-2 py-1.5 text-center"><input type="checkbox" class="w-4" [checked]="r.isActive" (change)="set(r.shiftId, 'isActive', $any($event.target).checked)"></td>
+                        <td class="px-2 py-1.5 text-center">
+                            @if (r.shiftId) {
+                            @if (r.isDefault) { <i class="fa-solid fa-star text-amber-500" [title]="t('attendance.shifts.default')"></i> }
+                            @else { <button type="button" (click)="makeDefault(r)" [disabled]="busy() || !r.isActive" class="text-gray-300 hover:text-amber-500" [title]="t('attendance.shifts.makeDefault')"><i class="fa-regular fa-star"></i></button> }
+                            }
+                        </td>
+                        <td class="px-2 py-1.5 whitespace-nowrap text-end">
+                            @if (r.shiftId === 0) {
+                            <button type="button" (click)="save(r)" [disabled]="busy()" class="text-green-700 hover:text-green-900 px-1" [title]="t('common.add')"><i class="fa fa-plus"></i></button>
+                            } @else {
+                            <button type="button" (click)="save(r)" [disabled]="busy()" class="text-gray-500 hover:text-green-700 px-1" [title]="t('common.save')"><i class="fas fa-save"></i></button>
+                            @if (!r.used && !r.isDefault) {
+                            <button type="button" (click)="remove(r)" [disabled]="busy()" class="text-gray-500 hover:text-red-600 px-1" [title]="t('common.delete')"><i class="fas fa-trash"></i></button>
+                            }
+                            }
+                        </td>
+                    </tr>
+                    } @empty {
+                    <tr><td colspan="14" class="px-3 py-6 text-center text-gray-400">{{ loading() ? t('common.loading') : t('common.noResults') }}</td></tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+        <p class="px-4 py-2 text-xs text-gray-500 border-t">{{ t('attendance.shifts.hint') }}</p>
+    </div>
+</div>
+</ng-container>

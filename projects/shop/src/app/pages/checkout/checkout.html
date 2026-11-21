@@ -1,0 +1,269 @@
+<ng-container *transloco="let t">
+<div class="py-6 space-y-6">
+
+    <!-- Steps: cart, details, done -->
+    <ol class="max-w-xl mx-auto flex items-center text-xs sm:text-sm font-semibold">
+        <li class="flex items-center gap-2 text-emerald-700">
+            <a routerLink="/cart" class="flex items-center gap-2" [class.pointer-events-none]="!!placed()">
+                <span class="w-7 h-7 rounded-full bg-emerald-600 text-white flex items-center justify-center"><i class="fa-solid fa-check text-xs"></i></span>{{ t('checkout.steps.cart') }}</a>
+        </li>
+        <li class="flex-1 h-0.5 mx-3 bg-emerald-500"></li>
+        <li class="flex items-center gap-2" [class.text-indigo-700]="!placed()" [class.text-emerald-700]="!!placed()">
+            <span class="w-7 h-7 rounded-full text-white flex items-center justify-center" [class.bg-indigo-600]="!placed()" [class.bg-emerald-600]="!!placed()">
+                @if (placed()) { <i class="fa-solid fa-check text-xs"></i> } @else { 2 }</span>{{ t('checkout.steps.details') }}
+        </li>
+        <li class="flex-1 h-0.5 mx-3" [class.bg-slate-200]="!placed()" [class.bg-emerald-500]="!!placed()"></li>
+        <li class="flex items-center gap-2" [class.text-slate-400]="!placed()" [class.text-emerald-700]="!!placed()">
+            <span class="w-7 h-7 rounded-full flex items-center justify-center" [class.bg-slate-200]="!placed()" [class.bg-emerald-600]="!!placed()" [class.text-white]="!!placed()">
+                @if (placed()) { <i class="fa-solid fa-check text-xs"></i> } @else { 3 }</span>{{ t('checkout.steps.done') }}
+        </li>
+    </ol>
+
+    @if (placed(); as p) {
+    <!-- Order placed -->
+    <div class="max-w-2xl mx-auto bg-white rounded-2xl border border-slate-200/80 overflow-hidden">
+        <div class="px-6 pt-10 pb-8 text-center space-y-3">
+            <div class="w-20 h-20 mx-auto rounded-full bg-emerald-50 ring-8 ring-emerald-50/50 flex items-center justify-center">
+                <i class="fa-solid fa-check text-emerald-600 text-3xl"></i>
+            </div>
+            <h1 class="text-2xl md:text-3xl font-bold text-slate-900">{{ t('checkout.thanks') }}</h1>
+            <p class="text-slate-600">{{ t('checkout.messages.orderPlaced') }}</p>
+            @if (placedEmail()) { <p class="text-sm text-slate-500">{{ t('checkout.confirmationTo', { email: placedEmail() }) }}</p> }
+        </div>
+        <dl class="grid grid-cols-2 sm:grid-cols-4 border-y border-slate-100 bg-slate-50 text-sm">
+            <div class="p-4 text-center"><dt class="text-xs text-slate-500">{{ t('checkout.orderNo') }}</dt><dd class="font-bold text-slate-900 mt-1" dir="ltr">#{{ p.orderId }}</dd></div>
+            <div class="p-4 text-center"><dt class="text-xs text-slate-500">{{ t('common.total') }}</dt><dd class="font-bold text-slate-900 mt-1">{{ p.totalAmount | price }} {{ t('common.currency') }}</dd></div>
+            <div class="p-4 text-center"><dt class="text-xs text-slate-500">{{ t('checkout.paymentMethod') }}</dt><dd class="font-bold text-slate-900 mt-1">{{ placedMethod() || '—' }}</dd></div>
+            <div class="p-4 text-center"><dt class="text-xs text-slate-500">{{ t('checkout.estimatedDelivery') }}</dt><dd class="font-bold text-slate-900 mt-1">{{ estimatedDelivery() }}</dd></div>
+        </dl>
+        <div class="p-6 space-y-5">
+            @if (placedCashOnDelivery()) {
+            <p class="flex items-start gap-3 p-4 rounded-xl bg-amber-50 border border-amber-100 text-sm text-amber-900">
+                <i class="fa-solid fa-money-bill-wave mt-0.5"></i>{{ t('checkout.payOnDelivery', { amount: ((p.totalAmount - placedPointsValue()) | price) + ' ' + t('common.currency') }) }}</p>
+            }
+            <div class="flex flex-wrap justify-center gap-3">
+                <a routerLink="/account" [queryParams]="{ tab: 'orders' }" class="h-12 px-6 inline-flex items-center rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-semibold">
+                    <i class="fa-solid fa-box me-2"></i>{{ t('myAccount.viewOrders') }}</a>
+                <a routerLink="/products" class="h-12 px-6 inline-flex items-center rounded-xl border-2 border-slate-200 hover:border-slate-300 text-slate-800 font-semibold">{{ t('checkout.continueShopping') }}</a>
+            </div>
+        </div>
+    </div>
+    } @else {
+
+    <div class="flex flex-wrap items-baseline justify-between gap-2">
+        <h1 class="text-2xl md:text-3xl font-bold text-slate-900">{{ t('checkout.title') }}</h1>
+        <a routerLink="/cart" class="text-sm font-semibold text-indigo-700 hover:underline"><i class="fa-solid fa-arrow-left me-1.5 flip-rtl"></i>{{ t('checkout.backToCart') }}</a>
+    </div>
+
+    @if (!isOpen()) {
+    <div class="p-4 rounded-xl border border-amber-200 bg-amber-50 text-amber-800 text-sm">
+        <i class="fas fa-store-slash me-2"></i>{{ t('checkout.shopClosed') }}
+    </div>
+    }
+
+    <div class="grid grid-cols-1 lg:grid-cols-[1fr_24rem] gap-6 items-start">
+
+        <form [formGroup]="checkoutForm" (ngSubmit)="onPlaceOrder()" class="space-y-4" novalidate>
+            <!-- 1 Contact -->
+            <section class="bg-white rounded-2xl border border-slate-200/80 p-5 md:p-6">
+                <h2 class="flex items-center gap-3 text-lg font-bold text-slate-900 mb-5">
+                    <span class="w-8 h-8 rounded-full bg-indigo-600 text-white text-sm flex items-center justify-center">1</span>{{ t('checkout.contact') }}</h2>
+                @if (prefilled()) {
+                <p class="-mt-2 mb-4 flex items-start gap-2 p-3 rounded-xl bg-indigo-50 text-sm text-indigo-900">
+                    <i class="fa-solid fa-circle-info mt-0.5 text-indigo-600"></i>
+                    <span>{{ t('checkout.prefilled') }} <a routerLink="/account" class="font-semibold underline">{{ t('myAccount.title') }}</a></span>
+                </p>
+                }
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div class="sm:col-span-2">
+                        <label for="co-name" class="block text-sm font-medium text-slate-700 mb-1.5">{{ t('checkout.fullName') }} <span class="text-rose-500">*</span></label>
+                        <input id="co-name" type="text" formControlName="fullName" autocomplete="name"
+                            class="w-full h-11! rounded-xl! border-slate-300! text-sm" [ngClass]="{ 'border-rose-400!': invalid('fullName') }" />
+                        @if (invalid('fullName')) { <p class="mt-1 text-xs text-rose-600">{{ t('checkout.errors.name') }}</p> }
+                    </div>
+                    <div>
+                        <label for="co-email" class="block text-sm font-medium text-slate-700 mb-1.5">{{ t('customer.email') }} <span class="text-rose-500">*</span></label>
+                        <input id="co-email" type="email" formControlName="email" autocomplete="email" dir="ltr"
+                            class="w-full h-11! rounded-xl! border-slate-300! text-sm text-start" [ngClass]="{ 'border-rose-400!': invalid('email') }" />
+                        @if (invalid('email')) { <p class="mt-1 text-xs text-rose-600">{{ t('checkout.errors.email') }}</p> }
+                    </div>
+                    <div>
+                        <label for="co-phone" class="block text-sm font-medium text-slate-700 mb-1.5">{{ t('customer.phone') }} <span class="text-rose-500">*</span></label>
+                        <input id="co-phone" type="tel" formControlName="phoneNumber" autocomplete="tel" inputmode="numeric" dir="ltr"
+                            class="w-full h-11! rounded-xl! border-slate-300! text-sm text-start" [ngClass]="{ 'border-rose-400!': invalid('phoneNumber') }" />
+                        @if (invalid('phoneNumber')) { <p class="mt-1 text-xs text-rose-600">{{ t('checkout.errors.phone') }}</p> }
+                        @else { <p class="mt-1 text-xs text-slate-400">{{ t('checkout.phoneHint') }}</p> }
+                    </div>
+                </div>
+            </section>
+
+            <!-- 2 Delivery -->
+            <section class="bg-white rounded-2xl border border-slate-200/80 p-5 md:p-6">
+                <h2 class="flex items-center gap-3 text-lg font-bold text-slate-900 mb-5">
+                    <span class="w-8 h-8 rounded-full bg-indigo-600 text-white text-sm flex items-center justify-center">2</span>{{ t('checkout.shippingDestination') }}</h2>
+                <div class="space-y-4">
+                    <div>
+                        <label for="co-city" class="block text-sm font-medium text-slate-700 mb-1.5">{{ t('checkout.city') }} <span class="text-rose-500">*</span></label>
+                        <input id="co-city" type="text" formControlName="city" autocomplete="address-level2"
+                            class="w-full h-11! rounded-xl! border-slate-300! text-sm" [ngClass]="{ 'border-rose-400!': invalid('city') }" />
+                        @if (invalid('city')) { <p class="mt-1 text-xs text-rose-600">{{ t('checkout.errors.city') }}</p> }
+                    </div>
+                    <div>
+                        <label for="co-address" class="block text-sm font-medium text-slate-700 mb-1.5">{{ t('checkout.streetAddress') }} <span class="text-rose-500">*</span></label>
+                        <textarea id="co-address" formControlName="shippingAddress" rows="3" autocomplete="street-address" [placeholder]="t('checkout.addressPlaceholder')"
+                            class="w-full rounded-xl! border-slate-300! text-sm resize-none" [ngClass]="{ 'border-rose-400!': invalid('shippingAddress') }"></textarea>
+                        @if (invalid('shippingAddress')) { <p class="mt-1 text-xs text-rose-600">{{ t('checkout.errors.address') }}</p> }
+                    </div>
+                    <p class="flex items-center gap-3 p-3 rounded-xl bg-emerald-50 text-sm text-emerald-900">
+                        <i class="fa-solid fa-truck-fast text-emerald-600"></i>
+                        <span>{{ t('checkout.estimatedDelivery') }}: <b>{{ estimatedDelivery() }}</b></span>
+                    </p>
+                </div>
+            </section>
+
+            <!-- 3 Payment -->
+            <section class="bg-white rounded-2xl border border-slate-200/80 p-5 md:p-6">
+                <h2 class="flex items-center gap-3 text-lg font-bold text-slate-900 mb-5">
+                    <span class="w-8 h-8 rounded-full bg-indigo-600 text-white text-sm flex items-center justify-center">3</span>{{ t('checkout.paymentMethod') }}</h2>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    @for (m of paymentMethods(); track m.paymentMethodId) {
+                    @let chosen = checkoutForm.get('paymentMethodId')?.value === m.paymentMethodId;
+                    <label class="relative flex items-center gap-3 p-4 rounded-xl border-2 transition select-none"
+                        [ngClass]="m.isShopEnabled ? 'cursor-pointer hover:border-indigo-300' : 'opacity-50 cursor-not-allowed'"
+                        [class.border-indigo-600]="chosen" [class.bg-indigo-50]="chosen" [class.border-slate-200]="!chosen">
+                        <input type="radio" [value]="m.paymentMethodId" formControlName="paymentMethodId" class="sr-only"
+                            [attr.disabled]="m.isShopEnabled ? null : true" (change)="selectMethod(m)" />
+                        <span class="w-10 h-10 shrink-0 rounded-lg flex items-center justify-center" [class.bg-white]="chosen" [class.bg-slate-100]="!chosen">
+                            <i class="fa-solid text-lg" [class.fa-money-bill-wave]="m.isCashOnDelivery" [class.fa-credit-card]="!m.isCashOnDelivery"
+                                [class.text-indigo-600]="chosen" [class.text-slate-500]="!chosen"></i></span>
+                        <span class="min-w-0 flex-1">
+                            <span class="block font-semibold text-sm text-slate-900">{{ m.isCashOnDelivery ? t('checkout.cashOnDelivery') : methodName(m) }}</span>
+                            <span class="block text-xs text-slate-500">
+                                @if (!m.isShopEnabled) { {{ t('checkout.comingSoon') }} }
+                                @else if (m.isCashOnDelivery) { {{ t('checkout.cashOnDeliveryHint') }} }
+                                @else { {{ t('checkout.onlineCardHint') }} }
+                            </span>
+                        </span>
+                        <span class="w-5 h-5 shrink-0 rounded-full border-2 flex items-center justify-center" [class.border-indigo-600]="chosen" [class.border-slate-300]="!chosen">
+                            @if (chosen) { <span class="w-2.5 h-2.5 rounded-full bg-indigo-600"></span> }</span>
+                    </label>
+                    } @empty {
+                    <div class="text-sm text-slate-400">{{ t('checkout.noPaymentMethods') }}</div>
+                    }
+                </div>
+                @if (invalid('paymentMethodId')) { <p class="mt-2 text-xs text-rose-600">{{ t('checkout.choosePaymentMethod') }}</p> }
+            </section>
+        </form>
+
+        <!-- The order -->
+        <aside class="lg:sticky lg:top-44 space-y-4">
+            <div class="bg-white rounded-2xl border border-slate-200/80 p-5">
+                <div class="flex items-center justify-between mb-3">
+                    <h2 class="text-lg font-bold text-slate-900">{{ t('checkout.yourOrder') }}</h2>
+                    <a routerLink="/cart" class="text-sm font-semibold text-indigo-700 hover:underline">{{ t('common.edit') }}</a>
+                </div>
+
+                <ul class="max-h-64 overflow-y-auto -mx-1 px-1 divide-y divide-slate-100">
+                    @for (item of cartService.items(); track item.id) {
+                    <li class="py-3 flex items-center gap-3">
+                        <span class="relative w-14 h-14 shrink-0 rounded-lg border border-slate-100 bg-slate-50 flex items-center justify-center">
+                            @if (imageOf(item.image); as img) { <img [src]="img" [alt]="item.name" class="w-full h-full object-contain p-1 rounded-lg" /> }
+                            @else { <i class="fa-regular fa-image text-slate-300"></i> }
+                            <span class="absolute -top-2 -end-2 min-w-5 h-5 px-1 rounded-full bg-slate-700 text-white text-[11px] font-bold flex items-center justify-center">{{ item.quantity }}</span>
+                        </span>
+                        <span class="flex-1 min-w-0">
+                            <span class="block text-sm font-medium text-slate-800 line-clamp-2 leading-snug">{{ item.name }}</span>
+                            <span class="block text-xs text-slate-400">{{ item.price | price }} {{ t('common.currency') }} × {{ item.quantity }}@if (item.isWeighed) { {{ t('shop.kg') }} }</span>
+                        </span>
+                        <span class="text-sm font-semibold text-slate-900 whitespace-nowrap">{{ (item.price * item.quantity) | price }}</span>
+                    </li>
+                    }
+                </ul>
+
+                <!-- Loyalty: the member's card, tier and points; paying with points -->
+                @if (member(); as m) {
+                <div class="rounded-xl border-2 p-4 my-4 space-y-2 text-sm" [style.border-color]="m.tierColor || '#a5b4fc'">
+                    <div class="flex items-center justify-between">
+                        <span class="font-bold text-slate-800"><i class="fa-solid fa-id-card me-1"></i>{{ t('shop.loyalty.title') }}</span>
+                        <span class="px-2 py-0.5 rounded-full text-white text-xs font-semibold" [style.background]="m.tierColor || '#6366f1'">{{ m.tierName }}</span>
+                    </div>
+                    <div class="flex justify-between text-slate-600"><span>{{ t('shop.loyalty.card') }}</span><span class="font-mono" dir="ltr">{{ m.cardNo }}</span></div>
+                    <div class="flex justify-between text-slate-600">
+                        <span>{{ t('shop.loyalty.points') }}</span>
+                        <span class="font-bold text-slate-900">{{ m.pointsBalance }} <span class="font-normal text-slate-500">({{ t('shop.loyalty.worth', { amount: (m.balanceValue | price) }) }})</span></span>
+                    </div>
+                    @if (m.discountPercent > 0) { <p class="text-xs text-slate-500">{{ t('shop.loyalty.discount', { percent: m.discountPercent }) }}</p> }
+                    @if (m.expiringSoon > 0) { <p class="text-xs text-amber-700 font-semibold">{{ t('shop.loyalty.expiringSoon', { points: m.expiringSoon }) }}</p> }
+                    @if (!m.canUse) {
+                    <p class="text-xs text-rose-600">{{ t('shop.loyalty.inactive') }}</p>
+                    } @else if (maxPoints() > 0) {
+                    <label class="flex items-center gap-2 pt-1 cursor-pointer">
+                        <input type="checkbox" class="w-4! h-4! min-h-0! p-0! accent-indigo-600" [checked]="usePoints()" (change)="toggleUsePoints($any($event.target).checked)">
+                        <span class="font-semibold text-slate-800">{{ t('shop.loyalty.use') }}</span>
+                    </label>
+                    @if (usePoints()) {
+                    <div class="flex items-center gap-2">
+                        <input type="number" min="0" [max]="maxPoints()" step="1" dir="ltr" class="w-28! h-9! rounded-lg! border-slate-300! text-sm"
+                            [value]="points()" (input)="points.set(+$any($event.target).value || 0)" [attr.aria-label]="t('shop.loyalty.pointsToUse')">
+                        <button type="button" (click)="points.set(maxPoints())" class="text-xs! text-indigo-700! underline bg-transparent! p-0! min-h-0!">{{ t('shop.loyalty.max') }}</button>
+                        <span class="text-xs text-slate-500">= {{ pointsValue() | price }} {{ t('common.currency') }}</span>
+                    </div>
+                    @if (pointsUsed() > 0 && pointsUsed() < m.minRedeem) { <p class="text-xs text-amber-700">{{ t('shop.loyalty.minRedeem', { min: m.minRedeem }) }}</p> }
+                    }
+                    }
+                </div>
+                }
+
+                <dl class="space-y-2.5 text-sm border-t border-slate-100 pt-4 mt-1">
+                    <div class="flex justify-between text-slate-600">
+                        <dt>{{ t('common.subtotal') }}</dt>
+                        <dd class="font-medium text-slate-900">{{ cartService.subtotal() | price }} {{ t('common.currency') }}</dd>
+                    </div>
+                    @if (cartService.saved() > 0) {
+                    <div class="flex justify-between text-emerald-700">
+                        <dt>{{ t('shop.youSave') }}</dt>
+                        <dd class="font-semibold">-{{ cartService.saved() | price }} {{ t('common.currency') }}</dd>
+                    </div>
+                    }
+                    <div class="flex justify-between text-slate-600">
+                        <dt>{{ t('checkout.shippingDelivery') }}</dt>
+                        @if (cartService.shippingFee() > 0) {
+                        <dd class="font-medium text-slate-900">{{ cartService.shippingFee() | price }} {{ t('common.currency') }}</dd>
+                        } @else {
+                        <dd class="font-semibold text-emerald-700">{{ t('cart.free') }}</dd>
+                        }
+                    </div>
+                    @if (pointsUsed() > 0) {
+                    <div class="flex justify-between text-indigo-700">
+                        <dt>{{ t('shop.loyalty.paidWithPoints') }} ({{ pointsUsed() }})</dt>
+                        <dd class="font-semibold">-{{ pointsValue() | price }} {{ t('common.currency') }}</dd>
+                    </div>
+                    }
+                </dl>
+                <div class="flex justify-between items-baseline border-t border-slate-100 mt-4 pt-4">
+                    <span class="font-bold text-slate-900">{{ pointsUsed() > 0 ? t('shop.loyalty.toPay') : t('checkout.finalTotal') }}</span>
+                    <span class="text-2xl font-extrabold text-slate-900">{{ (pointsUsed() > 0 ? toPay() : cartService.total()) | price }} <span class="text-base font-bold">{{ t('common.currency') }}</span></span>
+                </div>
+
+                @if (errorMessage()) {
+                <div class="mt-4 p-3 rounded-xl border border-rose-200 bg-rose-50 text-rose-700 text-sm"><i class="fa-solid fa-circle-exclamation me-1.5"></i>{{ errorMessage() }}</div>
+                }
+
+                <button type="button" [disabled]="isSubmitting() || !isOpen() || cartService.itemCount() === 0" (click)="onPlaceOrder()"
+                    class="mt-5 w-full h-12 rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:bg-slate-300 disabled:cursor-not-allowed text-white font-semibold shadow-sm flex items-center justify-center gap-2">
+                    @if (isSubmitting()) { <span class="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin"></span> }
+                    @else { <i class="fa-solid fa-lock text-sm"></i> }
+                    {{ isSubmitting() ? t('checkout.processing') : t('checkout.placeOrder') }}
+                </button>
+                <p class="mt-3 text-xs text-center text-slate-500">{{ t('checkout.agreeNote') }}</p>
+            </div>
+
+            <div class="bg-white rounded-2xl border border-slate-200/80 p-4 flex items-center gap-3 text-sm text-slate-600">
+                <i class="fa-solid fa-shield-halved text-xl text-indigo-600"></i>
+                <span>{{ t('shop.home.secureText') }}</span>
+            </div>
+        </aside>
+    </div>
+    }
+</div>
+</ng-container>

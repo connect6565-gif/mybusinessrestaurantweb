@@ -1,0 +1,767 @@
+<ng-container *transloco="let t">
+<app-pos-terminal-gate [locations]="locations()" [locationId]="locationId()" (locationPicked)="onLocationChange($event)" />
+<div class="font-sans text-gray-800" [class.pos-touch]="touch.enabled()">
+
+@if (mode() === 'floor') {
+    <!-- ================= Floor: tables, takeaway and delivery checks ================= -->
+    <main class="flex flex-col gap-2 lg:h-[calc(100dvh-5.5rem)]">
+        <div class="shrink-0 bg-white p-2 rounded-xl shadow-sm border flex flex-wrap items-center gap-2">
+            <h1 class="text-xl font-bold me-2"><i class="fa-solid fa-utensils text-orange-600 me-2"></i>{{ t('restaurant.title') }}</h1>
+            @if (terminal(); as tm) {
+            <span class="flex items-center gap-1.5 text-sm border rounded-lg px-2.5 h-10 bg-gray-50" [title]="t('posTerminals.terminal')">
+                <i class="fa-solid fa-cash-register text-gray-400"></i><span class="font-mono font-bold" dir="ltr">{{ tm.code }}</span>
+                <i class="fa-solid fa-store text-gray-400 ms-2"></i>{{ tm.locationName }}
+            </span>
+            }
+            @if (locations().length > 1) {
+            <select class="border rounded-lg px-2 h-10! text-sm!" [value]="locationId() ?? ''" (change)="onLocationChange($any($event.target).value)">
+                @for (l of locations(); track l.locationId) {
+                <option [value]="l.locationId" [selected]="l.locationId === locationId()">{{ l.locationName }}</option>
+                }
+            </select>
+            }
+            <div class="flex-1"></div>
+            <button type="button" (click)="newTakeaway()" class="touch-big h-10 bg-blue-600 text-white px-4! rounded-lg text-sm! font-bold hover:bg-blue-700">
+                <i class="fa-solid fa-bag-shopping me-1"></i>{{ t('restaurant.newTakeaway') }}</button>
+            <button type="button" (click)="newDelivery()" class="touch-big h-10 bg-purple-600 text-white px-4! rounded-lg text-sm! font-bold hover:bg-purple-700">
+                <i class="fa-solid fa-motorcycle me-1"></i>{{ t('restaurant.newDelivery') }}</button>
+            <!-- The toolbar order: add (above), print, the page's own buttons, back -->
+            <button type="button" (click)="printReceipt()" [disabled]="!lastSavedOrderId() || isPrinting()" class="pos-icon-btn disabled:opacity-40" [title]="t('pos.printReceipt')">
+                <i class="fa-solid" [class.fa-print]="!isPrinting()" [class.fa-spinner]="isPrinting()" [class.fa-spin]="isPrinting()"></i>
+            </button>
+            @if (canKitchen()) {
+            <a routerLink="/kitchen" class="pos-icon-btn" [title]="t('restaurant.kitchenScreen')"><i class="fa-solid fa-fire-burner"></i></a>
+            }
+            <button type="button" (click)="loadFloor()" class="pos-icon-btn" [title]="t('restaurant.refresh')"><i class="fa-solid fa-rotate"></i></button>
+            <button type="button" (click)="touch.toggle()" class="pos-icon-btn" [class.on]="touch.enabled()" [title]="t(touch.enabled() ? 'pos.touch.off' : 'pos.touch.on')">
+                <i class="fa-solid fa-hand-pointer"></i>
+            </button>
+            <app-toolbar-back />
+        </div>
+
+        <!-- The check paid last: the change to give back, WhatsApp -->
+        @if (lastSale(); as sale) {
+        <div class="shrink-0 bg-emerald-50 border border-emerald-200 text-emerald-800 rounded-xl px-3 py-2 flex flex-wrap items-center gap-3 text-sm">
+            <span class="font-semibold"><i class="fa-solid fa-circle-check me-1"></i>{{ t('restaurant.paid', { id: sale.id }) }}</span>
+            <span class="font-mono">{{ sale.total | price }}</span>
+            @if (sale.change > 0) {
+            <span class="ms-2">{{ t('pos.change') }} <span class="text-2xl font-black font-mono text-green-700 ms-1">{{ sale.change | price }}</span></span>
+            }
+            <span class="flex-1"></span>
+            <button type="button" (click)="whatsApp.send({ kind: 'ORDER', id: sale.id, code: 'POS-' + sale.id })"
+                class="touch-big inline-flex items-center gap-1.5 rounded-lg bg-green-600 text-white px-3! py-1.5! text-sm! font-semibold hover:bg-green-700" [title]="t('whatsapp.title')">
+                <i class="fa-brands fa-whatsapp"></i>{{ t('whatsapp.short') }}</button>
+            <button type="button" (click)="lastSale.set(null); lastSavedOrderId.set(null)" class="p-0! w-8 h-8 rounded-lg text-green-700 hover:bg-green-100" [title]="t('common.close')"><i class="fa-solid fa-xmark"></i></button>
+        </div>
+        }
+
+        <div class="flex-1 min-h-0 grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_22rem] gap-2">
+            <!-- Tables by area -->
+            <section class="bg-white rounded-xl shadow-sm border p-3 space-y-4 overflow-y-auto min-h-[24rem] lg:min-h-0">
+                @if (!floorLoaded()) {
+                <div class="p-10 text-center text-gray-400"><i class="fa-solid fa-spinner fa-spin text-2xl"></i></div>
+                } @else {
+                @for (area of areas(); track area.name) {
+                <div>
+                    <h2 class="text-xs font-bold text-gray-500 uppercase tracking-wide mb-2">{{ area.name || t('restaurant.tables') }}</h2>
+                    <div class="grid grid-cols-[repeat(auto-fill,minmax(9rem,1fr))] gap-2">
+                        @for (row of area.tables; track row.table.tableId) {
+                        @let busy = row.checks.length > 0;
+                        <button type="button" (click)="openTable(row.table, row.checks)"
+                            class="touch-big relative rounded-xl border-2 p-3! text-start min-h-24 transition-all hover:shadow-md active:scale-[0.98]"
+                            [class]="busy ? 'border-orange-400 bg-orange-50' : 'border-green-300 bg-green-50 hover:border-green-500'">
+                            <div class="flex items-center justify-between">
+                                <span class="text-lg font-black">{{ row.table.tableName }}</span>
+                                <span class="text-xs text-gray-500"><i class="fa-solid fa-chair me-1"></i>{{ row.table.seats }}</span>
+                            </div>
+                            @if (busy) {
+                            @for (c of row.checks; track c.checkId) {
+                            <div class="text-xs mt-1 flex items-center justify-between gap-1">
+                                <span class="truncate">
+                                    @if (c.label) { <b>{{ c.label }}</b> · }
+                                    @if (c.guests) { <i class="fa-solid fa-user-group"></i> {{ c.guests }} · }
+                                    {{ t('restaurant.minutes', { count: minutesOpen(c) }) }}
+                                </span>
+                                <span class="font-bold font-mono">{{ c.totalAmount | price }}</span>
+                            </div>
+                            }
+                            @if (row.checks.length > 1) {
+                            <span class="absolute -top-2 -start-2 bg-orange-600 text-white text-xs font-bold rounded-full px-2 py-0.5">{{ row.checks.length }}</span>
+                            }
+                            } @else {
+                            <div class="text-xs text-green-700 mt-2">{{ t('restaurant.free') }}</div>
+                            }
+                            @let ready = readyOf(row.checks);
+                            @let pending = pendingOf(row.checks);
+                            @if (ready > 0) {
+                            <span class="absolute -top-2 -end-2 bg-green-600 text-white text-xs font-bold rounded-full px-2 py-0.5 animate-pulse" [title]="t('restaurant.kitchenReady')">
+                                <i class="fa-solid fa-bell"></i> {{ ready }}</span>
+                            } @else if (pending > 0) {
+                            <span class="absolute -top-2 -end-2 bg-gray-700 text-white text-xs rounded-full px-2 py-0.5" [title]="t('restaurant.kitchenPending')">
+                                <i class="fa-solid fa-fire-burner"></i> {{ pending }}</span>
+                            }
+                        </button>
+                        }
+                    </div>
+                </div>
+                } @empty {
+                <div class="p-10 text-center text-gray-500">
+                    <i class="fa-solid fa-chair text-4xl text-gray-300 mb-3 block"></i>
+                    {{ t('restaurant.noTables') }}
+                    @if (canSetup()) { <a routerLink="/restaurant/setup" class="text-blue-600 underline ms-1">{{ t('restaurant.setupLink') }}</a> }
+                </div>
+                }
+                }
+            </section>
+
+            <!-- Takeaway and delivery checks -->
+            <aside class="min-h-0 flex flex-col gap-2">
+                @for (group of [{ key: 'takeaway', icon: 'fa-bag-shopping', list: takeawayChecks() }, { key: 'delivery', icon: 'fa-motorcycle', list: deliveryChecks() }]; track group.key) {
+                <div class="flex-1 min-h-0 bg-white rounded-xl shadow-sm border flex flex-col overflow-hidden">
+                    <h2 class="shrink-0 px-3 py-2 border-b bg-gray-50 font-bold flex items-center gap-2">
+                        <i class="fa-solid {{ group.icon }} text-gray-400"></i>{{ t('restaurant.' + group.key) }}
+                        <span class="ms-auto min-w-6 h-6 px-1.5 rounded-full bg-gray-200 text-gray-700 text-xs flex items-center justify-center">{{ group.list.length }}</span>
+                    </h2>
+                    <ul class="flex-1 min-h-0 divide-y overflow-y-auto">
+                        @for (c of group.list; track c.checkId) {
+                        <li>
+                            <button type="button" (click)="openCheck(c.checkId)" class="touch-big w-full text-start px-3! py-2! text-sm! hover:bg-gray-50 flex items-center gap-2">
+                                <div class="flex-1 min-w-0">
+                                    <div class="font-semibold truncate">#{{ c.checkId }} {{ c.label || c.customerName || '' }}</div>
+                                    <div class="text-xs text-gray-500">
+                                        {{ c.openedAt | date:'HH:mm' }} · {{ t('pos.itemsCount', { count: c.itemCount }) }}
+                                        @if (c.customerPhone) { · <span dir="ltr">{{ c.customerPhone }}</span> }
+                                    </div>
+                                </div>
+                                @if (c.kitchenReady > 0) {
+                                <span class="text-green-700 animate-pulse" [title]="t('restaurant.kitchenReady')"><i class="fa-solid fa-bell"></i> {{ c.kitchenReady }}</span>
+                                } @else if (c.kitchenPending > 0) {
+                                <span class="text-gray-500" [title]="t('restaurant.kitchenPending')"><i class="fa-solid fa-fire-burner"></i> {{ c.kitchenPending }}</span>
+                                }
+                                <span class="font-bold font-mono">{{ c.totalAmount | price }}</span>
+                            </button>
+                        </li>
+                        } @empty {
+                        <li class="px-3 py-6 text-center text-sm text-gray-400">{{ t('restaurant.noChecks') }}</li>
+                        }
+                    </ul>
+                </div>
+                }
+            </aside>
+        </div>
+    </main>
+} @else {
+    <!-- ================= A check: the menu and the check ================= -->
+    <main class="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_23rem] xl:grid-cols-[minmax(0,1fr)_26rem] gap-2 lg:h-[calc(100dvh-5.5rem)]">
+
+        <section class="min-h-[30rem] lg:min-h-0 bg-white rounded-xl shadow-sm border border-gray-200 flex flex-col overflow-hidden">
+            <!-- Search, barcode, touch, back (to the floor: asks first when the check has unsaved changes) -->
+            <div class="shrink-0 p-2 border-b bg-gray-50 flex items-center gap-2">
+                <div class="relative flex-[3] min-w-0">
+                    <span class="absolute inset-y-0 start-0 flex items-center ps-3.5 pointer-events-none text-gray-400" aria-hidden="true">
+                        <i class="fa-solid fa-magnifying-glass text-sm"></i>
+                    </span>
+                    <input type="search" id="txtSearch" appTouch="text" [value]="gridSearch()" (input)="gridSearch.set($any($event.target).value)"
+                        [placeholder]="t('posGrid.searchPlaceholder')"
+                        class="w-full ps-10! pe-12! h-10! text-sm! bg-white border rounded-lg focus:ring-2 focus:ring-green-500 outline-none">
+                    <kbd class="absolute inset-y-0 end-0 my-auto me-2 h-6 px-1.5 rounded border bg-gray-50 text-[11px] font-mono text-gray-400 flex items-center pointer-events-none">F3</kbd>
+                </div>
+                <div class="relative flex-[2] min-w-0">
+                    <span class="absolute inset-y-0 start-0 flex items-center ps-3.5 pointer-events-none text-gray-400" aria-hidden="true">
+                        <i class="fa-solid fa-barcode text-sm"></i>
+                    </span>
+                    <input type="text" appTouch="text" id="txtBarcode" [placeholder]="t('pos.scanBarcode')" [formControl]="barcodeControl" (keyup.enter)="search()"
+                        class="w-full ps-10! pe-12! h-10! text-sm! bg-white border rounded-lg focus:ring-2 focus:ring-green-500 outline-none">
+                    <kbd class="absolute inset-y-0 end-0 my-auto me-2 h-6 px-1.5 rounded border bg-gray-50 text-[11px] font-mono text-gray-400 flex items-center pointer-events-none">F2</kbd>
+                </div>
+                <button type="button" (click)="touch.toggle()" class="pos-icon-btn" [class.on]="touch.enabled()" [title]="t(touch.enabled() ? 'pos.touch.off' : 'pos.touch.on')">
+                    <i class="fa-solid fa-hand-pointer"></i>
+                </button>
+                <button type="button" (click)="backToFloor()" class="touch-big shrink-0 h-10 inline-flex items-center gap-1.5 rounded-lg border bg-white px-3! text-sm! font-semibold text-gray-700 hover:bg-gray-100" [title]="t('restaurant.floor')">
+                    <i class="fa-solid fa-table-cells flip-rtl"></i>{{ t('restaurant.floor') }}
+                </button>
+            </div>
+
+            <!-- Categories: where we are (breadcrumb), then the categories under it -->
+            <div class="shrink-0 border-b">
+                <div class="px-3 pt-2 flex flex-wrap items-center gap-1 text-sm">
+                    <button type="button" (click)="goTo(-1)" class="px-2! py-0.5! min-h-0! text-sm! rounded-md hover:bg-gray-100"
+                        [class.font-bold]="path().length === 0" [class.text-green-700]="path().length === 0 && pickedId() === null">
+                        <i class="fa-solid fa-house me-1"></i>{{ t('posGrid.allProducts') }}
+                    </button>
+                    @for (c of path(); track c.id; let i = $index) {
+                    <i class="fa-solid fa-chevron-right text-gray-300 text-[10px] rtl:rotate-180"></i>
+                    <button type="button" (click)="goTo(i)" class="px-2! py-0.5! min-h-0! text-sm! rounded-md hover:bg-gray-100"
+                        [class.font-bold]="i === path().length - 1" [class.text-green-700]="i === path().length - 1 && pickedId() === null">{{ c.name }}</button>
+                    }
+                    <span class="ms-auto text-xs text-gray-400">{{ t('posGrid.productsCount', { count: products().length }) }}</span>
+                </div>
+                @if (visibleCategories().length > 0) {
+                <div class="px-2 py-2 flex gap-2 overflow-x-auto [scrollbar-width:thin]">
+                    @for (c of visibleCategories(); track c.id) {
+                    @let on = isPickedCategory(c);
+                    <button type="button" (click)="pickCategory(c)"
+                        class="touch-big shrink-0 inline-flex items-center gap-2 rounded-full border ps-1! pe-3! py-1! text-sm! transition-colors"
+                        [class]="on ? 'border-green-600 bg-green-600 text-white' : 'border-gray-200 bg-white hover:border-green-400 hover:bg-green-50'">
+                        <span class="w-8 h-8 shrink-0 rounded-full overflow-hidden flex items-center justify-center" [class]="on ? 'bg-white/20' : 'bg-gray-100'">
+                            @if (showImage(imageUrl(c.imageUrl))) {
+                            <img [src]="imageUrl(c.imageUrl)" [alt]="c.name" class="w-full h-full object-cover" loading="lazy" (error)="hideImage(imageUrl(c.imageUrl))">
+                            } @else {
+                            <i class="fa-solid fa-layer-group text-xs" [class.text-gray-400]="!on"></i>
+                            }
+                        </span>
+                        <span class="font-semibold whitespace-nowrap">{{ c.name }}</span>
+                        <span class="text-xs rounded-full px-1.5" [class]="on ? 'bg-white/20' : 'bg-gray-100 text-gray-500'">{{ countByCategory().get(c.id) ?? 0 }}</span>
+                        @if (c.children.length > 0) { <i class="fa-solid fa-chevron-right text-[10px] opacity-60 rtl:rotate-180"></i> }
+                    </button>
+                    }
+                </div>
+                }
+            </div>
+
+            <!-- Dish tiles -->
+            <div class="flex-1 min-h-0 overflow-y-auto p-2 bg-gray-50/60">
+                @if (!catalogLoaded()) {
+                <div class="p-10 text-center text-gray-400"><i class="fa-solid fa-spinner fa-spin text-2xl"></i></div>
+                } @else {
+                <div class="grid grid-cols-[repeat(auto-fill,minmax(9.5rem,1fr))] gap-2">
+                    @for (item of products(); track item.unitBarcode) {
+                    @let mode = stockModeOf(item.productId);
+                    @let available = availableToAdd(item.productId, item.unitFactor);
+                    @let blocked = stockLoaded() && available < 1;
+                    @let qtyInCart = inCart(item);
+                    <button type="button" (click)="addTile(item)" [disabled]="blocked || splitting()"
+                        class="group relative p-0! flex flex-col text-start rounded-xl border bg-white overflow-hidden transition-all hover:shadow-md hover:border-green-500 active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:shadow-none disabled:active:scale-100"
+                        [class.border-green-600]="qtyInCart > 0" [class.ring-2]="qtyInCart > 0" [class.ring-green-600]="qtyInCart > 0">
+                        <!-- The picture across the top (or the first letter of the name on the category's colour), with the
+                             price, the badges and the stock on it; the name below -->
+                        <div class="relative h-36 shrink-0 overflow-hidden" [style.background-color]="tileColor(item)">
+                            @if (showImage(imageUrl(item.imageCover))) {
+                            <img [src]="imageUrl(item.imageCover)" [alt]="productName(item)" class="w-full h-full object-cover" loading="lazy"
+                                (error)="hideImage(imageUrl(item.imageCover))">
+                            } @else {
+                            <span class="w-full h-full flex items-center justify-center text-4xl font-extrabold text-black/25">{{ initialOf(item) }}</span>
+                            }
+                            <div class="absolute top-1.5 start-1.5 end-10 flex flex-wrap items-start gap-1">
+                                @if (offerFor(item.productId, item.unitFactor, item.isWeighed, item.priceSource); as offer) {
+                                <span class="max-w-full truncate rounded-full bg-purple-600 text-white text-[11px] font-semibold px-2 py-0.5 shadow"
+                                    [title]="offerRule(offer)"><i class="fa-solid fa-gift me-1"></i>{{ offerLabel(offer) }}</span>
+                                }
+                                @if (multiUnit().has(item.productId) || item.unitFactor !== 1) {
+                                <span class="max-w-full truncate rounded-full bg-black/60 text-white text-[11px] font-semibold px-2 py-0.5">{{ unitName(item) }}@if (item.unitFactor !== 1) { × {{ item.unitFactor | number:'1.0-3' }} }</span>
+                                }
+                                @if (modifierGroupsOf(item.productId).length > 0) {
+                                <span class="text-[11px] rounded-full px-1.5 py-0.5 bg-orange-500 text-white" [title]="t('restaurant.hasOptions')"><i class="fa-solid fa-sliders"></i></span>
+                                }
+                            </div>
+                            @if (qtyInCart > 0) {
+                            <span class="absolute top-1.5 end-1.5 min-w-7 h-7 px-1.5 rounded-full bg-green-600 text-white text-sm font-bold flex items-center justify-center shadow">{{ qtyInCart }}</span>
+                            }
+                            @if (mode === 0 && stockLoaded()) {
+                            <span class="absolute bottom-1.5 start-1.5 text-[10px] font-semibold rounded-full px-1.5 py-0.5 shadow" [class]="available > 0 ? 'bg-emerald-50 text-emerald-700' : 'bg-red-50 text-red-600'">
+                                {{ available > 0 ? (available | number:'1.0-0') : t('posGrid.outOfStock') }}
+                            </span>
+                            }
+                            <span class="absolute bottom-1.5 end-1.5 rounded-full px-2 py-0.5 font-mono leading-tight shadow text-end"
+                                [class]="item.priceSource === 'S' ? 'bg-red-600 text-white' : 'bg-white text-gray-900'">
+                                @if (item.regularPrice != null && item.regularPrice > item.unitSell) {
+                                <span class="block text-[10px] line-through opacity-70">{{ item.regularPrice | price }}</span>
+                                }
+                                <span class="font-extrabold">{{ item.unitSell | price }}</span>
+                            </span>
+                        </div>
+                        <div class="h-11 shrink-0 px-2 flex items-center">
+                            <div class="text-sm font-semibold leading-tight line-clamp-2">{{ productName(item) }}</div>
+                        </div>
+                    </button>
+                    } @empty {
+                    <div class="col-span-full p-10 text-center text-gray-400 text-sm">
+                        <i class="fa-solid fa-bowl-food text-4xl text-gray-200 mb-2 block"></i>{{ t('posGrid.noProducts') }}
+                    </div>
+                    }
+                </div>
+                }
+            </div>
+        </section>
+
+        <!-- ================= The check ================= -->
+        @if (check(); as c) {
+        <aside class="min-h-0 flex flex-col bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
+            <!-- Where: table / takeaway / delivery; till and date -->
+            <div class="shrink-0 px-3 py-2 border-b bg-gray-50 flex items-center gap-2 text-sm">
+                <span class="rounded-lg px-2.5 py-1 text-white font-bold"
+                    [class]="c.serviceType === 1 ? 'bg-orange-600' : c.serviceType === 2 ? 'bg-blue-600' : 'bg-purple-600'">
+                    <i class="fa-solid me-1" [class.fa-chair]="c.serviceType === 1" [class.fa-bag-shopping]="c.serviceType === 2" [class.fa-motorcycle]="c.serviceType === 3"></i>{{ checkTitle(c) }}
+                </span>
+                <span class="text-xs text-gray-500 font-mono">{{ c.checkId ? '#' + c.checkId : t('restaurant.newCheck') }}</span>
+                @if (dirty()) { <span class="text-xs text-orange-600 font-semibold" [title]="t('restaurant.unsavedHint')"><i class="fa-solid fa-circle text-[8px]"></i> {{ t('restaurant.unsaved') }}</span> }
+                @if (terminal(); as tm) {
+                <span class="ms-auto text-xs text-gray-500 truncate" [title]="t('posTerminals.terminal')"><i class="fa-solid fa-cash-register text-gray-400 me-1"></i><span class="font-mono font-bold" dir="ltr">{{ tm.code }}</span></span>
+                }
+            </div>
+
+            <!-- The check's actions -->
+            <div class="shrink-0 p-2 border-b grid grid-cols-6 gap-1.5">
+                @if (c.serviceType === 1) {
+                <button type="button" (click)="editGuests()" class="pos-action" [title]="t('restaurant.guests')">
+                    <i class="fa-solid fa-user-group"></i><span>{{ c.guests ?? '-' }}</span></button>
+                <button type="button" (click)="movingTable.set(true)" [disabled]="isSaving()" class="pos-action" [title]="t('restaurant.moveTable')">
+                    <i class="fa-solid fa-right-left"></i><span>{{ t('restaurant.move') }}</span></button>
+                } @else {
+                <span></span><span></span>
+                }
+                <button type="button" (click)="editLabel()" class="pos-action" [title]="t('restaurant.labelPrompt')">
+                    <i class="fa-solid fa-tag"></i><span>{{ t('restaurant.label') }}</span></button>
+                <button type="button" (click)="startSplit()" [disabled]="isSaving() || cartItems().length < 2 || splitting()" class="pos-action" [title]="t('restaurant.splitHint')">
+                    <i class="fa-solid fa-scissors"></i><span>{{ t('restaurant.split') }}</span></button>
+                <button type="button" (click)="printBill()" [disabled]="cartItems().length === 0" class="pos-action" [title]="t('restaurant.printBill')">
+                    <i class="fa-solid fa-receipt"></i><span>{{ t('restaurant.bill') }}</span></button>
+                <button type="button" (click)="voidCheck()" [disabled]="isSaving()" class="pos-action text-red-600! border-red-200!" [title]="t('restaurant.voidCheck')">
+                    <i class="fa-solid fa-ban"></i><span>{{ t('restaurant.void') }}</span></button>
+            </div>
+            @if (c.serviceType === 3) {
+            <div class="shrink-0 p-2 border-b grid grid-cols-1 gap-1.5">
+                <input type="tel" appTouch="text" dir="ltr" maxlength="100" class="w-full px-2 h-9! text-sm! border rounded-lg" [placeholder]="t('restaurant.phone')"
+                    [value]="c.customerPhone ?? ''" (change)="setDeliveryField('customerPhone', $any($event.target).value)">
+                <textarea appTouch="text" rows="2" maxlength="500" class="w-full px-2 py-1.5 h-auto! text-sm! border rounded-lg" [placeholder]="t('restaurant.address')"
+                    [value]="c.deliveryAddress ?? ''" (change)="setDeliveryField('deliveryAddress', $any($event.target).value)"></textarea>
+            </div>
+            }
+
+            <!-- Customer -->
+            <div class="shrink-0 p-2 border-b space-y-2">
+                <div class="relative">
+                    <span class="absolute inset-y-0 start-0 flex items-center ps-3 pointer-events-none text-gray-400" aria-hidden="true">
+                        <i class="fa-solid fa-user text-xs"></i>
+                    </span>
+                    <input type="text" id="txtCustomer" appTouch="text" [formControl]="customerSearchControl" (keydown)="handleCustomerKeyDown($event)"
+                        [placeholder]="t('pos.searchCustomer') + '  (F4)'"
+                        class="w-full ps-9! pe-3! h-9! text-sm! border rounded-lg focus:ring-2 focus:ring-green-500 outline-none">
+                    @if (customerSearchResults().length > 0) {
+                    <ul class="absolute z-50 w-full bg-white border rounded-lg mt-1 shadow-xl max-h-56 overflow-y-auto text-sm">
+                        @for (customer of customerSearchResults(); track customer.customerId; let i = $index) {
+                        <li (click)="selectCustomer(customer)" [class.bg-emerald-50]="i === selectedCustomerIndex()"
+                            class="px-3 py-2 cursor-pointer hover:bg-gray-50 border-b last:border-none">
+                            <div class="font-semibold">{{ customer.customerName }}</div>
+                            <div class="text-xs text-gray-500" dir="ltr">{{ customer.phone }}</div>
+                        </li>
+                        }
+                    </ul>
+                    }
+                </div>
+                @if (selectedCustomer(); as customer) {
+                @if (customer.customerId !== 0) {
+                <div class="flex items-center gap-2 text-sm">
+                    <span class="w-8 h-8 shrink-0 rounded-full flex items-center justify-center bg-emerald-100 text-emerald-700"><i class="fa-solid fa-user"></i></span>
+                    <div class="flex-1 min-w-0 leading-tight">
+                        <div class="font-semibold truncate">{{ customer.customerName }}</div>
+                        @if (customer.phone) { <div class="text-xs text-gray-500" dir="ltr">{{ customer.phone }}</div> }
+                    </div>
+                    <button type="button" (click)="showCustomerAccount.set(true)" [title]="t('posCustomer.title')"
+                        class="touch-big p-0! w-8 h-8 rounded-lg border text-green-700 hover:bg-green-50"><i class="fa-solid fa-user-gear"></i></button>
+                    <button type="button" (click)="selectWalkInCustomer()" [title]="t('pos.switchToWalkIn')"
+                        class="touch-big p-0! w-8 h-8 rounded-lg border text-gray-400 hover:text-red-600 hover:bg-red-50"><i class="fa-solid fa-xmark"></i></button>
+                </div>
+                }
+                }
+                <!-- A loyalty member: card, tier, points, pay with points -->
+                <app-pos-member [member]="member()" [points]="pointsForRest()" [canPay]="canPayWithPoints()" (pay)="payWithPoints()" />
+            </div>
+
+            <!-- Lines -->
+            <div class="flex-1 min-h-0 overflow-y-auto">
+                <div class="sticky top-0 z-10 px-3 py-2 bg-white border-b flex items-center gap-2">
+                    <h2 class="font-bold">{{ t('pos.orderDetails') }}</h2>
+                    <span class="text-xs font-semibold text-green-700 bg-green-50 px-2 py-0.5 rounded-full">{{ t('pos.itemsCount', { count: totalItems() }) }}</span>
+                </div>
+                @if (splitting()) {
+                <div class="px-3 py-2 bg-amber-50 border-b text-sm flex items-center gap-2">
+                    <span class="flex-1">{{ t('restaurant.splitPick') }}</span>
+                    <button type="button" (click)="confirmSplit()" [disabled]="isSaving() || splitPicked().size === 0" class="bg-amber-600 text-white px-3! py-1! text-sm! rounded-lg font-bold disabled:opacity-40">{{ t('restaurant.splitConfirm') }}</button>
+                    <button type="button" (click)="cancelSplit()" class="px-2! py-1! text-sm! rounded-lg border bg-white">{{ t('common.cancel') }}</button>
+                </div>
+                }
+                <ul class="divide-y divide-gray-100">
+                    @for (item of cartItems(); track item.lineId) {
+                    @let toSend = unsent(item);
+                    <li class="px-3 py-2 text-sm" [class.bg-amber-50]="splitting() && splitPicked().has(item.lineId)">
+                        <div class="flex items-start gap-2">
+                            @if (splitting()) {
+                            <input type="checkbox" class="w-5 h-5 mt-0.5" [checked]="splitPicked().has(item.lineId)" (change)="toggleSplitLine(item)">
+                            }
+                            <div class="flex-1 min-w-0">
+                                <div class="font-semibold leading-tight">
+                                    {{ item.name }}
+                                    @if (item.sendToKitchen && item.sentQty > 0 && toSend === 0) {
+                                    <i class="fa-solid fa-check text-green-600 text-xs ms-1" [title]="t('restaurant.sent')"></i>
+                                    }
+                                    @if (toSend > 0) {
+                                    <span class="text-[10px] rounded-full bg-orange-100 text-orange-700 px-1.5 ms-1" [title]="t('restaurant.toSendHint')">{{ t('restaurant.toSend', { qty: toSend }) }}</span>
+                                    }
+                                    @if (toSend < 0) {
+                                    <span class="text-[10px] rounded-full bg-red-100 text-red-700 px-1.5 ms-1">{{ t('restaurant.voidQty', { qty: -toSend }) }}</span>
+                                    }
+                                </div>
+                                @if (lineNoteText(item); as note) {
+                                <button type="button" (click)="editLine(item)" class="p-0! min-h-0! text-xs! text-orange-700 text-start hover:underline">{{ note }}</button>
+                                }
+                                <div class="text-xs text-gray-500">
+                                    @if (priceBefore(item); as before) { <span class="line-through text-gray-400 font-mono">{{ before | price }}</span> }
+                                    <span class="font-mono" [class.text-red-600]="isSpecial(item)" [class.font-semibold]="isSpecial(item)">{{ item.price | price }}</span>
+                                    @if (isSpecial(item)) { <span class="text-red-600">({{ t('pos.specialPrice') }})</span> }
+                                    @if (item.stockMode === 0) {
+                                    · {{ t('pos.stock') }} <span [class.text-red-500]="item.qty > onHandInUnit(item)">{{ onHandInUnit(item) | number:'1.0-0' }}</span>
+                                    }
+                                </div>
+                                @if (offerName(item); as offer) {
+                                <div class="text-xs text-purple-700"><i class="fa-solid fa-gift me-1"></i>{{ offer }}</div>
+                                }
+                            </div>
+                            <div class="text-end whitespace-nowrap">
+                                @if (lineDiscount(item) > 0 || offerDiscount(item) > 0) {
+                                <div class="text-xs text-gray-400 line-through font-mono">{{ lineGross(item) | price }}</div>
+                                }
+                                <div class="font-bold font-mono">{{ lineNet(item) | price }}</div>
+                            </div>
+                        </div>
+                        @if (!splitting()) {
+                        <div class="mt-1.5 flex items-center gap-2">
+                            @if (item.isWeighed) {
+                            <span class="font-semibold font-mono" dir="ltr">{{ item.qty | number:'1.3-3' }} {{ t('pos.kg') }}</span>
+                            <button type="button" (click)="changeWeight(item)" [title]="t('pos.changeWeight')"
+                                class="touch-big p-0! w-8 h-8 rounded-lg border hover:bg-gray-100 text-gray-500"><i class="fa-solid fa-scale-balanced"></i></button>
+                            } @else {
+                            <div class="flex items-stretch rounded-lg border overflow-hidden bg-white">
+                                <button type="button" (click)="updateQuantity(item, -1)" [disabled]="item.qty <= 1"
+                                    class="touch-big p-0! w-8 h-8 hover:bg-gray-100 text-gray-600 disabled:opacity-30"><i class="fa-solid fa-minus text-xs"></i></button>
+                                <button type="button" (click)="editQuantity(item)" [title]="t('pos.touch.typeQuantity')"
+                                    class="touch-big min-w-10 px-1! border-x font-bold text-sm! hover:bg-green-50">{{ item.qty }}</button>
+                                <button type="button" (click)="updateQuantity(item, 1)" [disabled]="!canAddOne(item.id, item.factor)"
+                                    class="touch-big p-0! w-8 h-8 hover:bg-gray-100 text-gray-600 disabled:opacity-30"><i class="fa-solid fa-plus text-xs"></i></button>
+                            </div>
+                            }
+                            <button type="button" (click)="editLine(item)" [disabled]="item.sentQty > 0" [title]="t('restaurant.optionsNote')"
+                                class="touch-big p-0! w-8 h-8 rounded-lg border hover:bg-gray-100 text-orange-700 disabled:opacity-30"><i class="fa-solid fa-pen-to-square"></i></button>
+                            <input type="text" appTouch="discount" dir="ltr" inputmode="decimal" [placeholder]="t('pos.discountPlaceholder')"
+                                class="w-20 px-2 text-center text-xs border rounded-md" [disabled]="isSpecial(item)"
+                                [title]="isSpecial(item) ? t('pos.specialNoDiscountHint') : t('pos.discount')"
+                                [value]="discountText(item.discountPercent, item.discountAmount)"
+                                (change)="setLineDiscount(item, $any($event.target).value)">
+                            @if (lineDiscount(item) > 0) {
+                            <span class="text-xs text-red-600 font-mono">-{{ lineDiscount(item) | price }}</span>
+                            }
+                            <button type="button" (click)="removeItem(item)" [title]="t('common.remove')"
+                                class="touch-big p-0! ms-auto w-8 h-8 rounded-lg text-gray-400 hover:text-red-600 hover:bg-red-50"><i class="fa-solid fa-trash-can"></i></button>
+                        </div>
+                        }
+                    </li>
+                    } @empty {
+                    <li class="px-3 py-10 text-center text-gray-400 text-sm">
+                        <i class="fa-solid fa-hand-pointer text-3xl text-gray-200 mb-2 block"></i>{{ t('restaurant.emptyCheck') }}
+                    </li>
+                    }
+                    <!-- Service charge, delivery fee, tip -->
+                    @for (item of chargeLines(); track item.lineId) {
+                    <li class="px-3 py-2 text-sm flex justify-between bg-gray-50 text-gray-700">
+                        <span><i class="fa-solid me-1 text-gray-400" [class.fa-bell-concierge]="item.kind === 'service'" [class.fa-motorcycle]="item.kind === 'delivery'" [class.fa-hand-holding-dollar]="item.kind === 'tip'"></i>{{ item.name }}</span>
+                        <span class="font-bold font-mono">{{ lineNet(item) | price }}</span>
+                    </li>
+                    }
+                </ul>
+            </div>
+
+            <!-- Totals -->
+            <div class="shrink-0 border-t px-3 py-2 space-y-1 text-sm">
+                <div class="flex justify-between text-gray-600">
+                    <span>{{ t('common.subtotal') }}</span>
+                    <span class="font-semibold font-mono">{{ subtotal() | price }}</span>
+                </div>
+                @if (offerDiscounts() > 0) {
+                <div class="flex justify-between text-purple-700">
+                    <span><i class="fa-solid fa-gift me-1"></i>{{ t('pos.offers') }}</span>
+                    <span class="font-semibold font-mono">-{{ offerDiscounts() | price }}</span>
+                </div>
+                }
+                @if (lineDiscounts() > 0) {
+                <div class="flex justify-between text-red-600">
+                    <span>{{ t('pos.itemDiscounts') }}</span>
+                    <span class="font-semibold font-mono">-{{ lineDiscounts() | price }}</span>
+                </div>
+                }
+                <div class="flex items-center gap-2 text-gray-600">
+                    <label class="shrink-0" for="txtOrderDiscount">{{ t('pos.orderDiscount') }}</label>
+                    <input #orderDiscountInput id="txtOrderDiscount" type="text" appTouch="discount" dir="ltr" inputmode="decimal" [placeholder]="t('pos.discountPlaceholder')"
+                        class="w-24 px-2 text-xs text-center border rounded-md" [disabled]="cartItems().length === 0"
+                        [value]="discountText(orderDiscountPercent(), orderDiscountAmount())"
+                        (change)="setOrderDiscount(orderDiscountInput)" (keyup.enter)="setOrderDiscount(orderDiscountInput)">
+                    <span class="ms-auto font-semibold font-mono" [class.text-red-600]="orderDiscount() > 0">{{ orderDiscount() > 0 ? '-' : '' }}{{ orderDiscount() | price }}</span>
+                </div>
+                @if (maxDiscount() !== null) {
+                <p class="text-xs text-gray-500">{{ t('pos.maxDiscountHint', { max: maxDiscount() }) }}</p>
+                }
+                @if (hasSpecials()) {
+                <p class="text-xs text-red-600">{{ t('pos.specialNoOrderDiscount') }}</p>
+                }
+                @if (taxSettings().enabled) {
+                <div class="flex justify-between" [class.text-gray-500]="!taxAdded()">
+                    <span>{{ taxAdded() ? t('pos.tax') : t('pos.taxIncluded') }}</span>
+                    <span class="font-semibold font-mono">{{ taxAdded() ? '+' : '' }}{{ tax() | price }}</span>
+                </div>
+                }
+            </div>
+
+            <!-- Total payable -->
+            <div class="shrink-0 mx-3 rounded-xl bg-gray-800 text-white px-4 py-2.5">
+                <div class="flex items-center justify-between">
+                    <div class="leading-tight">
+                        <div class="text-xs uppercase tracking-wide text-gray-300">{{ t('pos.totalPayable') }}</div>
+                        <div class="text-xs text-gray-400">{{ t('pos.itemsCount', { count: totalItems() }) }}</div>
+                    </div>
+                    <div class="text-3xl font-black font-mono">{{ total() | price }}</div>
+                </div>
+                @if (payments().length > 0) {
+                <div class="mt-1.5 pt-1.5 border-t border-gray-600 flex justify-between text-sm">
+                    <span class="text-gray-300">{{ t('pos.received') }} <span class="font-mono font-semibold text-white">{{ received() | price }}</span></span>
+                    <span [class.text-amber-300]="remaining() > 0" [class.text-emerald-300]="remaining() <= 0">
+                        @if (remaining() === 0 && change() > 0) {
+                        {{ t('pos.change') }} <span class="font-mono font-semibold">{{ change() | price }}</span>
+                        } @else {
+                        {{ remaining() < 0 ? t('pos.overpaid') : t('pos.remaining') }}
+                        <span class="font-mono font-semibold">{{ (remaining() < 0 ? -remaining() : remaining()) | price }}</span>
+                        }</span>
+                </div>
+                }
+            </div>
+
+            <!-- Actions: send to the kitchen, pay; one touch exact cash -->
+            <div class="shrink-0 p-3 space-y-2">
+                <div class="grid grid-cols-2 gap-2">
+                    <button type="button" (click)="sendCheck()" [disabled]="!canSend()"
+                        class="touch-big h-14 rounded-xl bg-orange-600 text-white text-sm! font-bold leading-tight hover:bg-orange-700 disabled:bg-gray-300 transition-colors inline-flex items-center justify-center gap-2 px-2!">
+                        <i class="fa-solid text-base" [class.fa-fire-burner]="!isSaving()" [class.fa-spinner]="isSaving()" [class.fa-spin]="isSaving()"></i>
+                        <span>{{ pendingFire().length ? t('restaurant.sendToKitchen', { count: pendingFire().length }) : t('restaurant.saveCheck') }}</span>
+                        <kbd class="rounded bg-orange-700/60 px-1.5 py-0.5 text-[11px] font-mono font-normal">F7</kbd>
+                    </button>
+                    <button type="button" (click)="openPayment()" [disabled]="cartItems().length === 0 || !locationId() || isSaving() || splitting()"
+                        class="touch-big h-14 rounded-xl bg-green-600 text-white text-lg! font-bold hover:bg-green-700 disabled:bg-gray-300 transition-colors inline-flex items-center justify-center gap-2">
+                        <i class="fa-solid fa-money-bill-wave"></i>{{ t('pos.pay') }}
+                        <kbd class="rounded bg-green-700/60 px-1.5 py-0.5 text-[11px] font-mono font-normal">F9</kbd>
+                    </button>
+                </div>
+                @if (cashMethodId()) {
+                <button type="button" (click)="exactCashAndPay()" [disabled]="cartItems().length === 0 || !locationId() || isSaving() || splitting() || remaining() <= 0"
+                    class="touch-big w-full h-11 rounded-xl border-2 border-green-600 text-green-800 text-sm! font-bold hover:bg-green-50 disabled:border-gray-300 disabled:text-gray-400 disabled:hover:bg-transparent">
+                    <i class="fa-solid fa-bolt me-1"></i>{{ t('restaurant.exactAndPay', { amount: (remaining() | price) }) }}</button>
+                }
+            </div>
+        </aside>
+        }
+    </main>
+}
+</div>
+
+<!-- ================= Dialogs ================= -->
+
+<!-- Payment of the check (Pay / F9): saving pays and closes the check -->
+@if (payOpen() && mode() === 'order') {
+<div class="fixed inset-0 z-50 flex items-center justify-center bg-gray-900/50 backdrop-blur-[2px] p-3" [style.padding-bottom]="touch.enabled() ? '16.5rem' : null" (click)="payOpen.set(false)">
+    <div class="w-full max-w-3xl max-h-[94vh] bg-white rounded-2xl shadow-2xl flex flex-col overflow-hidden" (click)="$event.stopPropagation()">
+        <div class="flex items-center justify-between px-5 py-3 border-b bg-gray-50">
+            <h3 class="font-bold text-gray-800"><i class="fa-solid fa-money-bill-wave text-green-700 me-2"></i>{{ t('pos.payment') }}
+                @if (check(); as c) { <span class="font-normal text-gray-500"> · {{ checkTitle(c) }}</span> }</h3>
+            <button type="button" (click)="payOpen.set(false)" class="touch-big p-0! w-8 h-8 rounded-lg text-gray-400 hover:text-red-500 hover:bg-red-50" [title]="t('common.close') + ' (Esc)'">
+                <i class="fa-solid fa-xmark text-lg"></i></button>
+        </div>
+
+        <div class="overflow-y-auto grid grid-cols-1 md:grid-cols-[minmax(0,1fr)_17rem]">
+            <!-- Method, amount, quick cash, tip -->
+            <div class="p-5 space-y-4">
+                <div>
+                    <div class="text-xs font-semibold uppercase tracking-wide text-gray-500 mb-2">{{ t('pos.selectPaymentMethod') }}</div>
+                    <div class="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                        @for (method of posMethods(); track method.paymentMethodId) {
+                        @let on = payMethodId() === method.paymentMethodId;
+                        <button type="button" (click)="selectPayMethod(method.paymentMethodId)" [disabled]="remaining() <= 0"
+                            class="touch-big h-14 rounded-xl border-2 text-sm! font-bold transition-colors inline-flex items-center justify-center gap-2 disabled:opacity-40"
+                            [class]="on ? 'border-green-600 bg-green-50 text-green-800' : 'border-gray-200 bg-white text-gray-700 hover:border-green-400'">
+                            <i class="fa-solid text-base" [class.fa-money-bill]="isCash(method.paymentMethodId)" [class.fa-credit-card]="!isCash(method.paymentMethodId)"></i>
+                            {{ methodName(method) }}
+                        </button>
+                        }
+                    </div>
+                </div>
+
+                <div>
+                    <label for="txtTendered" class="block text-xs font-semibold uppercase tracking-wide text-gray-500 mb-2">{{ t('pos.amount') }}</label>
+                    <div class="flex gap-2">
+                        <input id="txtTendered" type="text" appTouch="number" inputmode="decimal" autocomplete="off" dir="ltr"
+                            class="flex-1 min-w-0 px-4! h-14! border-2 rounded-xl text-2xl! font-mono font-bold focus:border-green-600 outline-none"
+                            [value]="tenderedShown()" [placeholder]="remaining() > 0 ? (remaining() | price) : ''"
+                            (input)="setTendered($any($event.target))"
+                            (keyup.enter)="isFullyPaid() ? payCheck() : addPayment()" [disabled]="remaining() <= 0">
+                        <button type="button" (click)="addPayment()" [disabled]="remaining() <= 0 || !payMethodId()"
+                            class="touch-big shrink-0 px-5! rounded-xl bg-gray-800 text-white text-sm! font-bold hover:bg-gray-900 disabled:bg-gray-300">
+                            <i class="fa-solid fa-plus me-1"></i>{{ t('pos.makePayment') }}</button>
+                    </div>
+                    <p class="mt-1 text-xs text-gray-500">{{ t('pos.amountHint') }}</p>
+                </div>
+
+                @if (cashMethodId() && remaining() > 0) {
+                <div>
+                    <div class="text-xs font-semibold uppercase tracking-wide text-gray-500 mb-2">{{ t('pos.quickCash') }}</div>
+                    <div class="grid grid-cols-5 gap-2">
+                        <button type="button" (click)="payCash(null)" class="touch-big h-12 rounded-xl border-2 border-green-600 text-green-800 text-base! font-bold hover:bg-green-50">{{ t('pos.touch.exact') }}</button>
+                        @for (v of quickCash(); track v) {
+                        <button type="button" (click)="payCash(v)" class="touch-big h-12 rounded-xl border bg-gray-50 text-base! font-mono font-bold hover:bg-green-50 hover:border-green-400">{{ v | number:'1.0-3' }}</button>
+                        }
+                    </div>
+                </div>
+                }
+
+                @if (settings()?.tipProductId) {
+                <button type="button" (click)="askTip()" class="touch-big inline-flex items-center gap-2 rounded-xl border px-4! py-2! text-sm! font-semibold text-gray-700 hover:bg-gray-50">
+                    <i class="fa-solid fa-hand-holding-dollar"></i>{{ t('restaurant.tip') }}</button>
+                }
+            </div>
+
+            <!-- What is due, paid, left -->
+            <div class="p-5 bg-gray-50 border-t md:border-t-0 md:border-s flex flex-col gap-3">
+                <div class="rounded-xl bg-gray-800 text-white p-3">
+                    <div class="text-xs uppercase tracking-wide text-gray-300">{{ t('pos.totalPayable') }}</div>
+                    <div class="text-3xl font-black font-mono">{{ total() | price }}</div>
+                </div>
+                <ul class="text-sm divide-y rounded-xl border bg-white">
+                    @for (payment of payments(); track $index) {
+                    <li class="flex items-center gap-2 px-3 py-2">
+                        <span class="flex-1 min-w-0">
+                            <span class="block truncate">{{ methodName(methodById(payment.methodId)) }}</span>
+                            @if ((payment.received ?? payment.amount) > payment.amount) {
+                            <span class="block text-[11px] text-gray-500">{{ t('pos.forBill', { amount: (payment.amount | price) }) }} · {{ t('pos.change') }} {{ ((payment.received ?? payment.amount) - payment.amount) | price }}</span>
+                            }
+                        </span>
+                        <span class="font-mono font-semibold">{{ (payment.received ?? payment.amount) | price }}</span>
+                        <button type="button" (click)="removePayment($index)" [title]="t('common.remove')"
+                            class="p-0! min-h-0! w-6 h-6 rounded text-gray-400 hover:text-red-600 hover:bg-red-50"><i class="fa-solid fa-xmark"></i></button>
+                    </li>
+                    } @empty {
+                    <li class="px-3 py-4 text-center text-gray-400 text-xs">{{ t('pos.noPayments') }}</li>
+                    }
+                </ul>
+                <div class="space-y-1 text-sm">
+                    <div class="flex justify-between"><span class="text-gray-600">{{ t('pos.received') }}</span><span class="font-mono font-bold">{{ received() | price }}</span></div>
+                    <!-- Nothing owed with change to give: the change box below says it (not "Remaining 0") -->
+                    @if (remaining() !== 0 || change() === 0) {
+                    <div class="flex justify-between" [class.text-red-600]="remaining() !== 0" [class.text-green-700]="remaining() === 0">
+                        <span>{{ remaining() < 0 ? t('pos.overpaid') : t('pos.remaining') }}</span>
+                        <span class="font-mono font-bold">{{ (remaining() < 0 ? -remaining() : remaining()) | price }}</span>
+                    </div>
+                    }
+                </div>
+                @if (change() > 0) {
+                <div class="rounded-xl border-2 border-green-600 bg-green-50 p-3 text-green-800">
+                    <div class="text-xs uppercase tracking-wide font-semibold">{{ t('pos.change') }}</div>
+                    <div class="text-3xl font-black font-mono">{{ change() | price }}</div>
+                </div>
+                }
+            </div>
+        </div>
+
+        <div class="px-5 py-3 border-t flex items-center gap-2">
+            <button type="button" (click)="payOpen.set(false)" class="touch-big px-5! py-3! rounded-xl border text-sm! font-semibold text-gray-700 hover:bg-gray-50">{{ t('common.back') }}</button>
+            <button type="button" (click)="payCheck()" [disabled]="!isFullyPaid() || !locationId() || isSaving() || splitting()"
+                class="touch-big flex-1 py-3! rounded-xl bg-green-600 text-white text-lg! font-bold hover:bg-green-700 disabled:bg-gray-300 inline-flex items-center justify-center gap-2">
+                <i class="fa-solid" [class.fa-cash-register]="!isSaving()" [class.fa-spinner]="isSaving()" [class.fa-spin]="isSaving()"></i>
+                {{ t('restaurant.payAndClose') }}
+                <kbd class="ms-1 rounded bg-green-700/60 px-1.5 py-0.5 text-[11px] font-mono font-normal">F9</kbd>
+            </button>
+        </div>
+    </div>
+</div>
+}
+
+<!-- A table with several checks -->
+@if (pickChecks(); as pick) {
+<div class="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4" (click)="pickChecks.set(null)">
+    <div class="bg-white rounded-xl shadow-xl w-full max-w-sm p-3 space-y-2" (click)="$event.stopPropagation()">
+        <h3 class="font-bold">{{ t('restaurant.tableN', { table: pick.table.tableName }) }}</h3>
+        @for (c of pick.checks; track c.checkId) {
+        <button type="button" (click)="openCheck(c.checkId)" class="touch-big w-full border rounded-lg px-3! py-2! text-sm! flex justify-between hover:bg-gray-50">
+            <span>#{{ c.checkId }} {{ c.label || '' }} @if (c.guests) { · <i class="fa-solid fa-user-group"></i> {{ c.guests }} }</span>
+            <span class="font-bold font-mono">{{ c.totalAmount | price }}</span>
+        </button>
+        }
+        <button type="button" (click)="newCheckOnTable(pick.table)" class="touch-big w-full bg-orange-600 text-white rounded-lg py-2! text-sm! font-bold">
+            <i class="fa-solid fa-plus me-1"></i>{{ t('restaurant.newCheckOnTable') }}</button>
+    </div>
+</div>
+}
+
+<!-- Move the check to another table -->
+@if (movingTable()) {
+<div class="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4" (click)="movingTable.set(false)">
+    <div class="bg-white rounded-xl shadow-xl w-full max-w-2xl p-3 space-y-2 max-h-[85vh] overflow-y-auto" (click)="$event.stopPropagation()">
+        <h3 class="font-bold">{{ t('restaurant.moveTable') }}</h3>
+        @for (area of areas(); track area.name) {
+        <div class="text-xs font-bold text-gray-500 uppercase">{{ area.name || t('restaurant.tables') }}</div>
+        <div class="grid grid-cols-3 sm:grid-cols-5 gap-2">
+            @for (row of area.tables; track row.table.tableId) {
+            <button type="button" (click)="moveToTable(row.table)" [disabled]="row.table.tableId === check()?.tableId"
+                class="touch-big rounded-lg border-2 py-3 font-bold disabled:opacity-40"
+                [class]="row.checks.length ? 'border-orange-300 bg-orange-50' : 'border-green-300 bg-green-50'">{{ row.table.tableName }}</button>
+            }
+        </div>
+        }
+    </div>
+</div>
+}
+
+<!-- The options and note of a dish -->
+@if (modifierDialog(); as d) {
+<div class="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4" (click)="cancelModifiers()">
+    <div class="bg-white rounded-xl shadow-xl w-full max-w-xl max-h-[90vh] flex flex-col" (click)="$event.stopPropagation()">
+        <div class="px-4 py-3 border-b flex items-center justify-between">
+            <h3 class="font-bold text-lg">{{ d.line.name }}</h3>
+            <span class="font-mono font-bold text-green-700">{{ dialogPrice(d) | price }}</span>
+        </div>
+        <div class="p-4 space-y-4 overflow-y-auto">
+            @for (g of d.groups; track g.groupId) {
+            <div>
+                <div class="flex items-baseline gap-2 mb-1.5">
+                    <span class="font-semibold">{{ groupName(g) }}</span>
+                    <span class="text-xs text-gray-500">
+                        @if (g.minSelect > 0) { {{ t('restaurant.required', { min: g.minSelect }) }} }
+                        @if (g.maxSelect > 0) { {{ t('restaurant.upTo', { max: g.maxSelect }) }} }
+                    </span>
+                </div>
+                <div class="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                    @for (m of g.modifiers; track m.modifierId) {
+                    <button type="button" (click)="toggleModifier(g.groupId, m.modifierId)"
+                        class="touch-big rounded-lg border-2 px-2! py-2! text-sm! text-start"
+                        [class]="isPicked(d, g.groupId, m.modifierId) ? 'border-green-600 bg-green-50 font-semibold' : 'border-gray-200 hover:border-gray-400'">
+                        {{ modifierName(m) }}
+                        @if (m.price > 0) { <span class="block text-xs text-gray-500">+{{ m.price | price }}</span> }
+                    </button>
+                    }
+                </div>
+            </div>
+            }
+            <div>
+                <label class="font-semibold block mb-1">{{ t('restaurant.note') }}</label>
+                <input type="text" appTouch="text" maxlength="200" class="w-full border rounded-lg px-3 py-2" [placeholder]="t('restaurant.notePlaceholder')"
+                    [value]="d.note" (input)="setDialogNote($any($event.target).value)" (keyup.enter)="confirmModifiers()">
+            </div>
+        </div>
+        <div class="px-4 py-3 border-t flex justify-end gap-2">
+            <button type="button" (click)="cancelModifiers()" class="touch-big px-4! py-2! text-sm! rounded-lg border">{{ t('common.cancel') }}</button>
+            <button type="button" (click)="confirmModifiers()" class="touch-big px-4! py-2! text-sm! rounded-lg bg-green-600 text-white font-bold hover:bg-green-700">
+                {{ d.editLineId ? t('common.save') : t('restaurant.addToCheck') }}</button>
+        </div>
+    </div>
+</div>
+}
+<app-touch-pad />
+
+@if (showCustomerAccount() && selectedCustomer(); as c) {
+@if (c.customerId) { <app-pos-customer-account [customerId]="c.customerId" (closed)="showCustomerAccount.set(false)" /> }
+}
+</ng-container>

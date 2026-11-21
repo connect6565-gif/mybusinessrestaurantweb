@@ -1,0 +1,173 @@
+<ng-container *transloco="let t">
+<div class="min-h-screen bg-gray-50 p-2 space-y-2">
+    <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-3 space-y-2">
+        <div class="flex flex-wrap items-end justify-between gap-3">
+            <div>
+                <h1 class="text-2xl font-bold text-gray-800">{{ t('periods.title') }}</h1>
+                <p class="text-xs text-gray-500 max-w-3xl">{{ t('periods.subtitle') }}</p>
+            </div>
+            <div class="flex flex-wrap items-end gap-2 text-sm">
+                <!-- Months of a calendar year, or from a date to a date (a fiscal year) -->
+                <label class="flex flex-col gap-1">
+                    <span class="font-semibold text-gray-700">{{ t('periods.addMonths') }}</span>
+                    <select class="border rounded-lg !px-2 py-1.5" [value]="addMode()" (change)="addMode.set($any($event.target).value); suggestMasterName()">
+                        <option value="year" [selected]="addMode() === 'year'">{{ t('periods.modeYear') }}</option>
+                        <option value="range" [selected]="addMode() === 'range'">{{ t('periods.modeRange') }}</option>
+                    </select>
+                </label>
+                @if (addMode() === 'year') {
+                <label class="flex flex-col gap-1">
+                    <span class="font-semibold text-gray-700">{{ t('periods.year') }}</span>
+                    <input type="number" min="2000" max="2100" class="w-24 border rounded-lg !px-2 py-1.5 font-mono" [value]="year()" (input)="year.set(+$any($event.target).value); suggestMasterName()">
+                </label>
+                <label class="flex flex-col gap-1">
+                    <span class="font-semibold text-gray-700">{{ t('periods.masterName') }} <span class="text-red-600">*</span></span>
+                    <input type="text" maxlength="100" required class="w-36 border rounded-lg !px-2 py-1.5" [placeholder]="t('periods.masterPlaceholder')"
+                        [value]="masterName()" (input)="setMasterName($any($event.target).value)">
+                </label>
+                <button type="button" (click)="generateYear()" [disabled]="busy()" class="bg-green-600 text-white px-3 py-1.5 rounded-lg font-semibold hover:bg-green-700 disabled:bg-gray-400">
+                    <i class="fa-solid fa-calendar-plus me-1"></i>{{ t('periods.generateYear') }}</button>
+                } @else {
+                <label class="flex flex-col gap-1">
+                    <span class="font-semibold text-gray-700">{{ t('common.dateFrom') }}</span>
+                    <app-date-input inputClass="border rounded-lg !px-2 py-1.5 w-36" [value]="rangeFrom()" (valueChange)="rangeFrom.set($event); suggestMasterName()" />
+                </label>
+                <label class="flex flex-col gap-1">
+                    <span class="font-semibold text-gray-700">{{ t('common.dateTo') }}</span>
+                    <app-date-input inputClass="border rounded-lg !px-2 py-1.5 w-36" [value]="rangeTo()" (valueChange)="rangeTo.set($event); suggestMasterName()" />
+                </label>
+                <label class="flex flex-col gap-1">
+                    <span class="font-semibold text-gray-700">{{ t('periods.masterName') }} <span class="text-red-600">*</span></span>
+                    <input type="text" maxlength="100" required class="w-36 border rounded-lg !px-2 py-1.5" [placeholder]="t('periods.masterPlaceholder')"
+                        [value]="masterName()" (input)="setMasterName($any($event.target).value)">
+                </label>
+                <button type="button" (click)="generateRange()" [disabled]="busy()" class="bg-green-600 text-white px-3 py-1.5 rounded-lg font-semibold hover:bg-green-700 disabled:bg-gray-400"
+                    [title]="t('periods.rangeHint')">
+                    <i class="fa-solid fa-calendar-plus me-1"></i>{{ t('periods.generateRange') }}</button>
+                }
+            </div>
+        </div>
+        <!-- Filter: one year (or all) and the status -->
+        <div class="flex flex-wrap items-end gap-3 text-sm border-t pt-2">
+            <label class="flex flex-col gap-1">
+                <span class="font-semibold text-gray-700">{{ t('periods.filterYear') }}</span>
+                <select class="border rounded-lg !px-2 py-1.5 min-w-28" [value]="filterYear()" (change)="filterYear.set(+$any($event.target).value)">
+                    <option [value]="0" [selected]="filterYear() === 0">{{ t('periods.allYears') }}</option>
+                    @for (y of years(); track y) {
+                    <option [value]="y" [selected]="filterYear() === y">{{ y }}</option>
+                    }
+                </select>
+            </label>
+            <label class="flex flex-col gap-1">
+                <span class="font-semibold text-gray-700">{{ t('common.status') }}</span>
+                <select class="border rounded-lg !px-2 py-1.5 min-w-28" [value]="filterStatus()" (change)="filterStatus.set($any($event.target).value)">
+                    <option value="all" [selected]="filterStatus() === 'all'">{{ t('periods.allStatuses') }}</option>
+                    <option value="open" [selected]="filterStatus() === 'open'">{{ t('periods.open') }}</option>
+                    <option value="closed" [selected]="filterStatus() === 'closed'">{{ t('periods.closed') }}</option>
+                </select>
+            </label>
+            <label class="flex flex-col gap-1">
+                <span class="font-semibold text-gray-700">{{ t('periods.master') }}</span>
+                <select class="border rounded-lg !px-2 py-1.5 min-w-36" (change)="setFilterMaster($any($event.target).value)">
+                    <option value="all" [selected]="filterMaster() === 'all'">{{ t('periods.allMasters') }}</option>
+                    @for (m of masters(); track m.financialYearId) {
+                    <option [value]="m.financialYearId" [selected]="filterMaster() === m.financialYearId">{{ m.yearName }} ({{ day(m.dateFrom) }} – {{ day(m.dateTo) }})</option>
+                    }
+                </select>
+            </label>
+            @if (selectedMaster(); as m) {
+            <label class="flex flex-col gap-1">
+                <span class="font-semibold text-gray-700">{{ t('periods.masterName') }} <span class="text-red-600">*</span></span>
+                <input type="text" maxlength="100" class="w-36 border rounded-lg !px-2 py-1.5" [value]="renameText()" (input)="renameText.set($any($event.target).value)">
+            </label>
+            <button type="button" (click)="renameMaster()" [disabled]="busy()" class="px-3 py-1.5 rounded-lg border font-semibold text-gray-700 hover:border-green-600 hover:text-green-700">
+                <i class="fas fa-save me-1"></i>{{ t('periods.renameMaster') }}</button>
+            <button type="button" (click)="deleteMaster()" [disabled]="busy()" class="px-3 py-1.5 rounded-lg border border-red-200 font-semibold text-red-700 hover:bg-red-50"
+                [title]="t('periods.deleteMasterHint')">
+                <i class="fas fa-trash me-1"></i>{{ t('periods.deleteMaster') }}</button>
+            <span class="text-xs text-gray-500 pb-2">{{ t('periods.masterCounts', { n: m.periods, open: m.openPeriods }) }}</span>
+            }
+            <span class="text-xs text-gray-500 pb-2">{{ t('periods.shownOf', { n: shown().length, total: periods().length }) }}</span>
+        </div>
+        @if (!loading() && !todayOpen()) {
+        <div class="text-sm bg-red-50 border border-red-200 text-red-700 rounded-lg p-2"><i class="fa-solid fa-triangle-exclamation me-1"></i>{{ t('periods.todayClosed') }}</div>
+        }
+    </div>
+
+    <div class="bg-white rounded-xl shadow-sm border border-gray-200 overflow-x-auto">
+        <table class="w-full text-sm text-start">
+            <thead class="text-xs font-semibold text-gray-600 uppercase bg-gray-50">
+                <tr class="border-b">
+                    <th class="px-3 py-2 w-14">{{ t('common.id') }}</th>
+                    <th class="px-3 py-2">{{ t('periods.name') }}</th>
+                    <th class="px-3 py-2">{{ t('periods.master') }}</th>
+                    <th class="px-3 py-2 w-40">{{ t('common.dateFrom') }}</th>
+                    <th class="px-3 py-2 w-40">{{ t('common.dateTo') }}</th>
+                    <th class="px-3 py-2">{{ t('common.status') }}</th>
+                    <th class="px-3 py-2 text-end" [title]="t('periods.savedHint')">{{ t('periods.saved') }}</th>
+                    <th class="px-3 py-2">{{ t('common.note') }}</th>
+                    <th class="px-3 py-2 w-40"></th>
+                </tr>
+            </thead>
+            <tbody>
+                <!-- A new period -->
+                <tr class="bg-green-50/40 border-b">
+                    <td></td>
+                    <td class="px-3 py-1.5"><input type="text" maxlength="100" class="w-full border rounded !px-2 py-1" [placeholder]="t('periods.namePlaceholder')" [value]="newPeriod().periodName" (input)="setNew('periodName', $any($event.target).value)"></td>
+                    <td class="px-3 py-1.5">
+                        <select class="border rounded !px-2 py-1 min-w-28" [title]="t('periods.masterChoose')" (change)="setNewMaster($any($event.target).value)">
+                            <option value="" [selected]="!newPeriod().financialYearId">{{ t('periods.masterChoose') }} *</option>
+                            @for (m of masters(); track m.financialYearId) {
+                            <option [value]="m.financialYearId" [selected]="newPeriod().financialYearId === m.financialYearId">{{ m.yearName }}</option>
+                            }
+                        </select>
+                    </td>
+                    <td class="px-3 py-1.5"><app-date-input inputClass="border rounded !px-2 py-1" [value]="newPeriod().dateFrom" (valueChange)="setNew('dateFrom', $event)" /></td>
+                    <td class="px-3 py-1.5"><app-date-input inputClass="border rounded !px-2 py-1" [value]="newPeriod().dateTo" (valueChange)="setNew('dateTo', $event)" /></td>
+                    <td class="px-3 py-1.5 text-xs text-gray-500">{{ t('periods.open') }}</td>
+                    <td></td>
+                    <td class="px-3 py-1.5"><input type="text" maxlength="300" class="w-full border rounded !px-2 py-1" [value]="newPeriod().notes ?? ''" (input)="setNew('notes', $any($event.target).value)"></td>
+                    <td class="px-3 py-1.5 text-end"><button type="button" (click)="save(newPeriod())" [disabled]="busy()" class="text-green-700 hover:text-green-900 font-semibold"><i class="fa fa-plus me-1"></i>{{ t('periods.add') }}</button></td>
+                </tr>
+                @for (p of shown(); track p.periodId) {
+                <tr class="border-b border-gray-100" [class.bg-gray-50]="!p.isOpen" [class.font-semibold]="isCurrent(p)">
+                    <td class="px-3 py-1.5 font-mono text-gray-500">{{ p.periodId }}</td>
+                    <td class="px-3 py-1.5">
+                        <input type="text" maxlength="100" class="w-full border-b !px-1 bg-transparent" [value]="p.periodName" (input)="setField(p.periodId, 'periodName', $any($event.target).value)">
+                        @if (isCurrent(p)) { <span class="text-xs text-blue-700">{{ t('periods.current') }}</span> }
+                    </td>
+                    <td class="px-3 py-1.5 whitespace-nowrap">
+                        @if (p.yearName) {
+                        <button type="button" class="text-xs font-semibold rounded px-2 py-0.5 bg-blue-50 text-blue-800 hover:bg-blue-100" (click)="setFilterMaster('' + p.financialYearId)">{{ p.yearName }}</button>
+                        } @else { <span class="text-xs text-gray-400">–</span> }
+                    </td>
+                    <td class="px-3 py-1.5"><app-date-input inputClass="border-b !px-1 bg-transparent" [disabled]="!p.isOpen" [value]="p.dateFrom" (valueChange)="setField(p.periodId, 'dateFrom', $event)" /></td>
+                    <td class="px-3 py-1.5"><app-date-input inputClass="border-b !px-1 bg-transparent" [disabled]="!p.isOpen" [value]="p.dateTo" (valueChange)="setField(p.periodId, 'dateTo', $event)" /></td>
+                    <td class="px-3 py-1.5 whitespace-nowrap">
+                        @if (p.isOpen) {
+                        <span class="text-xs font-semibold rounded px-2 py-0.5 bg-emerald-100 text-emerald-800"><i class="fa-solid fa-lock-open me-1"></i>{{ t('periods.open') }}</span>
+                        } @else {
+                        <span class="text-xs font-semibold rounded px-2 py-0.5 bg-red-100 text-red-700"><i class="fa-solid fa-lock me-1"></i>{{ t('periods.closed') }}</span>
+                        <div class="text-xs text-gray-500">{{ p.closedByName }} · {{ p.closedAt | date:'dd-MM-yyyy HH:mm' }}</div>
+                        }
+                    </td>
+                    <td class="px-3 py-1.5 text-end font-mono" [class.text-amber-700]="(p.savedDocuments ?? 0) > 0" [class.font-bold]="(p.savedDocuments ?? 0) > 0">{{ p.savedDocuments ?? 0 }}</td>
+                    <td class="px-3 py-1.5"><input type="text" maxlength="300" class="w-full border-b !px-1 bg-transparent" [value]="p.notes ?? ''" (input)="setField(p.periodId, 'notes', $any($event.target).value)"></td>
+                    <td class="px-3 py-1.5 whitespace-nowrap text-end">
+                        <button type="button" (click)="save(p)" [disabled]="busy()" class="text-gray-500 hover:text-green-700 px-1" [title]="t('common.save')"><i class="fas fa-save"></i></button>
+                        <button type="button" (click)="toggle(p)" [disabled]="busy()" class="px-2 py-0.5 rounded border text-xs font-semibold"
+                            [class.border-red-200]="p.isOpen" [class.text-red-700]="p.isOpen" [class.border-emerald-300]="!p.isOpen" [class.text-emerald-800]="!p.isOpen">
+                            {{ p.isOpen ? t('periods.close') : t('periods.reopen') }}</button>
+                        @if (p.isOpen) {
+                        <button type="button" (click)="remove(p)" [disabled]="busy()" class="text-gray-500 hover:text-red-600 px-1" [title]="t('common.delete')"><i class="fas fa-trash"></i></button>
+                        }
+                    </td>
+                </tr>
+                } @empty {
+                <tr><td colspan="9" class="px-3 py-4 text-center text-gray-400">{{ loading() ? t('common.loading') : (periods().length ? t('periods.noneFiltered') : t('periods.none')) }}</td></tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>
+</ng-container>

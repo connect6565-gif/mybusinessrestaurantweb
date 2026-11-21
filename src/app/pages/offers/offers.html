@@ -1,0 +1,88 @@
+<ng-container *transloco="let t">
+<div class="min-h-screen bg-gray-50 p-2 space-y-2">
+
+    <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-3">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+            <div>
+                <h1 class="text-2xl font-bold text-gray-800">{{ t('offers.title') }}</h1>
+                <p class="text-xs text-gray-500 max-w-3xl">{{ t('offers.subtitle') }}</p>
+            </div>
+            <div class="flex items-center">
+                <a routerLink="/offer/new" class="toolbar-btn" [title]="t('offers.newOffer')">
+                    <i class="fas fa-plus"></i>
+                </a>
+                <app-toolbar-back />
+            </div>
+        </div>
+    </div>
+
+    <div class="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
+        <div class="p-3 border-b flex flex-wrap items-center justify-between gap-2">
+            <h2 class="font-bold text-gray-700">{{ t('offers.list') }}</h2>
+            <div class="flex flex-wrap items-center gap-2">
+                <select class="py-1.5 px-2 border rounded-lg text-sm" (change)="setState($any($event.target).value)">
+                    @for (s of states; track s) {
+                    <option [value]="s" [selected]="state() === s">{{ t('offers.states.' + s) }}</option>
+                    }
+                </select>
+                <div class="relative w-full sm:w-72">
+                    <i class="fa-solid fa-magnifying-glass absolute start-3 top-1/2 -translate-y-1/2 text-gray-400 text-xs"></i>
+                    <input type="text" [formControl]="search" class="w-full !ps-8 !pe-3 py-1.5 border rounded-lg text-sm" [placeholder]="t('offers.search')">
+                </div>
+            </div>
+        </div>
+        <div class="overflow-x-auto">
+            <table class="w-full text-sm text-start">
+                <thead class="text-xs font-semibold text-gray-600 uppercase bg-gray-50">
+                    <tr class="border-b">
+                        <th class="px-3 py-2 w-16">{{ t('common.id') }}</th>
+                        <th class="px-3 py-2">{{ t('offers.name') }}</th>
+                        <th class="px-3 py-2">{{ t('offers.type') }}</th>
+                        <th class="px-3 py-2">{{ t('offers.dates') }}</th>
+                        <th class="px-3 py-2">{{ t('offers.where') }}</th>
+                        <th class="px-3 py-2 text-end">{{ t('offers.priority') }}</th>
+                        <th class="px-3 py-2 text-end">{{ t('offers.timesUsed') }}</th>
+                        <th class="px-3 py-2">{{ t('offers.status') }}</th>
+                        <th class="px-3 py-2 text-center w-24">{{ t('common.actions') }}</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @for (o of rows(); track o.offerId) {
+                    <tr class="border-b border-gray-100 hover:bg-gray-50" [class.text-gray-400]="status(o) === 'inactive' || status(o) === 'ended'">
+                        <td class="px-3 py-2 font-mono">{{ o.offerId }}</td>
+                        <td class="px-3 py-2 font-medium">
+                            <a [routerLink]="['/offer', o.offerId]" class="hover:underline hover:text-green-700">{{ o.name }}</a>
+                            @if (o.code) { <span class="ms-1 text-xs text-gray-400 font-mono">{{ o.code }}</span> }
+                        </td>
+                        <td class="px-3 py-2">
+                            <div>{{ summary(o) }}</div>
+                            <div class="text-xs text-gray-400">{{ t('offers.types.' + o.offerType) }} · {{ t('offers.itemCount', { count: o.itemCount }) }}</div>
+                        </td>
+                        <td class="px-3 py-2 text-xs whitespace-nowrap" dir="ltr">{{ o.startDate ? (o.startDate | date:'dd-MM-yyyy') : '…' }} → {{ o.endDate ? (o.endDate | date:'dd-MM-yyyy') : '…' }}</td>
+                        <td class="px-3 py-2 text-xs">{{ o.allLocations ? t('offers.allLocations') : t('offers.locationCount', { count: o.locationCount }) }}</td>
+                        <td class="px-3 py-2 text-end font-mono">{{ o.priority }}</td>
+                        <td class="px-3 py-2 text-end font-mono">{{ o.timesUsed }}</td>
+                        <td class="px-3 py-2">
+                            <span class="text-xs font-semibold rounded px-2 py-0.5"
+                                [class.bg-emerald-100]="status(o) === 'current'" [class.text-emerald-800]="status(o) === 'current'"
+                                [class.bg-blue-100]="status(o) === 'upcoming'" [class.text-blue-800]="status(o) === 'upcoming'"
+                                [class.bg-gray-100]="status(o) === 'ended' || status(o) === 'inactive'">{{ t('offers.status_' + status(o)) }}</span>
+                        </td>
+                        <td class="px-3 py-2">
+                            <div class="flex items-center justify-center gap-3 whitespace-nowrap">
+                                <a [routerLink]="['/offer', o.offerId]" class="text-blue-700 hover:text-blue-900" [title]="t('common.edit')"><i class="fa fa-edit"></i></a>
+                                <button type="button" (click)="remove(o)" [disabled]="o.timesUsed > 0" class="text-gray-500 hover:text-red-600 disabled:opacity-30"
+                                    [title]="o.timesUsed > 0 ? t('offers.usedNoDelete') : t('common.delete')"><i class="fa fa-trash"></i></button>
+                            </div>
+                        </td>
+                    </tr>
+                    } @empty {
+                    <tr><td colspan="9" class="px-3 py-6 text-center text-gray-400">{{ loading() ? t('common.loading') : t('offers.none') }}</td></tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+        <app-pager [total]="offers().length" [(page)]="page" [(pageSize)]="pageSize" />
+    </div>
+</div>
+</ng-container>

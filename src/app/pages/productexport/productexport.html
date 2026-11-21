@@ -1,0 +1,162 @@
+<ng-container *transloco="let t">
+<div class="min-h-screen bg-gray-50 p-2 space-y-2">
+
+    <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-3 flex flex-wrap items-start justify-between gap-3">
+        <div>
+            <h1 class="text-2xl font-bold text-gray-800">{{ t('productExport.title') }}</h1>
+            <p class="text-xs text-gray-500 max-w-3xl">{{ t('productExport.subtitle') }}</p>
+        </div>
+        <div class="flex items-center gap-2">
+            <button type="button" (click)="reset()" class="px-3 py-2 rounded-lg border hover:bg-gray-50 text-sm">
+                <i class="fa-solid fa-rotate-left me-1"></i>{{ t('productExport.reset') }}
+            </button>
+            <button type="button" (click)="export()" [disabled]="exporting()"
+                class="bg-green-600 text-white px-4 py-2 rounded-lg font-semibold hover:bg-green-700 disabled:bg-gray-400">
+                <i class="fa-solid me-1" [class.fa-file-csv]="!exporting()" [class.fa-spinner]="exporting()" [class.fa-spin]="exporting()"></i>{{ t('productExport.export') }}
+            </button>
+        </div>
+    </div>
+
+    <!-- Filters: which products go in the file -->
+    <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-4 space-y-3 text-sm">
+        <div class="flex items-center justify-between gap-2">
+            <h2 class="font-bold text-gray-700">{{ t('productExport.filtersTitle') }}
+                @if (filterCount()) { <span class="ms-1 text-xs bg-blue-100 text-blue-800 rounded-full px-2 py-0.5">{{ filterCount() }}</span> }
+            </h2>
+            @if (filterCount()) {
+            <button type="button" (click)="clearFilters()" class="text-blue-700 hover:underline text-xs"><i class="fa-solid fa-xmark me-1"></i>{{ t('productExport.clearFilters') }}</button>
+            }
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+            <label class="block space-y-1">
+                <span class="text-gray-600">{{ t('productExport.search') }}</span>
+                <div class="relative">
+                    <i class="fa-solid fa-magnifying-glass absolute start-3 top-1/2 -translate-y-1/2 text-gray-400 text-xs"></i>
+                    <input type="text" class="w-full ps-8" [value]="filters().search" (input)="setFilter({ search: $any($event.target).value })"
+                        [placeholder]="t('productExport.searchPlaceholder')">
+                </div>
+            </label>
+            <div class="space-y-1">
+                <span class="text-gray-600">{{ t('productExport.category') }}</span>
+                <app-search-select class="block" [options]="categoryOptions()" [selected]="filters().categoryId" (picked)="setFilter({ categoryId: $event })"
+                    [noneLabel]="t('productExport.any')" [placeholder]="t('productExport.any')" [noResultsText]="t('common.noResults')" />
+            </div>
+            <div class="space-y-1">
+                <span class="text-gray-600">{{ t('productExport.columns.brand') }}</span>
+                <app-search-select class="block" [options]="brands() | searchOptions:'brandId':'brandName':'brandNameEn':'brandNameAr'" [selected]="filters().brandId" (picked)="setFilter({ brandId: $event })"
+                    [noneLabel]="t('productExport.any')" [placeholder]="t('productExport.any')" [noResultsText]="t('common.noResults')" />
+            </div>
+            <div class="space-y-1">
+                <span class="text-gray-600">{{ t('productExport.columns.productType') }}</span>
+                <app-search-select class="block" [options]="productTypes() | searchOptions:'productTypeId':'productTypeName':'productTypeNameEn':'productTypeNameAr'" [selected]="filters().productTypeId" (picked)="setFilter({ productTypeId: $event })"
+                    [noneLabel]="t('productExport.any')" [placeholder]="t('productExport.any')" [noResultsText]="t('common.noResults')" />
+            </div>
+            <div class="space-y-1">
+                <span class="text-gray-600">{{ t('productExport.columns.productNature') }}</span>
+                <app-search-select class="block" [options]="productNatures() | searchOptions:'productNatureId':'productNatureName':'productNatureNameEn':'productNatureNameAr'" [selected]="filters().productNatureId" (picked)="setFilter({ productNatureId: $event })"
+                    [noneLabel]="t('productExport.any')" [placeholder]="t('productExport.any')" [noResultsText]="t('common.noResults')" />
+            </div>
+            <div class="space-y-1">
+                <span class="text-gray-600">{{ t('productExport.columns.country') }}</span>
+                <app-search-select class="block" [options]="countries() | searchOptions:'countryId':'countryName':'countryCode':'countryNameEn':'countryNameAr'" [selected]="filters().countryId" (picked)="setFilter({ countryId: $event })"
+                    [noneLabel]="t('productExport.any')" [placeholder]="t('productExport.any')" [noResultsText]="t('common.noResults')" />
+            </div>
+            <label class="block space-y-1">
+                <span class="text-gray-600">{{ t('productExport.status') }}</span>
+                <select class="w-full" (change)="setFilter({ status: $any($event.target).value })">
+                    <option value="active" [selected]="filters().status === 'active'">{{ t('productExport.activeOnly') }}</option>
+                    <option value="inactive" [selected]="filters().status === 'inactive'">{{ t('productExport.inactiveOnly') }}</option>
+                    <option value="all" [selected]="filters().status === 'all'">{{ t('productExport.activeAndInactive') }}</option>
+                </select>
+            </label>
+            <label class="block space-y-1">
+                <span class="text-gray-600">{{ t('productExport.columns.weighed') }}</span>
+                <select class="w-full" (change)="setFilter({ weighed: $any($event.target).value === '' ? null : $any($event.target).value === 'yes' })">
+                    <option value="" [selected]="filters().weighed === null">{{ t('productExport.any') }}</option>
+                    <option value="yes" [selected]="filters().weighed === true">{{ t('productExport.weighedYes') }}</option>
+                    <option value="no" [selected]="filters().weighed === false">{{ t('productExport.weighedNo') }}</option>
+                </select>
+            </label>
+        </div>
+    </div>
+
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-2 items-start">
+        <!-- Columns: ticked ones go in the file, in this order -->
+        <div class="lg:col-span-5 bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
+            <div class="px-4 py-3 border-b bg-gray-50 flex items-center justify-between gap-2">
+                <h2 class="font-bold text-gray-700 text-sm">{{ t('productExport.columnsTitle', { n: checkedCount() }) }}</h2>
+                <div class="flex gap-3 text-xs">
+                    <button type="button" (click)="setAll(true)" class="text-blue-700 hover:underline">{{ t('productExport.all') }}</button>
+                    <button type="button" (click)="setAll(false)" class="text-blue-700 hover:underline">{{ t('productExport.none') }}</button>
+                </div>
+            </div>
+            <ul class="divide-y divide-gray-100">
+                @for (c of columns(); track c.key; let i = $index, first = $first, last = $last) {
+                <li class="flex items-center gap-2 px-4 py-1.5 text-sm" [class.bg-emerald-50]="c.checked">
+                    <label class="flex-1 flex items-center gap-2 cursor-pointer">
+                        <input type="checkbox" class="w-4 h-4" [checked]="c.checked" (change)="toggle(c.key, $any($event.target).checked)">
+                        <span [class.text-gray-400]="!c.checked">{{ t('productExport.columns.' + c.key) }}</span>
+                    </label>
+                    <button type="button" (click)="move(i, -1)" [disabled]="first" class="px-1 text-gray-400 hover:text-gray-700 disabled:opacity-30" [title]="t('productExport.moveUp')">
+                        <i class="fa-solid fa-arrow-up"></i></button>
+                    <button type="button" (click)="move(i, 1)" [disabled]="last" class="px-1 text-gray-400 hover:text-gray-700 disabled:opacity-30" [title]="t('productExport.moveDown')">
+                        <i class="fa-solid fa-arrow-down"></i></button>
+                </li>
+                }
+            </ul>
+        </div>
+
+        <div class="lg:col-span-7 space-y-2">
+            <!-- Sort -->
+            <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-4 space-y-3 text-sm">
+                <h2 class="font-bold text-gray-700">{{ t('productExport.sortTitle') }}</h2>
+                @for (s of sort(); track $index; let i = $index) {
+                <div class="flex flex-wrap items-center gap-2">
+                    <span class="w-20 text-gray-500">{{ i === 0 ? t('productExport.sortBy') : t('productExport.thenBy') }}</span>
+                    <select class="w-56" (change)="setSort(i, { key: $any($event.target).value })">
+                        @for (key of allColumns; track key) {
+                        <option [value]="key" [selected]="key === s.key">{{ t('productExport.columns.' + key) }}</option>
+                        }
+                    </select>
+                    <select class="w-36" (change)="setSort(i, { descending: $any($event.target).value === 'desc' })">
+                        <option value="asc" [selected]="!s.descending">{{ t('productExport.ascending') }}</option>
+                        <option value="desc" [selected]="s.descending">{{ t('productExport.descending') }}</option>
+                    </select>
+                    <button type="button" (click)="removeSort(i)" class="text-gray-400 hover:text-red-600 px-1" [title]="t('common.remove')"><i class="fa-solid fa-xmark"></i></button>
+                </div>
+                } @empty {
+                <p class="text-gray-400">{{ t('productExport.noSort') }}</p>
+                }
+                @if (sort().length < 3) {
+                <button type="button" (click)="addSort()" class="text-blue-700 hover:underline text-sm"><i class="fa-solid fa-plus me-1"></i>{{ t('productExport.addSort') }}</button>
+                }
+            </div>
+
+            <!-- File options -->
+            <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-4 grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
+                <div class="space-y-1">
+                    <span class="font-semibold text-gray-700">{{ t('productExport.encoding') }}</span>
+                    <label class="flex items-start gap-2 cursor-pointer"><input type="radio" name="enc" class="mt-1" [checked]="encoding() === 'utf8bom'" (change)="encoding.set('utf8bom')">
+                        <span>UTF-8 <span class="text-xs text-gray-500 block">{{ t('productExport.utf8bomHint') }}</span></span></label>
+                    <label class="flex items-start gap-2 cursor-pointer"><input type="radio" name="enc" class="mt-1" [checked]="encoding() === 'utf8'" (change)="encoding.set('utf8')">
+                        <span>UTF-8 {{ t('productExport.noBom') }} <span class="text-xs text-gray-500 block">{{ t('productExport.utf8Hint') }}</span></span></label>
+                    <label class="flex items-start gap-2 cursor-pointer"><input type="radio" name="enc" class="mt-1" [checked]="encoding() === 'ansi'" (change)="encoding.set('ansi')">
+                        <span>ANSI (Windows-1256) <span class="text-xs text-gray-500 block">{{ t('productExport.ansiHint') }}</span></span></label>
+                </div>
+                <div class="space-y-3">
+                    <div class="space-y-1">
+                        <span class="font-semibold text-gray-700">{{ t('productExport.rowsPer') }}</span>
+                        <label class="flex items-center gap-2 cursor-pointer"><input type="radio" name="rows" [checked]="rowsPer() === 'product'" (change)="rowsPer.set('product')">{{ t('productExport.perProduct') }}</label>
+                        <label class="flex items-center gap-2 cursor-pointer"><input type="radio" name="rows" [checked]="rowsPer() === 'unit'" (change)="rowsPer.set('unit')">{{ t('productExport.perUnit') }}</label>
+                    </div>
+                    <div class="space-y-1">
+                        <span class="font-semibold text-gray-700">{{ t('productExport.separator') }}</span>
+                        <label class="flex items-center gap-2 cursor-pointer"><input type="radio" name="sep" [checked]="separator() === ','" (change)="separator.set(',')">{{ t('productExport.comma') }}</label>
+                        <label class="flex items-center gap-2 cursor-pointer"><input type="radio" name="sep" [checked]="separator() === ';'" (change)="separator.set(';')">{{ t('productExport.semicolon') }}</label>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+</ng-container>

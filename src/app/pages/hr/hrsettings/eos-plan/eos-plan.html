@@ -1,0 +1,95 @@
+<ng-container *transloco="let t">
+@if (plan(); as p) {
+<div class="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden max-w-6xl">
+    <div class="px-4 py-3 bg-gray-50 border-b border-gray-200 flex items-start justify-between gap-2">
+        <div>
+            <h2 class="font-bold text-gray-700 uppercase text-sm tracking-wider">{{ t('hr.eosPlan.title') }}</h2>
+            <p class="text-xs text-gray-500 mt-1 max-w-3xl">{{ t('hr.eosPlan.hint') }}</p>
+        </div>
+        <div class="flex items-center gap-2">
+            <button type="button" (click)="kuwaitLaw()" class="px-3 py-1.5 rounded-lg border border-gray-300 text-sm text-gray-700 hover:bg-white whitespace-nowrap">
+                <i class="fa-solid fa-scale-balanced me-1"></i>{{ t('hr.eosPlan.kuwait') }}</button>
+            <button type="button" (click)="save()" class="toolbar-btn" [disabled]="isSaving()" [title]="t('common.save')"><i class="fas fa-save"></i></button>
+        </div>
+    </div>
+
+    <div class="p-4 grid grid-cols-1 lg:grid-cols-2 gap-6 text-sm">
+        <!-- The indemnity: bands of years of service -->
+        <div class="space-y-2">
+            <h3 class="font-semibold text-gray-700">{{ t('hr.eosPlan.bands') }}</h3>
+            <table class="w-full text-start">
+                <thead class="text-xs text-gray-500 bg-gray-50">
+                    <tr><th class="p-2 text-start">{{ t('hr.eosPlan.fromYear') }}</th><th class="p-2 text-start">{{ t('hr.eosPlan.toYear') }}</th>
+                        <th class="p-2 text-start" colspan="2">{{ t('hr.eosPlan.perYear') }}</th><th class="p-2 w-10"></th></tr>
+                </thead>
+                <tbody class="divide-y">
+                    @for (tier of p.tiers; track $index; let i = $index) {
+                    <tr>
+                        <td class="p-2"><input type="number" min="0" step="1" dir="ltr" class="w-20 border rounded-lg px-2 py-1.5 text-end" [value]="tier.fromYears"
+                            [disabled]="i === 0" (input)="setTier(i, { fromYears: num($any($event.target).value) })"></td>
+                        <td class="p-2 text-gray-500" dir="ltr">{{ tierTo(i) ?? '∞' }}</td>
+                        <td class="p-2"><input type="number" min="0" step="0.5" dir="ltr" class="w-20 border rounded-lg px-2 py-1.5 text-end" [value]="tier.amount"
+                            (input)="setTier(i, { amount: num($any($event.target).value) })"></td>
+                        <td class="p-2"><select class="border rounded-lg px-2 py-1.5" (change)="setTier(i, { unit: $any($event.target).value })">
+                            <option value="D" [selected]="tier.unit === 'D'">{{ t('hr.eosPlan.daysWage') }}</option>
+                            <option value="M" [selected]="tier.unit === 'M'">{{ t('hr.eosPlan.monthsWage') }}</option></select></td>
+                        <td class="p-2 text-end">@if (i > 0) { <button type="button" (click)="removeTier(i)" class="text-gray-400 hover:text-red-700" [title]="t('common.delete')"><i class="fas fa-trash"></i></button> }</td>
+                    </tr>
+                    }
+                </tbody>
+            </table>
+            <button type="button" (click)="addTier()" class="text-indigo-700 text-xs font-semibold hover:underline"><i class="fas fa-plus me-1"></i>{{ t('hr.eosPlan.addBand') }}</button>
+            <div class="flex flex-wrap items-center gap-2 pt-2">
+                <span class="font-semibold text-gray-700">{{ t('hr.eosPlan.cap') }}</span>
+                <input type="number" min="0" step="1" dir="ltr" class="w-20 border rounded-lg px-2 py-1.5 text-end" [value]="p.capMonths" (input)="patch({ capMonths: num($any($event.target).value) })">
+                <span class="text-gray-500 text-xs">{{ t('hr.eosPlan.capHint') }}</span>
+            </div>
+            <p class="text-xs text-gray-500">{{ t('hr.eosPlan.dailyWage', { days: p.daysPerMonth }) }}</p>
+        </div>
+
+        <!-- The share paid -->
+        <div class="space-y-2">
+            <h3 class="font-semibold text-gray-700">{{ t('hr.eosPlan.shares') }}</h3>
+            <div class="flex flex-wrap items-center gap-2">
+                <span class="text-gray-700">{{ t('hr.eosPlan.endShare') }}</span>
+                <input type="number" min="0" max="100" step="1" dir="ltr" class="w-20 border rounded-lg px-2 py-1.5 text-end" [value]="p.endPercent" (input)="patch({ endPercent: num($any($event.target).value) })"> %
+            </div>
+            <p class="text-gray-700 pt-1">{{ t('hr.eosPlan.resignShare') }}</p>
+            <table class="w-full text-start">
+                <thead class="text-xs text-gray-500 bg-gray-50">
+                    <tr><th class="p-2 text-start">{{ t('hr.eosPlan.fromYear') }}</th><th class="p-2 text-start">{{ t('hr.eosPlan.toYear') }}</th>
+                        <th class="p-2 text-start">{{ t('hr.eosPlan.share') }}</th><th class="p-2 w-10"></th></tr>
+                </thead>
+                <tbody class="divide-y">
+                    @for (r of p.resignTiers; track $index; let i = $index) {
+                    <tr>
+                        <td class="p-2"><input type="number" min="0" step="1" dir="ltr" class="w-20 border rounded-lg px-2 py-1.5 text-end" [value]="r.fromYears"
+                            (input)="setResign(i, { fromYears: num($any($event.target).value) })"></td>
+                        <td class="p-2 text-gray-500" dir="ltr">{{ resignTo(i) ?? '∞' }}</td>
+                        <td class="p-2"><input type="number" min="0" max="100" step="0.01" dir="ltr" class="w-24 border rounded-lg px-2 py-1.5 text-end" [value]="r.percent"
+                            (input)="setResign(i, { percent: num($any($event.target).value) })"> %</td>
+                        <td class="p-2 text-end"><button type="button" (click)="removeResign(i)" class="text-gray-400 hover:text-red-700" [title]="t('common.delete')"><i class="fas fa-trash"></i></button></td>
+                    </tr>
+                    }
+                </tbody>
+            </table>
+            <button type="button" (click)="addResign()" class="text-indigo-700 text-xs font-semibold hover:underline"><i class="fas fa-plus me-1"></i>{{ t('hr.eosPlan.addShare') }}</button>
+            <p class="text-xs text-gray-500">{{ t('hr.eosPlan.resignHint') }}</p>
+        </div>
+
+        <!-- An example -->
+        @if (example(); as ex) {
+        <div class="lg:col-span-2 rounded-lg bg-indigo-50/60 border border-indigo-100 p-3 flex flex-wrap items-center gap-x-4 gap-y-2">
+            <span class="font-semibold text-gray-700"><i class="fa-solid fa-calculator me-1 text-indigo-600"></i>{{ t('hr.eosPlan.example') }}</span>
+            <label class="flex items-center gap-1">{{ t('hr.eosPlan.exYears') }}
+                <input type="number" min="0" step="0.5" dir="ltr" class="w-20 border rounded-lg px-2 py-1 text-end bg-white" [value]="exampleYears()" (input)="exampleYears.set(num($any($event.target).value))"></label>
+            <label class="flex items-center gap-1">{{ t('hr.eosPlan.exWage') }}
+                <input type="number" min="0" step="10" dir="ltr" class="w-24 border rounded-lg px-2 py-1 text-end bg-white" [value]="exampleWage()" (input)="exampleWage.set(num($any($event.target).value))"></label>
+            <span>{{ t('hr.eosPlan.exEnd') }} <b dir="ltr">{{ ex.end | number:'1.3-3' }}</b> <span class="text-xs text-gray-500" dir="ltr">({{ ex.endPercent }}%)</span></span>
+            <span>{{ t('hr.eosPlan.exResign') }} <b dir="ltr">{{ ex.resign | number:'1.3-3' }}</b> <span class="text-xs text-gray-500" dir="ltr">({{ ex.resignPercent }}%)</span></span>
+        </div>
+        }
+    </div>
+</div>
+}
+</ng-container>

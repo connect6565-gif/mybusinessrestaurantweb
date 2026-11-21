@@ -1,0 +1,74 @@
+<ng-container *transloco="let t">
+<div class="min-h-screen bg-gray-50 p-2 space-y-2">
+    <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-3">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+            <div>
+                <h1 class="text-2xl font-bold text-gray-800">{{ t('hr.eos.title') }}</h1>
+                <p class="text-xs text-gray-500 max-w-3xl">{{ t('hr.eos.subtitle') }}</p>
+            </div>
+            <div class="flex items-center">
+                <a routerLink="/hr/endofservice/new" class="toolbar-btn" [title]="t('hr.eos.new')"><i class="fas fa-plus"></i></a>
+                <app-toolbar-back />
+            </div>
+        </div>
+    </div>
+
+    <div class="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
+        <div class="p-3 border-b flex flex-wrap items-end gap-2 text-sm">
+            <label class="flex flex-col gap-1"><span class="text-gray-600">{{ t('common.status') }}</span>
+                <select class="border rounded-lg px-2 py-1.5" (change)="statusId.set(+$any($event.target).value || null); search()">
+                    <option value="">{{ t('common.all') }}</option>
+                    @for (s of [1, 2, 3]; track s) { <option [value]="s">{{ t('hr.payrollStatus.' + s) }}</option> }
+                </select></label>
+        </div>
+        <div class="overflow-x-auto">
+            <table class="w-full text-sm text-start">
+                <thead class="text-xs font-semibold text-gray-600 uppercase bg-gray-50">
+                    <tr class="border-b">
+                        <th class="px-3 py-2">{{ t('common.code') }}</th>
+                        <th class="px-3 py-2">{{ t('hr.employee') }}</th>
+                        <th class="px-3 py-2">{{ t('hr.employees.hireDate') }}</th>
+                        <th class="px-3 py-2">{{ t('hr.eos.endDate') }}</th>
+                        <th class="px-3 py-2">{{ t('hr.eos.reason') }}</th>
+                        <th class="px-3 py-2 text-end">{{ t('hr.eos.years') }}</th>
+                        <th class="px-3 py-2 text-end">{{ t('hr.eos.indemnity') }}</th>
+                        <th class="px-3 py-2 text-end">{{ t('hr.eos.leavePay') }}</th>
+                        <th class="px-3 py-2 text-end">{{ t('common.total') }}</th>
+                        <th class="px-3 py-2">{{ t('common.status') }}</th>
+                        <th class="px-3 py-2 text-center w-32">{{ t('common.actions') }}</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @for (e of rows(); track e.endOfServiceId) {
+                    <tr class="border-b border-gray-100 hover:bg-gray-50">
+                        <td class="px-3 py-2 font-mono" dir="ltr"><a [routerLink]="['/hr/endofservice', e.endOfServiceId]" class="hover:underline hover:text-green-700">{{ e.code }}</a></td>
+                        <td class="px-3 py-2"><span class="font-mono text-xs text-gray-500">{{ e.employeeCode }}</span> {{ e.employeeName }}</td>
+                        <td class="px-3 py-2">{{ e.hireDate | date:'dd-MM-yyyy' }}</td>
+                        <td class="px-3 py-2">{{ e.endDate | date:'dd-MM-yyyy' }}</td>
+                        <td class="px-3 py-2">{{ t('hr.eos.reasons.' + e.reason) }}</td>
+                        <td class="px-3 py-2 text-end font-mono">{{ e.serviceYears | number:'1.2-2' }}</td>
+                        <td class="px-3 py-2 text-end font-mono">{{ e.indemnity | price }}</td>
+                        <td class="px-3 py-2 text-end font-mono">{{ e.leaveAmount | price }}</td>
+                        <td class="px-3 py-2 text-end font-mono font-semibold">{{ e.totalAmount | price }}</td>
+                        <td class="px-3 py-2"><span class="text-xs font-semibold rounded px-2 py-0.5" [class]="statusClass(e.statusId)">{{ t('hr.payrollStatus.' + e.statusId) }}</span></td>
+                        <td class="px-3 py-2">
+                            <div class="flex items-center justify-center gap-3 whitespace-nowrap">
+                                <a [routerLink]="['/hr/endofservice', e.endOfServiceId]" class="text-blue-700 hover:text-blue-900" [title]="e.statusId === 1 ? t('common.edit') : t('common.view')">
+                                    <i class="fa" [class.fa-edit]="e.statusId === 1" [class.fa-eye]="e.statusId !== 1"></i></a>
+                                @if (e.statusId === 1) {
+                                <button type="button" (click)="approve(e)" [disabled]="busyId() !== null" class="text-gray-500 hover:text-green-700" [title]="t('common.approve')"><i class="fas fa-check-circle"></i></button>
+                                <button type="button" (click)="cancel(e)" [disabled]="busyId() !== null" class="text-gray-500 hover:text-red-600" [title]="t('common.cancel')"><i class="fas fa-ban"></i></button>
+                                }
+                            </div>
+                        </td>
+                    </tr>
+                    } @empty {
+                    <tr><td colspan="11" class="px-3 py-6 text-center text-gray-400">{{ loading() ? t('common.loading') : t('common.noResults') }}</td></tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+        <app-pager [total]="list().length" [(page)]="page" [(pageSize)]="pageSize" />
+    </div>
+</div>
+</ng-container>

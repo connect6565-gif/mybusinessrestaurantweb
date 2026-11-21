@@ -1,0 +1,81 @@
+<ng-container *transloco="let t">
+<!-- Docked under the page for the focused field (keys keep the focus there: pointerdown is not let through) -->
+@if (touch.field(); as f) {
+<div class="fixed inset-x-0 bottom-0 z-[60] bg-gray-800/95 shadow-2xl p-2 select-none" (pointerdown)="$event.preventDefault()" (mousedown)="$event.preventDefault()">
+    @if (f.kind === 'text') {
+    <div class="max-w-5xl mx-auto space-y-1.5" dir="ltr">
+        @for (row of rows(); track $index) {
+        <div class="flex justify-center gap-1.5">
+            @for (k of row; track k) {
+            <button type="button" (click)="press(k)" class="touch-key flex-1 max-w-20 h-12 text-xl">{{ k }}</button>
+            }
+        </div>
+        }
+        <div class="flex justify-center gap-1.5">
+            <button type="button" (click)="toggleLang()" class="touch-key w-20 h-12 font-bold">{{ lang() === 'ar' ? 'EN' : 'ع' }}</button>
+            <button type="button" (click)="clear()" class="touch-key w-20 h-12" [title]="t('touch.clear')">C</button>
+            <button type="button" (click)="press(' ')" class="touch-key flex-1 h-12">{{ t('touch.space') }}</button>
+            <button type="button" (click)="backspace()" class="touch-key w-20 h-12" [title]="t('touch.backspace')"><i class="fa-solid fa-delete-left"></i></button>
+            <button type="button" (click)="enter()" class="touch-key w-24 h-12 !bg-green-600 !text-white font-bold">{{ t('touch.enter') }}</button>
+            <button type="button" (click)="close()" class="touch-key w-16 h-12" [title]="t('touch.hide')"><i class="fa-solid fa-keyboard"></i><i class="fa-solid fa-chevron-down text-xs ms-1"></i></button>
+        </div>
+    </div>
+    } @else {
+    <div class="ms-auto w-full sm:w-96 grid grid-cols-4 gap-1.5" dir="ltr">
+        @for (k of numberKeys; track k; let i = $index) {
+        <button type="button" (click)="press(k)" class="touch-key h-14 text-2xl font-semibold">{{ k }}</button>
+        @if (i === 2) { <button type="button" (click)="backspace()" class="touch-key h-14 text-xl" [title]="t('touch.backspace')"><i class="fa-solid fa-delete-left"></i></button> }
+        @if (i === 5) { <button type="button" (click)="clear()" class="touch-key h-14 text-xl font-bold" [title]="t('touch.clear')">C</button> }
+        @if (i === 8) {
+        @if (f.kind === 'discount') { <button type="button" (click)="press('%')" class="touch-key h-14 text-2xl font-bold">%</button> }
+        @else { <button type="button" (click)="press('00')" class="touch-key h-14 text-xl font-semibold">00</button> }
+        }
+        }
+        <button type="button" (click)="close()" class="touch-key h-14" [title]="t('touch.hide')"><i class="fa-solid fa-chevron-down"></i></button>
+        <button type="button" (click)="press('0')" class="touch-key h-14 text-2xl font-semibold">0</button>
+        <button type="button" (click)="press('.')" class="touch-key h-14 text-2xl font-bold">.</button>
+        <button type="button" (click)="enter()" class="touch-key h-14 !bg-green-600 !text-white text-lg font-bold">{{ t('touch.enter') }}</button>
+    </div>
+    }
+</div>
+}
+
+<!-- A value with no field on the page (quantity, weight, note) -->
+@if (touch.asking(); as a) {
+<div class="fixed inset-0 z-[70] bg-black/50 flex items-center justify-center p-3" (click)="touch.answer(null)">
+    <div class="bg-white rounded-2xl shadow-2xl w-full p-4 space-y-3 select-none" [class.max-w-sm]="a.kind !== 'text'" [class.max-w-4xl]="a.kind === 'text'"
+        (click)="$event.stopPropagation()">
+        <h2 class="text-lg font-bold text-gray-800">{{ a.title }}</h2>
+        @if (a.hint) { <p class="text-sm text-gray-500 -mt-2">{{ a.hint }}</p> }
+        <div class="h-14 border-2 border-green-600 rounded-xl px-4 flex items-center text-2xl font-mono overflow-hidden"
+            [attr.dir]="a.kind === 'text' ? null : 'ltr'" [class.justify-end]="a.kind !== 'text'">{{ dialogValue() }}<span class="animate-pulse text-green-600">|</span></div>
+        @if (a.kind === 'text') {
+        <div class="space-y-1.5" dir="ltr">
+            @for (row of rows(); track $index) {
+            <div class="flex justify-center gap-1.5">
+                @for (k of row; track k) { <button type="button" (click)="dialogPress(k)" class="touch-key flex-1 max-w-20 h-12 text-xl">{{ k }}</button> }
+            </div>
+            }
+            <div class="flex justify-center gap-1.5">
+                <button type="button" (click)="toggleLang()" class="touch-key w-20 h-12 font-bold">{{ lang() === 'ar' ? 'EN' : 'ع' }}</button>
+                <button type="button" (click)="dialogValue.set('')" class="touch-key w-20 h-12">C</button>
+                <button type="button" (click)="dialogPress(' ')" class="touch-key flex-1 h-12">{{ t('touch.space') }}</button>
+                <button type="button" (click)="dialogBack()" class="touch-key w-20 h-12"><i class="fa-solid fa-delete-left"></i></button>
+            </div>
+        </div>
+        } @else {
+        <div class="grid grid-cols-3 gap-1.5" dir="ltr">
+            @for (k of numberKeys; track k) { <button type="button" (click)="dialogPress(k)" class="touch-key h-14 text-2xl font-semibold">{{ k }}</button> }
+            <button type="button" (click)="dialogPress('.')" class="touch-key h-14 text-2xl font-bold">.</button>
+            <button type="button" (click)="dialogPress('0')" class="touch-key h-14 text-2xl font-semibold">0</button>
+            <button type="button" (click)="dialogBack()" class="touch-key h-14 text-xl"><i class="fa-solid fa-delete-left"></i></button>
+        </div>
+        }
+        <div class="grid grid-cols-2 gap-2">
+            <button type="button" (click)="touch.answer(null)" class="h-12 rounded-xl border text-lg font-semibold hover:bg-gray-50">{{ t('common.cancel') }}</button>
+            <button type="button" (click)="touch.answer(dialogValue())" class="h-12 rounded-xl bg-green-600 text-white text-lg font-bold hover:bg-green-700">{{ t('touch.ok') }}</button>
+        </div>
+    </div>
+</div>
+}
+</ng-container>

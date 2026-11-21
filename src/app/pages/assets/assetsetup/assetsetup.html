@@ -1,0 +1,96 @@
+<ng-container *transloco="let t">
+<div class="min-h-screen bg-gray-50 p-2 space-y-2">
+    <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-3">
+        <h1 class="text-2xl font-bold text-gray-800">{{ t('assets.setup.title') }}</h1>
+        <p class="text-xs text-gray-500 max-w-4xl">{{ t('assets.setup.subtitle') }}</p>
+    </div>
+
+    <!-- Categories -->
+    <div class="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
+        <div class="px-4 py-3 border-b bg-gray-50">
+            <h2 class="font-bold text-gray-700 uppercase text-sm tracking-wider">{{ t('assets.setup.categories') }} ({{ rows().length }})</h2>
+        </div>
+        <div class="overflow-x-auto">
+            <table class="w-full text-sm text-start">
+                <thead class="text-xs font-semibold text-gray-600 uppercase bg-white">
+                    <tr class="border-b">
+                        <th class="px-2 py-2 w-24">{{ t('common.code') }}</th>
+                        <th class="px-2 py-2 min-w-40">{{ t('assets.nameEn') }}</th>
+                        <th class="px-2 py-2 min-w-40">{{ t('assets.nameAr') }}</th>
+                        <th class="px-2 py-2">{{ t('assets.method') }}</th>
+                        <th class="px-2 py-2 w-24 text-end">{{ t('assets.lifeMonths') }}</th>
+                        <th class="px-2 py-2 w-20 text-end">{{ t('assets.rate') }}</th>
+                        @for (k of accountKeys; track k) { <th class="px-2 py-2 min-w-56">{{ t('assets.setup.' + k) }}</th> }
+                        <th class="px-2 py-2 text-center w-16">{{ t('common.active') }}</th>
+                        <th class="px-2 py-2 text-end w-14">{{ t('assets.setup.used') }}</th>
+                        <th class="px-2 py-2 w-20"></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @for (r of tableRows(); track r.categoryId) {
+                    <tr class="border-b border-gray-100 align-top" [class.bg-emerald-50]="r.categoryId === 0">
+                        <td class="px-2 py-1.5"><input type="text" dir="ltr" maxlength="20" class="w-20 border-b !px-1 font-mono"
+                            [value]="r.code ?? ''" (input)="set(r.categoryId, 'code', $any($event.target).value)"></td>
+                        <td class="px-2 py-1.5"><input type="text" dir="ltr" maxlength="150" class="w-full border-b !px-1"
+                            [value]="r.nameEn ?? ''" (input)="set(r.categoryId, 'nameEn', $any($event.target).value)"></td>
+                        <td class="px-2 py-1.5"><input type="text" dir="rtl" maxlength="150" class="w-full border-b !px-1"
+                            [value]="r.nameAr ?? ''" (input)="set(r.categoryId, 'nameAr', $any($event.target).value)"></td>
+                        <td class="px-2 py-1.5">
+                            <select class="border rounded px-1 py-1" (change)="set(r.categoryId, 'method', $any($event.target).value)">
+                                @for (m of ['SL', 'DB']; track m) { <option [value]="m" [selected]="r.method === m">{{ t('assets.methods.' + m) }}</option> }
+                            </select>
+                        </td>
+                        <td class="px-2 py-1.5"><input type="number" min="1" max="1200" class="w-20 border-b !px-1 text-end font-mono"
+                            [value]="r.usefulLifeMonths" (input)="set(r.categoryId, 'usefulLifeMonths', +$any($event.target).value)"></td>
+                        <td class="px-2 py-1.5"><input type="number" min="0" max="100" step="0.01" class="w-16 border-b !px-1 text-end font-mono" [disabled]="r.method !== 'DB'"
+                            [value]="r.decliningRate ?? ''" (input)="set(r.categoryId, 'decliningRate', $any($event.target).value === '' ? null : +$any($event.target).value)"></td>
+                        @for (k of accountKeys; track k) {
+                        <td class="px-2 py-1.5">
+                            <app-search-select class="block min-w-56" [selected]="r[k]" (picked)="set(r.categoryId, k, $event)"
+                                [options]="accounts() | codeSearchOptions:'accountId':'accountCode':'accountNameEn':'accountNameAr'"
+                                [noneLabel]="'—'" [placeholder]="t('common.select')" [noResultsText]="t('common.noResults')" />
+                        </td>
+                        }
+                        <td class="px-2 py-1.5 text-center"><input type="checkbox" class="w-4" [checked]="r.isActive" (change)="set(r.categoryId, 'isActive', $any($event.target).checked)"></td>
+                        <td class="px-2 py-1.5 text-end font-mono">{{ r.categoryId ? (r.used ?? 0) : '' }}</td>
+                        <td class="px-2 py-1.5 whitespace-nowrap text-end">
+                            @if (r.categoryId === 0) {
+                            <button type="button" (click)="save(r)" [disabled]="busy()" class="text-green-700 hover:text-green-900 px-1" [title]="t('common.add')"><i class="fa fa-plus"></i></button>
+                            } @else {
+                            <button type="button" (click)="save(r)" [disabled]="busy()" class="text-gray-500 hover:text-green-700 px-1" [title]="t('common.save')"><i class="fas fa-save"></i></button>
+                            @if (!r.used) {
+                            <button type="button" (click)="remove(r)" [disabled]="busy()" class="text-gray-500 hover:text-red-600 px-1" [title]="t('common.delete')"><i class="fas fa-trash"></i></button>
+                            }
+                            }
+                        </td>
+                    </tr>
+                    } @empty {
+                    <tr><td colspan="12" class="px-3 py-6 text-center text-gray-400">{{ loading() ? t('common.loading') : t('common.noResults') }}</td></tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+        <p class="px-4 py-2 text-xs text-gray-500 border-t">{{ t('assets.setup.categoriesHint') }}</p>
+    </div>
+
+    <!-- Disposal accounts -->
+    <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-4 space-y-3 text-sm max-w-3xl">
+        <div class="flex items-center justify-between gap-2">
+            <h2 class="font-bold text-gray-700 uppercase text-sm tracking-wider">{{ t('assets.setup.disposalAccounts') }}</h2>
+            <div class="flex items-center">
+                <button type="button" (click)="saveSettings()" class="toolbar-btn" [disabled]="busy()" [title]="t('common.save')"><i class="fas fa-save"></i></button>
+                <app-toolbar-back />
+            </div>
+        </div>
+        @for (k of ['gainAccountId', 'lossAccountId']; track k) {
+        <div class="flex items-center gap-2">
+            <span class="w-56 shrink-0 font-semibold text-gray-700">{{ t('assets.setup.' + k) }}</span>
+            <app-search-select class="block w-full" [selected]="$any(settings())[k]" (picked)="setSetting($any(k), $event)"
+                [options]="accounts() | codeSearchOptions:'accountId':'accountCode':'accountNameEn':'accountNameAr'"
+                [noneLabel]="'—'" [placeholder]="t('common.select')" [noResultsText]="t('common.noResults')" />
+        </div>
+        }
+        <p class="text-xs text-gray-500">{{ t('assets.setup.disposalHint') }}</p>
+    </div>
+</div>
+</ng-container>

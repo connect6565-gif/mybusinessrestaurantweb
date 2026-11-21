@@ -1,0 +1,28 @@
+<ng-container *transloco="let t">
+@if (state() === 'checking' && !code()) {
+<div class="fixed inset-0 z-40 bg-gray-900/40 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-xl px-6 py-4 text-sm text-gray-500"><i class="fa-solid fa-spinner fa-spin me-2"></i>{{ t('posTerminals.gate.checking') }}</div>
+</div>
+} @else if (state() === 'inactive' || state() === 'error') {
+<div class="fixed inset-0 z-40 bg-gray-900/70 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-xl w-full max-w-lg p-6 space-y-4 text-sm text-center">
+        <i class="fa-solid fa-cash-register text-5xl text-gray-400"></i>
+        @if (state() === 'inactive') {
+        <h2 class="text-xl font-bold text-gray-800">{{ t('posTerminals.gate.webOff', { location: locationName() || '', code: code() || '' }) }}</h2>
+        <p class="text-gray-500">{{ t('posTerminals.gate.webOffHint') }}</p>
+        @if (locations().length > 1) {
+        <label class="flex flex-col gap-1 text-start"><span class="text-gray-600">{{ t('posTerminals.gate.otherLocation') }}</span>
+            <select class="border rounded-lg px-2 py-2" (change)="locationPicked.emit(+$any($event.target).value)">
+                @for (l of locations(); track l.locationId) { <option [value]="l.locationId" [selected]="l.locationId === locationId()">{{ l.locationName }}</option> }
+            </select></label>
+        }
+        @if (canManage) { <a routerLink="/posterminals" class="inline-block px-4 py-2 rounded-lg border hover:bg-gray-50 font-semibold">{{ t('posTerminals.title') }}</a> }
+        @else { <p class="text-gray-700 bg-gray-50 rounded-lg p-3">{{ t('posTerminals.gate.askManager') }}</p> }
+        } @else {
+        <h2 class="text-xl font-bold text-gray-800">{{ t('posTerminals.gate.error') }}</h2>
+        <button type="button" (click)="retry()" class="px-4 py-2 rounded-lg border hover:bg-gray-50"><i class="fa-solid fa-rotate me-1"></i>{{ t('posTerminals.gate.retry') }}</button>
+        }
+    </div>
+</div>
+}
+</ng-container>

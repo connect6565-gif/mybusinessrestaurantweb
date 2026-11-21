@@ -1,0 +1,525 @@
+/* The back-office bar: a dark navy bar (top row: company, page search, tools, user; second row: the menus)
+   with white menus under it. The rules are scoped to this component, so they win over the global
+   button / input / select rules of styles.css without !important. */
+
+.nb {
+    --nb-bg: #0f172a;          /* slate-900 */
+    --nb-bg-2: #131d35;        /* the menu row, a shade lighter */
+    --nb-line: rgba(255, 255, 255, .08);
+    --nb-text: #cbd5e1;        /* slate-300 */
+    --nb-accent: #818cf8;      /* indigo-400 */
+    --nb-accent-2: #22d3ee;    /* cyan-400 */
+    background: var(--nb-bg);
+    color: var(--nb-text);
+    box-shadow: 0 1px 0 rgba(15, 23, 42, .6), 0 6px 18px -8px rgba(15, 23, 42, .45);
+}
+
+.nb-top {
+    height: 56px;
+    background: linear-gradient(90deg, #0b1222 0%, #0f172a 45%, #1e1b4b 100%);
+}
+
+[dir="rtl"] .nb-top {
+    background: linear-gradient(270deg, #0b1222 0%, #0f172a 45%, #1e1b4b 100%);
+}
+
+/* ---- Company */
+.nb-logo {
+    display: flex;
+    align-items: center;
+    height: 36px;
+    padding: 0 6px;
+    border-radius: 8px;
+    background: #fff;
+    box-shadow: 0 0 0 1px rgba(255, 255, 255, .15);
+}
+
+.nb-monogram {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 36px;
+    height: 36px;
+    border-radius: 9px;
+    font-size: 16px;
+    font-weight: 700;
+    color: #fff;
+    text-transform: uppercase;
+    background: linear-gradient(135deg, #6366f1, #06b6d4);
+}
+
+.nb-brand:hover .nb-logo,
+.nb-brand:hover .nb-monogram {
+    box-shadow: 0 0 0 2px var(--nb-accent);
+}
+
+/* ---- Round tool buttons (menu, administration) */
+button.nb-icon-btn {
+    width: 36px;
+    height: 36px;
+    min-height: 0;
+    padding: 0;
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 9px;
+    font-size: 15px;
+    color: var(--nb-text);
+    background: transparent;
+    transition: background-color .15s, color .15s;
+}
+
+/* The menu button is for screens below xl only (it would win over Tailwind's xl:hidden) */
+@media (min-width: 1280px) {
+    button.nb-icon-btn.nb-burger {
+        display: none;
+    }
+}
+
+button.nb-icon-btn:hover,
+button.nb-icon-btn.nb-on {
+    color: #fff;
+    background: rgba(255, 255, 255, .1);
+}
+
+button.nb-icon-btn:focus-visible,
+button.nb-menu:focus-visible,
+button.nb-user:focus-visible {
+    outline: 2px solid var(--nb-accent);
+    outline-offset: 1px;
+}
+
+.nb-sep {
+    width: 1px;
+    height: 24px;
+    margin: 0 4px;
+    background: var(--nb-line);
+}
+
+/* ---- Page search */
+input.nb-search {
+    width: 100%;
+    height: 38px;
+    padding: 0 64px 0 38px;
+    border: 1px solid rgba(255, 255, 255, .1);
+    border-radius: 10px;
+    font-size: 13px;
+    color: #fff;
+    background: rgba(255, 255, 255, .07);
+    box-shadow: none;
+    transition: background-color .15s, border-color .15s, box-shadow .15s;
+}
+
+[dir="rtl"] input.nb-search {
+    padding: 0 38px 0 64px;
+}
+
+input.nb-search::placeholder {
+    color: #94a3b8;
+}
+
+input.nb-search:hover {
+    background: rgba(255, 255, 255, .1);
+}
+
+input.nb-search:focus {
+    outline: none;
+    color: #0f172a;
+    background: #fff;
+    border-color: #fff;
+    box-shadow: 0 0 0 3px rgba(129, 140, 248, .45);
+}
+
+input.nb-search::-webkit-search-cancel-button {
+    display: none;
+}
+
+.nb-search-icon {
+    position: absolute;
+    inset-inline-start: 13px;
+    top: 50%;
+    transform: translateY(-50%);
+    font-size: 13px;
+    color: #94a3b8;
+    pointer-events: none;
+    z-index: 1;
+}
+
+.nb-panel .nb-search-icon {
+    inset-inline-start: 26px;
+}
+
+.nb-kbd {
+    position: absolute;
+    inset-inline-end: 9px;
+    top: 50%;
+    transform: translateY(-50%);
+    align-items: center;
+    height: 22px;
+    padding: 0 7px;
+    border: 1px solid rgba(255, 255, 255, .14);
+    border-radius: 6px;
+    font: 600 11px/1 ui-sans-serif, system-ui, sans-serif;
+    color: #94a3b8;
+    pointer-events: none;
+}
+
+.nb-results {
+    top: calc(100% + 6px);
+    margin-top: 0;
+    padding: 6px;
+}
+
+.nb-hit-icon {
+    width: 30px;
+    height: 30px;
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 8px;
+    font-size: 12px;
+    color: #4f46e5;
+    background: #eef2ff;
+}
+
+/* ---- Language */
+select.nb-lang {
+    width: auto;
+    height: 34px;
+    padding: 0 30px 0 30px;
+    border: 1px solid rgba(255, 255, 255, .12);
+    border-radius: 9px;
+    font-size: 13px;
+    font-weight: 600;
+    color: #e2e8f0;
+    background-color: rgba(255, 255, 255, .06);
+    background-image:
+        linear-gradient(45deg, transparent 50%, #94a3b8 50%),
+        linear-gradient(135deg, #94a3b8 50%, transparent 50%);
+    background-position: calc(100% - 16px) calc(50% - 2px), calc(100% - 11px) calc(50% - 2px);
+    background-size: 5px 5px;
+    background-repeat: no-repeat;
+    box-shadow: none;
+    cursor: pointer;
+    transform: none;
+}
+
+[dir="rtl"] select.nb-lang {
+    background-position: 11px calc(50% - 2px), 16px calc(50% - 2px);
+}
+
+select.nb-lang:hover {
+    background-color: rgba(255, 255, 255, .1);
+}
+
+select.nb-lang:focus {
+    outline: none;
+    border-color: var(--nb-accent);
+    box-shadow: none;
+    transform: none;
+}
+
+select.nb-lang.nb-lang-plain {
+    padding-inline-start: 12px;
+}
+
+select.nb-lang option {
+    color: #0f172a;
+    background: #fff;
+}
+
+/* ---- User */
+button.nb-user {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    min-height: 0;
+    height: 44px;
+    padding: 0 8px 0 4px;
+    border-radius: 10px;
+    background: transparent;
+    transition: background-color .15s;
+}
+
+[dir="rtl"] button.nb-user {
+    padding: 0 4px 0 8px;
+}
+
+button.nb-user:hover,
+button.nb-user.nb-on {
+    background: rgba(255, 255, 255, .08);
+}
+
+/* ---- Menu row */
+.nb-menus {
+    height: 44px;
+    background: var(--nb-bg-2);
+    border-top: 1px solid var(--nb-line);
+}
+
+button.nb-menu {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    height: 100%;
+    min-height: 0;
+    padding: 0 11px;
+    border-radius: 0;
+    font-size: 13px;
+    font-weight: 500;
+    white-space: nowrap;
+    color: var(--nb-text);
+    background: transparent;
+    transition: color .15s, background-color .15s;
+}
+
+button.nb-menu:hover {
+    color: #fff;
+    background: rgba(255, 255, 255, .05);
+}
+
+button.nb-menu.nb-open {
+    color: #fff;
+    background: rgba(255, 255, 255, .09);
+}
+
+/* The menu of the page shown now: white, with the brand line under it */
+button.nb-menu.nb-current {
+    color: #fff;
+    font-weight: 600;
+}
+
+button.nb-menu::after {
+    content: "";
+    position: absolute;
+    inset-inline: 10px;
+    bottom: 0;
+    height: 3px;
+    border-radius: 3px 3px 0 0;
+    background: linear-gradient(90deg, var(--nb-accent), var(--nb-accent-2));
+    opacity: 0;
+    transform: scaleX(.4);
+    transition: opacity .2s, transform .2s;
+}
+
+button.nb-menu.nb-current::after {
+    opacity: 1;
+    transform: none;
+}
+
+.nb-menu-icon {
+    font-size: 12px;
+    width: 14px;
+    text-align: center;
+    color: #64748b;
+    transition: color .15s;
+}
+
+button.nb-menu:hover .nb-menu-icon,
+button.nb-menu.nb-open .nb-menu-icon,
+.nb-current .nb-menu-icon {
+    color: var(--nb-accent);
+}
+
+.nb-chevron {
+    font-size: 9px;
+    color: #64748b;
+    transition: transform .2s;
+}
+
+/* Below 1536px the icons go, so ten menus fit in one row */
+@media (max-width: 1535.98px) {
+    .nb-menus .nb-menu-icon {
+        display: none;
+    }
+
+    button.nb-menu {
+        padding: 0 9px;
+        gap: 5px;
+    }
+}
+
+/* ---- Drop-down menus (white) */
+.nb-drop {
+    position: absolute;
+    top: 100%;
+    margin-top: 6px;
+    z-index: 50;
+    overflow: hidden;
+    border-radius: 12px;
+    background: #fff;
+    box-shadow: 0 0 0 1px rgba(15, 23, 42, .06), 0 18px 40px -12px rgba(15, 23, 42, .35);
+    animation: nb-drop-in .14s ease-out;
+}
+
+/* A nested menu: its side menus must not be cut off */
+.nb-menus .nb-drop:has(.nb-sub) {
+    overflow: visible;
+}
+
+.nb-menus .nb-drop {
+    margin-top: 4px;
+}
+
+.nb-sub {
+    border-radius: 12px;
+    background: #fff;
+    box-shadow: 0 0 0 1px rgba(15, 23, 42, .06), 0 18px 40px -12px rgba(15, 23, 42, .35);
+    animation: nb-drop-in .12s ease-out;
+}
+
+@keyframes nb-drop-in {
+    from {
+        opacity: 0;
+        transform: translateY(-4px);
+    }
+
+    to {
+        opacity: 1;
+        transform: none;
+    }
+}
+
+.nb-drop-title {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 11px 14px 9px;
+    border-bottom: 1px solid #f1f5f9;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: .06em;
+    text-transform: uppercase;
+    color: #64748b;
+}
+
+.nb-drop-title i {
+    color: #6366f1;
+}
+
+.nb-heading {
+    margin-top: 6px;
+    padding: 9px 10px 4px;
+    border-top: 1px solid #f1f5f9;
+    font-size: 10.5px;
+    font-weight: 700;
+    letter-spacing: .06em;
+    text-transform: uppercase;
+    color: #94a3b8;
+}
+
+.nb-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 34px;
+    padding: 6px 10px;
+    border-radius: 8px;
+    font-size: 13px;
+    font-weight: 400;
+    color: #334155;
+    background: transparent;
+    text-align: start;
+    transition: background-color .12s, color .12s;
+}
+
+button.nb-item {
+    min-height: 34px;
+    padding: 6px 10px;
+    font-size: 13px;
+}
+
+.nb-item:hover,
+.nb-item.nb-item-hover {
+    color: #4338ca;
+    background: #eef2ff;
+}
+
+.nb-item.nb-item-active {
+    color: #4338ca;
+    font-weight: 600;
+    background: #eef2ff;
+    box-shadow: inset 3px 0 0 #6366f1;
+}
+
+[dir="rtl"] .nb-item.nb-item-active {
+    box-shadow: inset -3px 0 0 #6366f1;
+}
+
+.nb-item-icon {
+    width: 16px;
+    text-align: center;
+    color: #94a3b8;
+}
+
+.nb-item:hover .nb-item-icon {
+    color: inherit;
+}
+
+.nb-item.nb-item-danger {
+    color: #dc2626;
+}
+
+.nb-item.nb-item-danger:hover {
+    color: #b91c1c;
+    background: #fef2f2;
+}
+
+/* ---- Menu panel below xl (dark, like the bar) */
+.nb-panel {
+    background: var(--nb-bg-2);
+    border-top: 1px solid var(--nb-line);
+    box-shadow: 0 18px 30px -12px rgba(15, 23, 42, .6);
+}
+
+.nb-panel .nb-results {
+    inset-inline: 12px;
+    top: calc(100% - 6px);
+}
+
+button.nb-panel-menu {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 42px;
+    padding: 0 12px;
+    border-radius: 9px;
+    font-size: 14px;
+    font-weight: 500;
+    color: var(--nb-text);
+    background: transparent;
+}
+
+button.nb-panel-menu:hover,
+button.nb-panel-menu.nb-open {
+    color: #fff;
+    background: rgba(255, 255, 255, .06);
+}
+
+button.nb-panel-menu.nb-current {
+    color: #fff;
+    font-weight: 600;
+}
+
+.nb-panel-link {
+    display: block;
+    margin-inline-start: -1px;
+    padding: 8px 16px;
+    border-inline-start: 2px solid transparent;
+    font-size: 13.5px;
+    color: #94a3b8;
+}
+
+.nb-panel-link:hover {
+    color: #fff;
+}
+
+.nb-panel-link.nb-panel-active {
+    color: #fff;
+    font-weight: 600;
+    border-inline-start-color: var(--nb-accent);
+}

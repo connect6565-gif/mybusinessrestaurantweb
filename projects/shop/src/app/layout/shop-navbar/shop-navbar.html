@@ -1,0 +1,134 @@
+<ng-container *transloco="let t">
+<header class="sticky top-0 z-30 bg-white shadow-sm">
+    <!-- Top strip: how to reach the shop, free delivery, the language -->
+    <div class="bg-slate-900 text-slate-300 text-xs">
+        <div class="max-w-7xl mx-auto px-4 h-9 flex items-center justify-between gap-4">
+            <div class="flex items-center gap-4 min-w-0">
+                @if (company.company()?.companyPhone; as phone) {
+                <a [href]="'tel:' + phone" class="hover:text-white whitespace-nowrap" dir="ltr"><i class="fa-solid fa-phone me-1.5"></i>{{ phone }}</a>
+                }
+                @if (company.company()?.companyEmail; as email) {
+                <a [href]="'mailto:' + email" class="hidden sm:inline hover:text-white truncate"><i class="fa-regular fa-envelope me-1.5"></i>{{ email }}</a>
+                }
+            </div>
+            @if (freeFrom() > 0) {
+            <span class="hidden md:inline truncate"><i class="fa-solid fa-truck-fast me-1.5 text-indigo-300"></i>{{ t('shop.header.freeDelivery', { amount: (freeFrom() | price) + ' ' + t('common.currency') }) }}</span>
+            }
+            <label class="relative flex items-center" [title]="t('nav.language')">
+                <i class="fas fa-globe absolute start-0 pointer-events-none"></i>
+                <select (change)="changeLanguage($any($event.target).value)" [attr.aria-label]="t('nav.language')"
+                    class="bg-transparent! bg-none! border-0! shadow-none! h-auto! min-h-0! ps-5! pe-1! py-0! text-xs! text-slate-300! focus:ring-0! cursor-pointer appearance-none">
+                    @for (lang of language.languages; track lang.code) {
+                    <option [value]="lang.code" [selected]="lang.code === language.current()" class="text-slate-900">{{ lang.label }}</option>
+                    }
+                </select>
+            </label>
+        </div>
+    </div>
+
+    <!-- Logo, search, account, cart -->
+    <div class="max-w-7xl mx-auto px-4 py-3 flex items-center gap-3 md:gap-6">
+        <a routerLink="/home" class="shrink-0 flex items-center" [title]="company.name() || t('nav.home')">
+            @if (company.logoUrl(); as logo) {
+            @if (logo !== failedLogo()) {
+            <img [src]="logo" (error)="failedLogo.set(logo)" class="h-10 max-w-40 object-contain" [alt]="company.name() || t('nav.logoAlt')" />
+            } @else {
+            <span class="text-xl font-extrabold text-slate-900 whitespace-nowrap">{{ company.name() || t('nav.home') }}</span>
+            }
+            } @else if (company.loaded()) {
+            <span class="text-xl font-extrabold text-slate-900 whitespace-nowrap">{{ company.name() || t('nav.home') }}</span>
+            }
+        </a>
+
+        <form (submit)="search($event)" class="hidden md:flex flex-1 max-w-2xl">
+            <div class="relative flex-1">
+                <input type="search" name="q" [value]="query()" (input)="query.set($any($event.target).value)" [placeholder]="t('shop.header.searchPlaceholder')"
+                    class="block w-full h-11! min-h-0! ps-5! pe-14! py-0! rounded-full! border-2! border-slate-200! focus:border-indigo-600! focus:ring-0! bg-slate-50! text-sm!" />
+                <button type="submit" class="absolute end-1.5 top-1/2 -translate-y-1/2 w-9! h-8! min-h-0! p-0! rounded-full! bg-indigo-600! hover:bg-indigo-700! text-white! flex items-center justify-center" [attr.aria-label]="t('common.search')">
+                    <i class="fa-solid fa-magnifying-glass text-sm"></i>
+                </button>
+            </div>
+        </form>
+
+        <div class="ms-auto flex items-center gap-1 sm:gap-2">
+            @if (userState.isLoggedIn()) {
+            <!-- The customer's account -->
+            <div class="relative">
+                <button type="button" (click)="userMenuOpen.set(!userMenuOpen())" class="flex items-center gap-2 px-2 py-1.5 rounded-xl hover:bg-slate-100">
+                    <span class="w-9 h-9 rounded-full bg-indigo-50 text-indigo-700 flex items-center justify-center"><i class="fa-regular fa-user"></i></span>
+                    <span class="hidden lg:block text-start leading-tight">
+                        <span class="block text-[11px] text-slate-500">{{ t('shop.header.hello') }}</span>
+                        <span class="block text-sm font-semibold text-slate-800 max-w-32 truncate">{{ userState.currentUser()?.fullName || userState.currentUser()?.username }}</span>
+                    </span>
+                </button>
+                @if (userMenuOpen()) {
+                <div class="absolute end-0 mt-2 w-56 bg-white border border-slate-100 rounded-xl shadow-xl z-50 overflow-hidden">
+                    <div class="p-1">
+                        <a routerLink="/account" (click)="userMenuOpen.set(false)" class="px-3 py-2 text-sm text-slate-700 hover:bg-slate-100 rounded-lg flex items-center">
+                            <i class="fa-solid fa-user w-4 me-2 text-slate-400"></i>{{ t('myAccount.title') }}</a>
+                        <a routerLink="/account" [queryParams]="{ tab: 'orders' }" (click)="userMenuOpen.set(false)" class="px-3 py-2 text-sm text-slate-700 hover:bg-slate-100 rounded-lg flex items-center">
+                            <i class="fa-solid fa-box w-4 me-2 text-slate-400"></i>{{ t('myAccount.tabs.orders') }}</a>
+                        <button type="button" (click)="showChangePassword.set(true); userMenuOpen.set(false)" class="w-full text-start px-3 py-2 text-sm text-slate-700 hover:bg-slate-100 rounded-lg flex items-center">
+                            <i class="fa-solid fa-key w-4 me-2 text-slate-400"></i>{{ t('changePassword.menu') }}</button>
+                        <button type="button" (click)="signOut()" class="w-full text-start px-3 py-2 text-sm text-rose-600 hover:bg-rose-50 rounded-lg flex items-center">
+                            <i class="fa-solid fa-right-from-bracket w-4 me-2 flip-rtl"></i>{{ t('nav.signOut') }}</button>
+                    </div>
+                </div>
+                }
+            </div>
+            } @else {
+            <a routerLink="/login" [queryParams]="returnTo()" class="flex items-center gap-2 px-2 py-1.5 rounded-xl hover:bg-slate-100" [title]="t('auth.signIn')">
+                <span class="w-9 h-9 rounded-full bg-slate-100 text-slate-600 flex items-center justify-center"><i class="fa-regular fa-user"></i></span>
+                <span class="hidden lg:block text-start leading-tight">
+                    <span class="block text-[11px] text-slate-500">{{ t('shop.header.welcome') }}</span>
+                    <span class="block text-sm font-semibold text-slate-800">{{ t('auth.signIn') }}</span>
+                </span>
+            </a>
+            <a routerLink="/register" [queryParams]="returnTo()" class="inline-flex items-center h-9 px-3 sm:px-4 rounded-full border-2 border-indigo-600 text-indigo-700 hover:bg-indigo-600 hover:text-white text-sm font-semibold whitespace-nowrap">
+                {{ t('auth.register') }}</a>
+            }
+
+            <!-- Cart -->
+            <a routerLink="/cart" class="flex items-center gap-2 px-2 py-1.5 rounded-xl hover:bg-slate-100" [title]="t('nav.cart')">
+                <span class="relative w-9 h-9 rounded-full bg-indigo-600 text-white flex items-center justify-center">
+                    <i class="fa-solid fa-cart-shopping text-sm"></i>
+                    @if (userState.isLoggedIn() && itemCount() > 0) {
+                    <span class="absolute -top-1.5 -end-1.5 min-w-5 h-5 px-1 rounded-full bg-rose-600 text-white text-[11px] font-bold flex items-center justify-center">{{ itemCount() }}</span>
+                    }
+                </span>
+                <span class="hidden lg:block text-start leading-tight">
+                    <span class="block text-[11px] text-slate-500">{{ t('nav.cart') }}</span>
+                    <span class="block text-sm font-semibold text-slate-800">{{ (userState.isLoggedIn() ? subtotal() : 0) | price }} {{ t('common.currency') }}</span>
+                </span>
+            </a>
+        </div>
+    </div>
+
+    <!-- Search on phones -->
+    <form (submit)="search($event)" class="md:hidden px-4 pb-3">
+        <div class="relative">
+            <input type="search" name="q" [value]="query()" (input)="query.set($any($event.target).value)" [placeholder]="t('shop.header.searchPlaceholder')"
+                class="block w-full h-10! min-h-0! ps-4! pe-12! py-0! rounded-full! border-2! border-slate-200! focus:border-indigo-600! focus:ring-0! bg-slate-50! text-sm!" />
+            <button type="submit" class="absolute end-1.5 top-1/2 -translate-y-1/2 w-8! h-7! min-h-0! p-0! rounded-full! bg-indigo-600! hover:bg-indigo-700! text-white! flex items-center justify-center" [attr.aria-label]="t('common.search')"><i class="fa-solid fa-magnifying-glass text-xs"></i></button>
+        </div>
+    </form>
+
+    <!-- The categories -->
+    <nav class="border-t border-slate-100">
+        <div class="max-w-7xl mx-auto px-4 flex items-center gap-1 overflow-x-auto no-scrollbar text-sm">
+            <a routerLink="/products" [queryParams]="{}" routerLinkActive="text-indigo-700" [routerLinkActiveOptions]="{ exact: true }"
+                class="shrink-0 py-2.5 px-3 font-semibold text-slate-800 hover:text-indigo-700"><i class="fa-solid fa-bars me-2"></i>{{ t('shop.header.allProducts') }}</a>
+            @for (c of catalog.topCategories(); track c.categoryId) {
+            <a routerLink="/products" [queryParams]="{ category: c.categoryId }" class="shrink-0 py-2.5 px-3 text-slate-600 hover:text-indigo-700 whitespace-nowrap">{{ c.categoryName }}</a>
+            }
+            @if (catalog.offers().length) {
+            <a routerLink="/products" [queryParams]="{ offers: 1 }" class="shrink-0 py-2.5 px-3 font-semibold text-rose-600 hover:text-rose-700 whitespace-nowrap"><i class="fa-solid fa-tag me-1.5"></i>{{ t('shop.header.offers') }}</a>
+            }
+        </div>
+    </nav>
+</header>
+
+@if (showChangePassword()) {
+<app-change-password (closed)="showChangePassword.set(false)" />
+}
+</ng-container>

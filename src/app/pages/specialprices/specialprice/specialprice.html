@@ -1,0 +1,139 @@
+<ng-container *transloco="let t">
+<div class="min-h-screen bg-gray-50 p-2 space-y-2">
+
+    <!-- Title and toolbar -->
+    <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-3 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+            <div>
+                <h1 class="text-2xl font-bold text-gray-800">
+                    {{ editId() ? t('specialPrices.editTitle') : t('specialPrices.addTitle') }}
+                    @if (isDirty()) { <span class="ms-2 align-middle text-xs font-semibold text-blue-700 bg-blue-50 border border-blue-200 rounded px-2 py-0.5">{{ t('salesInvoice.unsaved') }}</span> }
+                </h1>
+                <p class="text-xs text-gray-500 max-w-3xl">{{ t('specialPrices.pageHint') }}</p>
+            </div>
+            <div class="flex justify-end">
+                <button type="button" (click)="newPromotion()" class="toolbar-btn" [title]="t('specialPrices.add')">
+                    <i class="fas fa-plus"></i>
+                </button>
+                <button type="button" (click)="save()" class="toolbar-btn" [disabled]="saving() || loading()" [title]="t('common.save')">
+                    <i class="fas" [class.fa-save]="!saving()" [class.fa-spinner]="saving()" [class.fa-spin]="saving()"></i>
+                </button>
+                <button type="button" (click)="remove()" class="toolbar-btn" [disabled]="!editId()" [title]="t('common.delete')">
+                    <i class="fas fa-trash"></i>
+                </button>
+                <button type="button" (click)="backToList()" class="toolbar-btn" [title]="t('common.back')">
+                    <i class="fa-solid fa-arrow-right-to-bracket flip-rtl"></i>
+                </button>
+            </div>
+        </div>
+
+        @if (loading()) {
+        <p class="text-sm text-gray-400"><i class="fa-solid fa-spinner fa-spin me-1"></i>{{ t('common.loading') }}</p>
+        } @else {
+        <!-- What every row shares -->
+        <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-3 items-end text-sm">
+            <label class="flex flex-col gap-1">
+                <span class="font-semibold text-gray-700">{{ t('common.location') }}</span>
+                <app-search-select [selected]="locationId()" (picked)="locationId.set($any($event) || null)"
+                    [options]="locations() | searchOptions:'locationId':'locationName'" [noneLabel]="t('specialPrices.allLocations')"
+                    [placeholder]="t('specialPrices.allLocations')" [noResultsText]="t('common.noResults')" />
+            </label>
+            <label class="flex flex-col gap-1">
+                <span class="font-semibold text-gray-700">{{ t('specialPrices.from') }} *</span>
+                <app-date-input inputClass="w-full border rounded-lg px-2 py-2" [value]="dateFrom()" (valueChange)="dateFrom.set($event)" />
+            </label>
+            <label class="flex flex-col gap-1">
+                <span class="font-semibold text-gray-700">{{ t('specialPrices.to') }} *</span>
+                <app-date-input inputClass="w-full border rounded-lg px-2 py-2" [value]="dateTo()" (valueChange)="dateTo.set($event)" />
+            </label>
+            <div class="flex flex-col gap-1">
+                <span class="font-semibold text-gray-700">{{ t('specialPrices.appliesTo') }} *</span>
+                <div class="flex items-center gap-4 py-2">
+                    <label class="flex items-center gap-1"><input type="checkbox" [checked]="forPos()" (change)="forPos.set($any($event.target).checked)">{{ t('specialPrices.pos') }}</label>
+                    <label class="flex items-center gap-1"><input type="checkbox" [checked]="forOnline()" (change)="forOnline.set($any($event.target).checked)">{{ t('specialPrices.online') }}</label>
+                    <label class="flex items-center gap-1"><input type="checkbox" [checked]="isActive()" (change)="isActive.set($any($event.target).checked)">{{ t('specialPrices.active') }}</label>
+                </div>
+            </div>
+            <label class="flex flex-col gap-1 md:col-span-2 xl:col-span-4">
+                <span class="font-semibold text-gray-700">{{ t('common.note') }}</span>
+                <input type="text" maxlength="300" class="border rounded-lg px-2 py-2" [value]="note()" (input)="note.set($any($event.target).value)">
+            </label>
+        </div>
+        <p class="text-xs text-gray-500">{{ t('specialPrices.finalHint') }}</p>
+        }
+    </div>
+
+    @if (!loading()) {
+    <!-- The products: a row each, as the lines of the other documents -->
+    <div class="bg-white rounded-xl shadow-sm border border-gray-200">
+        <div class="p-4 border-b border-gray-100 bg-gray-50 rounded-t-xl flex justify-between items-center gap-2">
+            <h2 class="font-bold text-gray-700 uppercase text-sm tracking-wider">{{ t('specialPrices.products') }}
+                <span class="text-gray-400 font-normal">({{ filled().length }})</span></h2>
+            <button type="button" (click)="addRow()" class="toolbar-btn" [title]="t('common.addRow')"><i class="fas fa-plus"></i></button>
+        </div>
+        <div class="overflow-x-auto max-h-125 overflow-y-auto">
+            <table class="w-full text-start border-collapse text-sm">
+                <thead>
+                    <tr class="text-xs font-semibold text-gray-600 uppercase">
+                        <th class="sticky top-0 z-10 bg-gray-50 px-4 py-3 border-b border-gray-200 min-w-72">{{ t('lines.product') }}</th>
+                        <th class="sticky top-0 z-10 bg-gray-50 px-4 py-3 border-b border-gray-200 w-44">{{ t('lines.unit') }}</th>
+                        <th class="sticky top-0 z-10 bg-gray-50 px-4 py-3 border-b border-gray-200 w-28 text-end">{{ t('specialPrices.regular') }}</th>
+                        <th class="sticky top-0 z-10 bg-gray-50 px-4 py-3 border-b border-gray-200 w-36 text-end">{{ t('specialPrices.price') }} *</th>
+                        <th class="sticky top-0 z-10 bg-gray-50 px-4 py-3 border-b border-gray-200 w-20 text-end">%</th>
+                        <th class="sticky top-0 z-10 bg-gray-50 px-4 py-3 border-b border-gray-200 text-center w-16">{{ t('common.action') }}</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @for (row of rows(); track row.key) {
+                    @let unit = unitOf(row);
+                    <tr class="border-b border-gray-100 hover:bg-gray-50 transition-colors">
+                        <!-- Product: typed or scanned ("barcode - name"); a saved special price keeps its product -->
+                        <td class="px-4 py-2">
+                            @if (row.specialPriceId) {
+                            <div class="font-semibold">{{ row.productName }}</div>
+                            @if (unit?.unitBarcode) { <div class="text-[11px] text-gray-400 font-mono" dir="ltr">{{ unit?.unitBarcode }}</div> }
+                            } @else {
+                            <input #box type="text" [value]="displayName(row)" list="specialPriceProducts"
+                                (input)="onRowInput(row, box)"
+                                (keydown.enter)="$event.preventDefault(); onRowEnter(row, box)"
+                                (focus)="rowQuery.set('')"
+                                [placeholder]="t('lines.productSearchPlaceholder')"
+                                class="w-full bg-transparent border-0 focus:ring-2 focus:ring-blue-500 rounded p-1" autocomplete="off" />
+                            }
+                        </td>
+                        <td class="px-4 py-2">
+                            <select class="w-full border rounded px-1 py-1" [disabled]="!row.units.length" (change)="setUnit(row, +$any($event.target).value)">
+                                @for (u of row.units; track u.unitId) {
+                                <option [value]="u.unitId" [selected]="u.unitId === row.unitId">{{ u.unitTypeName }}@if (u.unitFactor !== 1) { × {{ u.unitFactor }} }</option>
+                                }
+                            </select>
+                        </td>
+                        <td class="px-4 py-2 text-end font-mono text-gray-400" [class.line-through]="!!unit && row.specialPrice > 0">{{ unit ? (unit.unitSell | price) : '' }}</td>
+                        <td class="px-4 py-2 text-end">
+                            <input type="number" min="0" appDecimals="sell" dir="ltr" [disabled]="row.productId === null"
+                                class="w-full border-b border-gray-200 focus:border-blue-500 text-end font-mono font-bold text-red-600 outline-none px-1 disabled:bg-gray-100"
+                                [class.border-red-500]="row.productId !== null && !(row.specialPrice > 0)"
+                                [value]="(row.specialPrice || null) | priceInput"
+                                (input)="setPrice(row, $any($event.target).value)" (change)="setPrice(row, $any($event.target).value, true)">
+                        </td>
+                        <td class="px-4 py-2 text-end text-xs text-red-600 font-mono">{{ unit ? percentOff(row.specialPrice, unit.unitSell) : '' }}</td>
+                        <td class="px-4 py-2 text-center">
+                            @if (!row.specialPriceId) {
+                            <button type="button" (click)="removeRow(row)" [title]="t('common.remove')" class="text-red-400 hover:text-red-600 transition-colors"><i class="fas fa-trash"></i></button>
+                            }
+                        </td>
+                    </tr>
+                    }
+                </tbody>
+            </table>
+            <datalist id="specialPriceProducts">
+                @for (p of suggestions(); track p.productId) {
+                <option [value]="p.unitBarcode + ' - ' + p.productName">{{ p.productCode || '' }}</option>
+                }
+            </datalist>
+        </div>
+        <div class="p-4 bg-gray-50 border-t border-gray-200 rounded-b-xl text-xs text-gray-500">{{ t('specialPrices.rowsHint') }}</div>
+    </div>
+    }
+</div>
+</ng-container>

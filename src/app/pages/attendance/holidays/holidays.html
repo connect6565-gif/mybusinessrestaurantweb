@@ -1,0 +1,55 @@
+<ng-container *transloco="let t">
+<div class="min-h-screen bg-gray-50 p-2 space-y-2">
+    <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-3">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+            <div>
+                <h1 class="text-2xl font-bold text-gray-800">{{ t('attendance.holidays.title') }}</h1>
+                <p class="text-xs text-gray-500 max-w-3xl">{{ t('attendance.holidays.subtitle') }}</p>
+            </div>
+            <label class="flex items-center gap-2 text-sm"><span class="text-gray-600">{{ t('attendance.holidays.year') }}</span>
+                <select class="border rounded-lg px-2 py-1.5" (change)="year.set(+$any($event.target).value || null); load()">
+                    <option value="">{{ t('common.all') }}</option>
+                    @for (y of years; track y) { <option [value]="y" [selected]="y === year()">{{ y }}</option> }
+                </select></label>
+        </div>
+    </div>
+
+    <div class="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden max-w-5xl">
+        <table class="w-full text-sm text-start">
+            <thead class="text-xs font-semibold text-gray-600 uppercase bg-gray-50">
+                <tr class="border-b">
+                    <th class="px-3 py-2 min-w-48">{{ t('hr.nameEn') }}</th>
+                    <th class="px-3 py-2 min-w-48">{{ t('hr.nameAr') }}</th>
+                    <th class="px-3 py-2">{{ t('common.dateFrom') }}</th>
+                    <th class="px-3 py-2">{{ t('common.dateTo') }}</th>
+                    <th class="px-3 py-2 text-end w-16">{{ t('attendance.holidays.days') }}</th>
+                    <th class="px-3 py-2 w-20"></th>
+                </tr>
+            </thead>
+            <tbody>
+                @for (r of tableRows(); track r.holidayId) {
+                <tr class="border-b border-gray-100" [class.bg-emerald-50]="r.holidayId === 0">
+                    <td class="px-3 py-1.5"><input type="text" dir="ltr" maxlength="150" class="w-full border-b !px-1" [value]="r.nameEn ?? ''" (input)="set(r.holidayId, 'nameEn', $any($event.target).value)"></td>
+                    <td class="px-3 py-1.5"><input type="text" dir="rtl" maxlength="150" class="w-full border-b !px-1" [value]="r.nameAr ?? ''" (input)="set(r.holidayId, 'nameAr', $any($event.target).value)"></td>
+                    <td class="px-3 py-1.5"><app-date-input inputClass="border-b !px-1 w-28" [value]="day(r.fromDate)" (valueChange)="set(r.holidayId, 'fromDate', $event || null)" /></td>
+                    <td class="px-3 py-1.5"><app-date-input inputClass="border-b !px-1 w-28" [value]="day(r.toDate)" (valueChange)="set(r.holidayId, 'toDate', $event || null)" /></td>
+                    <td class="px-3 py-1.5 text-end font-mono">{{ r.holidayId ? r.days : '' }}</td>
+                    <td class="px-3 py-1.5 whitespace-nowrap text-end">
+                        @if (r.holidayId === 0) {
+                        <button type="button" (click)="save(r)" [disabled]="busy()" class="text-green-700 hover:text-green-900 px-1" [title]="t('common.add')"><i class="fa fa-plus"></i></button>
+                        } @else {
+                        <button type="button" (click)="save(r)" [disabled]="busy()" class="text-gray-500 hover:text-green-700 px-1" [title]="t('common.save')"><i class="fas fa-save"></i></button>
+                        <button type="button" (click)="remove(r)" [disabled]="busy()" class="text-gray-500 hover:text-red-600 px-1" [title]="t('common.delete')"><i class="fas fa-trash"></i></button>
+                        }
+                    </td>
+                </tr>
+                }
+            </tbody>
+            @if (rows().length) {
+            <tfoot class="bg-gray-50 font-semibold"><tr><td class="px-3 py-2" colspan="4">{{ t('attendance.holidays.total', { count: rows().length }) }}</td><td class="px-3 py-2 text-end font-mono">{{ totalDays() }}</td><td></td></tr></tfoot>
+            }
+        </table>
+        <p class="px-4 py-2 text-xs text-gray-500 border-t">{{ t('attendance.holidays.hint') }}</p>
+    </div>
+</div>
+</ng-container>

@@ -1,0 +1,173 @@
+<ng-container *transloco="let t">
+<div class="py-6 space-y-6 pb-28 lg:pb-6">
+    <nav class="text-sm text-slate-500 flex items-center flex-wrap gap-1.5">
+        <a routerLink="/home" class="hover:text-indigo-700">{{ t('nav.home') }}</a>
+        <i class="fa-solid fa-chevron-right text-[10px] flip-rtl"></i>
+        <span class="text-slate-800 font-medium">{{ t('cart.title') }}</span>
+    </nav>
+
+    @if (itemCount() === 0) {
+    <!-- Empty -->
+    <div class="bg-white rounded-2xl border border-slate-200/80 px-6 py-16 text-center">
+        <div class="w-24 h-24 rounded-full bg-indigo-50 text-indigo-600 flex items-center justify-center mx-auto mb-6">
+            <i class="fa-solid fa-cart-shopping text-4xl"></i>
+        </div>
+        <h1 class="text-2xl font-bold text-slate-900 mb-2">{{ t('cart.empty') }}</h1>
+        <p class="text-slate-500 mb-8">{{ t('cart.emptyHint') }}</p>
+        <div class="flex flex-wrap justify-center gap-3">
+            <a routerLink="/products" class="h-12 px-8 inline-flex items-center rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-semibold">{{ t('cart.startShopping') }}</a>
+            @if (catalog.offers().length) {
+            <a routerLink="/products" [queryParams]="{ offers: 1 }" class="h-12 px-8 inline-flex items-center rounded-xl border-2 border-rose-200 text-rose-600 hover:bg-rose-50 font-semibold">
+                <i class="fa-solid fa-tag me-2"></i>{{ t('shop.header.offers') }}</a>
+            }
+        </div>
+    </div>
+    } @else {
+
+    <div class="flex flex-wrap items-baseline justify-between gap-2">
+        <h1 class="text-2xl md:text-3xl font-bold text-slate-900">{{ t('cart.title') }}
+            <span class="text-base font-medium text-slate-500">({{ t('cart.itemCount', { n: lineCount() }) }})</span></h1>
+        <a routerLink="/products" class="text-sm font-semibold text-indigo-700 hover:underline">
+            <i class="fa-solid fa-arrow-left me-1.5 flip-rtl"></i>{{ t('cart.continueShopping') }}</a>
+    </div>
+
+    <div class="grid grid-cols-1 lg:grid-cols-[1fr_22rem] gap-6 items-start">
+        <section class="space-y-4">
+            <!-- Free delivery -->
+            @if (freeFrom() > 0) {
+            <div class="bg-white rounded-2xl border border-slate-200/80 p-4">
+                <p class="text-sm text-slate-700 flex items-center gap-2">
+                    <i class="fa-solid fa-truck-fast" [class.text-emerald-600]="amountToFreeShipping() === 0" [class.text-indigo-600]="amountToFreeShipping() > 0"></i>
+                    @if (amountToFreeShipping() > 0) {
+                    <span>{{ t('cart.freeShippingLeft', { amount: (amountToFreeShipping() | price) + ' ' + t('common.currency') }) }}</span>
+                    } @else {
+                    <span class="font-semibold text-emerald-700">{{ t('cart.freeShippingReached') }}</span>
+                    }
+                </p>
+                <div class="mt-3 h-2 rounded-full bg-slate-100 overflow-hidden">
+                    <div class="h-full rounded-full transition-all duration-500" [style.width.%]="freeProgress()"
+                        [class.bg-emerald-500]="amountToFreeShipping() === 0" [class.bg-indigo-600]="amountToFreeShipping() > 0"></div>
+                </div>
+            </div>
+            }
+
+            <!-- The lines -->
+            <div class="bg-white rounded-2xl border border-slate-200/80 divide-y divide-slate-100">
+                <div class="hidden md:grid grid-cols-[1fr_8rem_8rem_2.5rem] gap-4 px-5 py-3 text-xs font-semibold uppercase tracking-wide text-slate-400">
+                    <span>{{ t('cart.product') }}</span><span class="text-center">{{ t('cart.quantity') }}</span><span class="text-end">{{ t('common.total') }}</span><span></span>
+                </div>
+                @for (item of items(); track item.id) {
+                <div class="p-4 md:px-5 grid grid-cols-[auto_1fr] md:grid-cols-[1fr_8rem_8rem_2.5rem] gap-x-4 gap-y-3 items-center">
+                    <div class="flex items-center gap-4 min-w-0 md:col-span-1 col-span-2">
+                        <a [routerLink]="['/productdetails', item.id]" class="w-20 h-20 shrink-0 rounded-xl bg-slate-50 border border-slate-100 flex items-center justify-center overflow-hidden">
+                            @if (imageUrl(item); as img) { <img [src]="img" [alt]="item.name" class="w-full h-full object-contain p-1.5" /> }
+                            @else { <i class="fa-regular fa-image text-2xl text-slate-300"></i> }
+                        </a>
+                        <div class="min-w-0 space-y-0.5">
+                            @if (categoryName(item); as cat) { <p class="text-[11px] uppercase tracking-wide text-slate-400 truncate">{{ cat }}</p> }
+                            <a [routerLink]="['/productdetails', item.id]" class="block font-semibold text-slate-800 hover:text-indigo-700 line-clamp-2 leading-snug">{{ item.name }}</a>
+                            <p class="text-sm">
+                                <span class="font-semibold" [class.text-rose-600]="(item.regularPrice ?? item.price) > item.price" [class.text-slate-700]="(item.regularPrice ?? item.price) <= item.price">{{ item.price | price }} {{ t('common.currency') }}</span>
+                                @if ((item.regularPrice ?? item.price) > item.price) {
+                                <span class="text-slate-400 line-through ms-1.5 text-xs">{{ item.regularPrice | price }}</span>
+                                }
+                                @if (item.isWeighed) { <span class="text-slate-400 text-xs"> / {{ t('shop.kg') }}</span> }
+                            </p>
+                            @if (lineSaved(item) > 0) {
+                            <p class="text-xs font-semibold text-emerald-700">{{ t('cart.lineSaved', { amount: (lineSaved(item) | price) + ' ' + t('common.currency') }) }}</p>
+                            }
+                        </div>
+                    </div>
+
+                    <!-- Quantity -->
+                    <div class="ms-24 md:ms-0 flex md:justify-center">
+                        <div class="inline-flex items-center h-10 rounded-full border border-slate-300 bg-white">
+                            <button type="button" (click)="decrementQuantity(item)" [title]="t('cart.decrease')"
+                                class="w-10! h-10! min-h-0! p-0! rounded-full text-slate-600 hover:bg-slate-100 flex items-center justify-center">
+                                <i class="fa-solid text-xs" [class.fa-minus]="item.quantity > 1" [class.fa-trash-can]="item.quantity <= 1"></i></button>
+                            <span class="min-w-10 text-center font-semibold text-slate-900 select-none">{{ item.quantity }}@if (item.isWeighed) {<span class="text-xs text-slate-500 ms-0.5">{{ t('shop.kg') }}</span>}</span>
+                            <button type="button" (click)="incrementQuantity(item)" [title]="t('cart.increase')"
+                                class="w-10! h-10! min-h-0! p-0! rounded-full text-slate-600 hover:bg-slate-100 flex items-center justify-center">
+                                <i class="fa-solid fa-plus text-xs"></i></button>
+                        </div>
+                    </div>
+
+                    <!-- Line total and remove -->
+                    <p class="hidden md:block text-end font-bold text-slate-900">{{ (item.price * item.quantity) | price }} {{ t('common.currency') }}</p>
+                    <div class="flex items-center justify-between md:justify-end gap-3">
+                        <span class="md:hidden font-bold text-slate-900">{{ (item.price * item.quantity) | price }} {{ t('common.currency') }}</span>
+                        <button type="button" (click)="removeItem(item.id)" [title]="t('common.remove')" [attr.aria-label]="t('common.remove')"
+                            class="w-9! h-9! min-h-0! p-0! rounded-full text-slate-400 hover:text-rose-600 hover:bg-rose-50 flex items-center justify-center">
+                            <i class="fa-regular fa-trash-can"></i></button>
+                    </div>
+                </div>
+                }
+            </div>
+        </section>
+
+        <!-- Summary -->
+        <aside class="lg:sticky lg:top-44 space-y-4">
+            <div class="bg-white rounded-2xl border border-slate-200/80 p-5">
+                <h2 class="text-lg font-bold text-slate-900 mb-4">{{ t('cart.orderSummary') }}</h2>
+                <dl class="space-y-3 text-sm">
+                    <div class="flex justify-between text-slate-600">
+                        <dt>{{ t('cart.subtotalItems', { n: itemCount() }) }}</dt>
+                        <dd class="font-medium text-slate-900">{{ subtotal() | price }} {{ t('common.currency') }}</dd>
+                    </div>
+                    @if (saved() > 0) {
+                    <div class="flex justify-between text-emerald-700">
+                        <dt>{{ t('shop.youSave') }}</dt>
+                        <dd class="font-semibold">-{{ saved() | price }} {{ t('common.currency') }}</dd>
+                    </div>
+                    }
+                    <div class="flex justify-between text-slate-600">
+                        <dt>{{ t('cart.shipping') }}</dt>
+                        @if (shippingFee() > 0) {
+                        <dd class="font-medium text-slate-900">{{ shippingFee() | price }} {{ t('common.currency') }}</dd>
+                        } @else {
+                        <dd class="font-semibold text-emerald-700">{{ t('cart.free') }}</dd>
+                        }
+                    </div>
+                </dl>
+                <div class="flex justify-between items-baseline border-t border-slate-100 mt-4 pt-4">
+                    <span class="font-bold text-slate-900">{{ t('common.total') }}</span>
+                    <span class="text-2xl font-extrabold text-slate-900">{{ total() | price }} <span class="text-base font-bold">{{ t('common.currency') }}</span></span>
+                </div>
+                <button type="button" (click)="checkout()"
+                    class="mt-5 w-full h-12 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-semibold shadow-sm flex items-center justify-center gap-2">
+                    <i class="fa-solid fa-lock text-sm"></i>{{ t('cart.proceedToCheckout') }}</button>
+                <p class="mt-3 text-xs text-center text-slate-500">{{ t('cart.shippingAtCheckout') }}</p>
+            </div>
+
+            <div class="bg-white rounded-2xl border border-slate-200/80 p-5 space-y-3 text-sm text-slate-600">
+                <p class="flex items-center gap-3"><i class="fa-solid fa-shield-halved w-5 text-indigo-600"></i>{{ t('shop.home.secureText') }}</p>
+                <p class="flex items-center gap-3"><i class="fa-solid fa-money-bill-wave w-5 text-indigo-600"></i>{{ t('cart.payOptions') }}</p>
+                <div class="flex items-center gap-2 text-2xl text-slate-400 pt-1">
+                    <i class="fa-brands fa-cc-visa"></i><i class="fa-brands fa-cc-mastercard"></i><i class="fa-solid fa-money-bill-wave text-xl"></i>
+                </div>
+            </div>
+        </aside>
+    </div>
+
+    <!-- Checkout bar on phones -->
+    <div class="lg:hidden fixed bottom-0 inset-x-0 z-20 bg-white border-t border-slate-200 shadow-[0_-4px_16px_rgba(15,23,42,0.08)] px-4 py-3 flex items-center gap-4">
+        <div class="leading-tight">
+            <p class="text-xs text-slate-500">{{ t('common.total') }}</p>
+            <p class="text-lg font-extrabold text-slate-900">{{ total() | price }} {{ t('common.currency') }}</p>
+        </div>
+        <button type="button" (click)="checkout()" class="flex-1 h-12 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-semibold">
+            <i class="fa-solid fa-lock text-sm me-2"></i>{{ t('cart.checkout') }}</button>
+    </div>
+    }
+
+    <!-- Suggestions -->
+    @if (suggestions().length) {
+    <section class="pt-4">
+        <h2 class="text-xl font-bold text-slate-900 mb-4">{{ t(itemCount() ? 'cart.alsoLike' : 'cart.popular') }}</h2>
+        <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4">
+            @for (p of suggestions(); track p.productId) { <app-product-card [product]="p" /> }
+        </div>
+    </section>
+    }
+</div>
+</ng-container>

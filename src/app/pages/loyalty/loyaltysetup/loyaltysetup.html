@@ -1,0 +1,110 @@
+<ng-container *transloco="let t">
+<div class="min-h-screen bg-gray-50 p-2 space-y-2">
+    <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-3 flex items-start justify-between gap-2">
+        <div>
+            <h1 class="text-2xl font-bold text-gray-800">{{ t('loyalty.setup.title') }}</h1>
+            <p class="text-xs text-gray-500 max-w-3xl">{{ t('loyalty.setup.subtitle') }}</p>
+        </div>
+        <div class="flex items-center">
+            <button type="button" (click)="saveSettings()" class="toolbar-btn" [disabled]="busy() || !settings()" [title]="t('common.save')">
+                <i class="fas fa-save"></i>
+            </button>
+            <app-toolbar-back />
+        </div>
+    </div>
+
+    <!-- Settings -->
+    @if (settings(); as s) {
+    <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-4 grid grid-cols-1 md:grid-cols-4 gap-4 text-sm">
+        <label class="flex items-center gap-3 md:col-span-4">
+            <input type="checkbox" class="w-5 h-5 accent-green-600" [checked]="s.enabled" (change)="setSetting('enabled', $any($event.target).checked)">
+            <span class="font-semibold text-gray-800">{{ t('loyalty.setup.enabled') }}</span>
+            <span class="text-xs text-gray-500">{{ t('loyalty.setup.enabledHint') }}</span>
+        </label>
+        <div>
+            <label class="block text-xs font-semibold text-gray-600 mb-1">{{ t('loyalty.setup.pointValue') }}</label>
+            <input type="number" min="0" step="0.001" dir="ltr" class="w-full px-3 py-2 border rounded-lg" [value]="s.pointValue"
+                (input)="setSetting('pointValue', +$any($event.target).value)">
+            <p class="text-xs text-gray-500 mt-1">{{ t('loyalty.setup.pointValueHint', { points: s.pointValue > 0 ? (1 / s.pointValue | number:'1.0-0') : '—' }) }}</p>
+        </div>
+        <div>
+            <label class="block text-xs font-semibold text-gray-600 mb-1">{{ t('loyalty.setup.minRedeem') }}</label>
+            <input type="number" min="0" step="1" dir="ltr" class="w-full px-3 py-2 border rounded-lg" [value]="s.minRedeem"
+                (input)="setSetting('minRedeem', +$any($event.target).value)">
+            <p class="text-xs text-gray-500 mt-1">{{ t('loyalty.setup.minRedeemHint') }}</p>
+        </div>
+        <div>
+            <label class="block text-xs font-semibold text-gray-600 mb-1">{{ t('loyalty.setup.expiryMonths') }}</label>
+            <input type="number" min="0" max="120" step="1" dir="ltr" class="w-full px-3 py-2 border rounded-lg" [value]="s.expiryMonths"
+                (input)="setSetting('expiryMonths', +$any($event.target).value)">
+            <p class="text-xs text-gray-500 mt-1">{{ s.expiryMonths > 0 ? t('loyalty.setup.expiryHint', { months: s.expiryMonths }) : t('loyalty.setup.expiryNever') }}</p>
+        </div>
+        <div class="rounded-lg bg-gray-50 border p-3">
+            <div class="text-xs text-gray-500">{{ t('loyalty.setup.activeMembers') }}</div>
+            <div class="text-xl font-bold text-gray-800">{{ s.activeMembers | number }}</div>
+        </div>
+        <div class="rounded-lg bg-gray-50 border p-3">
+            <div class="text-xs text-gray-500">{{ t('loyalty.setup.outstanding') }}</div>
+            <div class="text-xl font-bold text-gray-800">{{ s.pointsOutstanding | number }}
+                <span class="text-sm font-normal text-gray-500">({{ s.pointsOutstanding * s.pointValue | number:'1.3-3' }})</span></div>
+        </div>
+        <p class="md:col-span-4 text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
+            <i class="fa-solid fa-circle-info me-1"></i>{{ t('loyalty.setup.accountsHint') }}
+            <a routerLink="/locations" class="underline ms-1">{{ t('loyalty.setup.accountsLink') }}</a>
+            <span class="block mt-1">{{ t('loyalty.setup.postingHint') }}</span>
+        </p>
+    </div>
+    }
+
+    <!-- Tiers -->
+    <div class="bg-white rounded-xl shadow-sm border border-gray-200 overflow-x-auto">
+        <div class="px-4 py-2 border-b">
+            <h2 class="font-bold text-gray-700">{{ t('loyalty.setup.tiers') }}</h2>
+            <p class="text-xs text-gray-500">{{ t('loyalty.setup.tiersHint') }}</p>
+        </div>
+        <table class="w-full text-sm text-start">
+            <thead class="text-xs font-semibold text-gray-600 uppercase bg-gray-50">
+                <tr class="border-b">
+                    <th class="px-3 py-2 w-14">{{ t('loyalty.setup.color') }}</th>
+                    <th class="px-3 py-2 min-w-36">{{ t('loyalty.setup.nameEn') }}</th>
+                    <th class="px-3 py-2 min-w-36">{{ t('loyalty.setup.nameAr') }}</th>
+                    <th class="px-3 py-2 w-32 text-end">{{ t('loyalty.setup.minSpend') }}</th>
+                    <th class="px-3 py-2 w-28 text-end">{{ t('loyalty.setup.earnRate') }}</th>
+                    <th class="px-3 py-2 w-24 text-end">{{ t('loyalty.setup.returnPercent') }}</th>
+                    <th class="px-3 py-2 w-24 text-end">{{ t('loyalty.setup.discount') }}</th>
+                    <th class="px-3 py-2 w-16 text-center">{{ t('common.active') }}</th>
+                    <th class="px-3 py-2 w-20 text-end">{{ t('loyalty.setup.members') }}</th>
+                    <th class="px-3 py-2 w-24"></th>
+                </tr>
+            </thead>
+            <tbody>
+                @for (x of tiers(); track x.tierId) {
+                <ng-container *ngTemplateOutlet="row; context: { $implicit: x }" />
+                }
+                <ng-container *ngTemplateOutlet="row; context: { $implicit: draft() }" />
+            </tbody>
+        </table>
+    </div>
+
+    <ng-template #row let-x>
+        <tr class="border-b border-gray-100" [class.text-gray-400]="!x.isActive" [class.bg-emerald-50]="!x.tierId">
+            <td class="px-3 py-1.5"><input type="color" class="w-9 h-8 border rounded cursor-pointer" [value]="x.color || '#6b7280'" (input)="set(x.tierId, 'color', $any($event.target).value)"></td>
+            <td class="px-3 py-1.5"><input type="text" dir="ltr" maxlength="100" class="w-full border-b !px-1" [placeholder]="x.tierId ? '' : t('loyalty.setup.newTier')" [value]="x.nameEn ?? ''" (input)="set(x.tierId, 'nameEn', $any($event.target).value)"></td>
+            <td class="px-3 py-1.5"><input type="text" dir="rtl" maxlength="100" class="w-full border-b !px-1" [value]="x.nameAr ?? ''" (input)="set(x.tierId, 'nameAr', $any($event.target).value)"></td>
+            <td class="px-3 py-1.5"><input type="number" min="0" step="0.001" dir="ltr" class="w-full border-b !px-1 text-end" [value]="x.minSpend" (input)="set(x.tierId, 'minSpend', +$any($event.target).value)"></td>
+            <td class="px-3 py-1.5"><input type="number" min="0" step="0.01" dir="ltr" class="w-full border-b !px-1 text-end" [value]="x.earnRate" (input)="set(x.tierId, 'earnRate', +$any($event.target).value)"></td>
+            <td class="px-3 py-1.5 text-end text-gray-500 font-mono">{{ returnPercent(x) | number:'1.0-2' }}%</td>
+            <td class="px-3 py-1.5"><input type="number" min="0" max="100" step="0.5" dir="ltr" class="w-full border-b !px-1 text-end" [value]="x.discountPercent" (input)="set(x.tierId, 'discountPercent', +$any($event.target).value)"></td>
+            <td class="px-3 py-1.5 text-center"><input type="checkbox" class="w-4 h-4 accent-green-600" [checked]="x.isActive" (change)="set(x.tierId, 'isActive', $any($event.target).checked)"></td>
+            <td class="px-3 py-1.5 text-end font-mono">{{ x.tierId ? x.memberCount : '' }}</td>
+            <td class="px-3 py-1.5 text-end whitespace-nowrap">
+                <button type="button" (click)="saveTier(x)" [disabled]="busy()" class="text-green-700 hover:text-green-900 px-1" [title]="x.tierId ? t('common.save') : t('common.add')">
+                    <i class="fa-solid" [class.fa-floppy-disk]="x.tierId" [class.fa-plus]="!x.tierId"></i></button>
+                @if (x.tierId) {
+                <button type="button" (click)="removeTier(x)" [disabled]="busy()" class="text-gray-400 hover:text-red-600 px-1" [title]="t('common.delete')"><i class="fa-solid fa-trash"></i></button>
+                }
+            </td>
+        </tr>
+    </ng-template>
+</div>
+</ng-container>

@@ -1,0 +1,54 @@
+<ng-container *transloco="let t">
+<div class="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
+    <div class="px-4 py-3 bg-gray-50 border-b border-gray-200 flex items-start justify-between gap-2">
+        <div>
+            <h2 class="font-bold text-gray-700"><i class="fa-brands fa-whatsapp text-green-600 me-2"></i>{{ t('whatsapp.settings.title') }}</h2>
+            <p class="text-xs text-gray-500 mt-1">{{ t('whatsapp.settings.hint') }}</p>
+        </div>
+        <button type="button" (click)="save()" class="toolbar-btn" [disabled]="busy()" [title]="t('common.save')">
+            <i class="fas" [class.fa-save]="!busy()" [class.fa-spinner]="busy()" [class.fa-spin]="busy()"></i>
+        </button>
+    </div>
+    <div class="p-4 space-y-4 text-sm">
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+            @for (m of ['LINK', 'API']; track m) {
+            <label class="flex items-start gap-2 border rounded-lg p-3 cursor-pointer" [class.border-green-500]="s().mode === m" [class.bg-emerald-50]="s().mode === m">
+                <input type="radio" name="waMode" class="mt-1" [checked]="s().mode === m" (change)="set({ mode: $any(m) })">
+                <span><span class="font-semibold text-gray-800 block">{{ t('whatsapp.settings.mode' + m) }}</span>
+                    <span class="text-xs text-gray-500">{{ t('whatsapp.settings.mode' + m + 'Hint') }}</span></span>
+            </label>
+            }
+        </div>
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+            <label class="flex flex-col gap-1"><span class="font-semibold text-gray-700">{{ t('whatsapp.settings.countryCode') }}</span>
+                <input type="text" dir="ltr" maxlength="5" class="border rounded-lg px-3 py-1.5 font-mono" placeholder="965" [value]="s().countryCode ?? ''" (input)="set({ countryCode: $any($event.target).value })">
+                <span class="text-[11px] text-gray-500">{{ t('whatsapp.settings.countryCodeHint') }}</span></label>
+            <label class="flex flex-col gap-1 md:col-span-2"><span class="font-semibold text-gray-700">{{ t('whatsapp.settings.publicUrl') }}</span>
+                <input type="url" dir="ltr" maxlength="300" class="border rounded-lg px-3 py-1.5" placeholder="https://api.example.com" [value]="s().publicApiUrl ?? ''" (input)="set({ publicApiUrl: $any($event.target).value })">
+                <span class="text-[11px] text-gray-500">{{ t('whatsapp.settings.publicUrlHint') }}</span></label>
+        </div>
+
+        @if (s().mode === 'API') {
+        <div class="border-t pt-3 grid grid-cols-1 md:grid-cols-2 gap-3">
+            <label class="flex flex-col gap-1"><span class="font-semibold text-gray-700">{{ t('whatsapp.settings.phoneNumberId') }}</span>
+                <input type="text" dir="ltr" maxlength="50" class="border rounded-lg px-3 py-1.5 font-mono" [value]="s().phoneNumberId ?? ''" (input)="set({ phoneNumberId: $any($event.target).value })"></label>
+            <label class="flex flex-col gap-1"><span class="font-semibold text-gray-700">{{ t('whatsapp.settings.token') }}</span>
+                <input type="password" dir="ltr" maxlength="500" autocomplete="new-password" class="border rounded-lg px-3 py-1.5 font-mono"
+                    [placeholder]="s().hasToken ? t('whatsapp.settings.tokenSaved') : ''" [value]="token()" (input)="token.set($any($event.target).value)">
+                @if (s().hasToken) { <button type="button" (click)="clearToken()" class="text-xs text-red-600 hover:underline self-start">{{ t('whatsapp.settings.clearToken') }}</button> }</label>
+            <label class="flex flex-col gap-1"><span class="font-semibold text-gray-700">{{ t('whatsapp.settings.template') }}</span>
+                <input type="text" dir="ltr" maxlength="100" class="border rounded-lg px-3 py-1.5 font-mono" placeholder="receipt" [value]="s().template ?? ''" (input)="set({ template: $any($event.target).value })"></label>
+            <label class="flex flex-col gap-1"><span class="font-semibold text-gray-700">{{ t('whatsapp.settings.templateLanguage') }}</span>
+                <input type="text" dir="ltr" maxlength="20" class="border rounded-lg px-3 py-1.5 font-mono" placeholder="en" [value]="s().templateLanguage ?? ''" (input)="set({ templateLanguage: $any($event.target).value })"></label>
+            <p class="md:col-span-2 text-xs text-gray-600 bg-gray-50 rounded-lg p-3 whitespace-pre-line">{{ t('whatsapp.settings.templateHelp', placeholders) }}</p>
+            <div class="md:col-span-2 flex flex-wrap items-end gap-2">
+                <label class="flex flex-col gap-1"><span class="font-semibold text-gray-700">{{ t('whatsapp.settings.testPhone') }}</span>
+                    <input type="tel" dir="ltr" maxlength="25" class="border rounded-lg px-3 py-1.5 font-mono" [value]="testPhone()" (input)="testPhone.set($any($event.target).value)"></label>
+                <button type="button" (click)="test()" [disabled]="busy()" class="px-3 py-1.5 rounded-lg border hover:bg-gray-50"><i class="fa-solid fa-paper-plane me-1"></i>{{ t('whatsapp.settings.test') }}</button>
+                <span class="text-[11px] text-gray-500">{{ t('whatsapp.settings.testHint') }}</span>
+            </div>
+        </div>
+        }
+    </div>
+</div>
+</ng-container>

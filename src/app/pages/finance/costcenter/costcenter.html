@@ -1,0 +1,119 @@
+<ng-container *transloco="let t">
+<div class="min-h-screen bg-gray-50 p-2 space-y-2">
+
+    <!-- Add / edit -->
+    <form [formGroup]="form" (ngSubmit)="save()" class="bg-white rounded-xl shadow-sm border border-gray-200 p-3 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+                <h1 class="text-2xl font-bold text-gray-800">{{ t('costCenter.title') }}</h1>
+                <p class="text-xs text-gray-500">{{ t('costCenter.subtitle') }}</p>
+            </div>
+            <div class="flex gap-2">
+                <button type="button" (click)="newCostCenter()" class="toolbar-btn" [title]="t('common.new')">
+                    <i class="fas fa-plus"></i>
+                </button>
+                <button type="submit" class="toolbar-btn" [disabled]="isSaving()" [title]="t('common.save')">
+                    <i class="fas" [class.fa-save]="!isSaving()" [class.fa-spinner]="isSaving()" [class.fa-spin]="isSaving()"></i>
+                </button>
+                <app-toolbar-back />
+            </div>
+        </div>
+
+        <div class="text-sm font-semibold" [class.text-blue-700]="editingId() !== null" [class.text-gray-700]="editingId() === null">
+            @if (editingId() !== null) { {{ t('costCenter.editTitle', { id: editingId() }) }} } @else { {{ t('costCenter.addTitle') }} }
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-3 items-start">
+            <label class="flex flex-col gap-1 text-sm">
+                <span class="font-medium text-gray-700">{{ t('costCenter.nameEn') }}</span>
+                <input type="text" formControlName="costCenterNameEn" dir="ltr" maxlength="250"
+                    class="w-full border rounded-lg px-3 py-2 focus:ring-2 focus:ring-indigo-500"
+                    [class.border-red-500]="invalid('costCenterNameEn')">
+                @if (invalid('costCenterNameEn')) {
+                <span class="text-red-600 text-xs">{{ t('costCenter.nameRequired') }}</span>
+                }
+            </label>
+            <label class="flex flex-col gap-1 text-sm">
+                <span class="font-medium text-gray-700">{{ t('costCenter.nameAr') }}</span>
+                <input type="text" formControlName="costCenterNameAr" dir="rtl" maxlength="250"
+                    class="w-full border rounded-lg px-3 py-2 focus:ring-2 focus:ring-indigo-500"
+                    [class.border-red-500]="invalid('costCenterNameAr')">
+                @if (invalid('costCenterNameAr')) {
+                <span class="text-red-600 text-xs">{{ t('costCenter.nameRequired') }}</span>
+                }
+            </label>
+            <div class="flex flex-col gap-1 text-sm">
+                <span class="font-medium text-gray-700">{{ t('common.status') }}</span>
+                <label class="inline-flex items-center cursor-pointer py-2">
+                    <input type="checkbox" formControlName="active" class="sr-only peer" />
+                    <div class="relative w-11 h-6 bg-gray-200 rounded-full peer peer-focus:ring-2 peer-focus:ring-indigo-400
+                        peer-checked:after:translate-x-full rtl:peer-checked:after:-translate-x-full after:content-['']
+                        after:absolute after:top-0.5 after:start-0.5 after:bg-white after:border-gray-300 after:border
+                        after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-indigo-600"></div>
+                    <span class="ms-3 text-sm text-gray-900">{{ form.controls.active.value ? t('common.active') : t('costCenter.inactive') }}</span>
+                </label>
+            </div>
+        </div>
+    </form>
+
+    <!-- List -->
+    <div class="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
+        <div class="p-3 border-b flex flex-wrap items-center justify-between gap-2">
+            <span class="font-bold text-gray-700">
+                {{ t('costCenter.list') }}
+                <span class="text-xs font-normal text-gray-500">({{ t('costCenter.counts', { active: activeCount(), total: costCenters().length }) }})</span>
+            </span>
+            <div class="flex flex-wrap items-center gap-3">
+                <label class="flex items-center gap-2 text-sm text-gray-600">
+                    <input type="checkbox" [checked]="showInactive()" (change)="showInactive.set($any($event.target).checked)">
+                    {{ t('costCenter.showInactive') }}
+                </label>
+                <input type="search" class="w-64 border rounded-lg px-3 py-1.5 text-sm" [value]="search()"
+                    (input)="search.set($any($event.target).value)" [placeholder]="t('costCenter.searchPlaceholder')">
+            </div>
+        </div>
+        <div class="overflow-x-auto">
+            <table class="w-full text-sm text-start">
+                <thead class="text-xs font-semibold text-gray-600 uppercase bg-gray-50">
+                    <tr class="border-b">
+                        <th class="px-3 py-2 w-20">{{ t('costCenter.number') }}</th>
+                        <th class="px-3 py-2">{{ t('costCenter.nameEn') }}</th>
+                        <th class="px-3 py-2">{{ t('costCenter.nameAr') }}</th>
+                        <th class="px-3 py-2">{{ t('common.status') }}</th>
+                        <th class="px-3 py-2 text-center">{{ t('common.actions') }}</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @for (c of filtered(); track c.costCenterId) {
+                    <tr class="border-b border-gray-100 hover:bg-gray-50" [class.bg-blue-50]="editingId() === c.costCenterId"
+                        [class.text-gray-400]="!isActive(c)">
+                        <td class="px-3 py-2 font-semibold">{{ c.costCenterId }}</td>
+                        <td class="px-3 py-2" dir="ltr">{{ c.costCenterNameEn }}</td>
+                        <td class="px-3 py-2" dir="rtl">{{ c.costCenterNameAr }}</td>
+                        <td class="px-3 py-2">
+                            <span class="text-xs font-semibold rounded-full px-2 py-0.5"
+                                [class.bg-emerald-100]="isActive(c)" [class.text-emerald-800]="isActive(c)"
+                                [class.bg-gray-100]="!isActive(c)" [class.text-gray-600]="!isActive(c)">
+                                {{ isActive(c) ? t('common.active') : t('costCenter.inactive') }}
+                            </span>
+                        </td>
+                        <td class="px-3 py-2 text-center whitespace-nowrap">
+                            <button type="button" (click)="edit(c)" class="text-gray-400 hover:text-blue-600 px-2" [title]="t('common.edit')"><i class="fa-solid fa-pen"></i></button>
+                            <button type="button" (click)="toggleActive(c)" class="text-gray-400 hover:text-amber-600 px-2"
+                                [title]="isActive(c) ? t('costCenter.deactivate') : t('costCenter.activate')">
+                                <i class="fa-solid" [class.fa-toggle-on]="isActive(c)" [class.fa-toggle-off]="!isActive(c)"></i>
+                            </button>
+                            <button type="button" (click)="remove(c)" class="text-gray-400 hover:text-red-600 px-2" [title]="t('common.delete')"><i class="fa-solid fa-trash"></i></button>
+                        </td>
+                    </tr>
+                    } @empty {
+                    <tr><td colspan="5" class="px-3 py-6 text-center text-gray-400">
+                        @if (isLoading()) { <i class="fa-solid fa-spinner fa-spin"></i> } @else { {{ t('costCenter.empty') }} }
+                    </td></tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+</ng-container>

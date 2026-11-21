@@ -1,0 +1,95 @@
+<ng-container *transloco="let t">
+<div class="min-h-screen bg-gray-50 p-2 space-y-2">
+
+    <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-3">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+            <div>
+                <h1 class="text-2xl font-bold text-gray-800">{{ t('landedCost.listTitle') }}</h1>
+                <p class="text-xs text-gray-500 max-w-3xl">{{ t('landedCost.listSubtitle') }}</p>
+            </div>
+            <div class="flex items-center">
+                <a routerLink="/landedcost/new" class="toolbar-btn" [title]="t('landedCost.new')">
+                    <i class="fas fa-plus"></i>
+                </a>
+                <app-toolbar-back />
+            </div>
+        </div>
+    </div>
+
+    <div class="bg-white rounded-xl shadow-sm border border-gray-200">
+        <form class="p-3 border-b flex flex-wrap items-end gap-2 text-sm" (submit)="$event.preventDefault(); load()">
+            <span class="font-bold text-gray-700 me-auto">{{ t('landedCost.list') }}</span>
+            <label class="flex flex-col gap-1"><span class="text-gray-600">{{ t('common.dateFrom') }}</span>
+                <app-date-input inputClass="px-2 py-1.5 border rounded-lg" [value]="dateFrom()" (valueChange)="dateFrom.set($event)" /></label>
+            <label class="flex flex-col gap-1"><span class="text-gray-600">{{ t('common.dateTo') }}</span>
+                <app-date-input inputClass="px-2 py-1.5 border rounded-lg" [value]="dateTo()" (valueChange)="dateTo.set($event)" /></label>
+            <label class="flex flex-col gap-1"><span class="text-gray-600">{{ t('common.status') }}</span>
+                <select class="px-2 py-1.5 border rounded-lg" [ngModel]="statusFilter()" (ngModelChange)="statusFilter.set($event)" name="status">
+                    <option [ngValue]="null">{{ t('common.all') }}</option>
+                    <option [ngValue]="1">{{ t('landedCost.status.saved') }}</option>
+                    <option [ngValue]="2">{{ t('landedCost.status.posted') }}</option>
+                    <option [ngValue]="3">{{ t('landedCost.status.cancelled') }}</option>
+                </select></label>
+            <input type="search" class="w-64 px-3 py-1.5 border rounded-lg" [value]="search()" (input)="search.set($any($event.target).value)" [placeholder]="t('landedCost.listSearch')">
+            <button type="submit" class="bg-blue-600 text-white px-3 py-1.5 rounded-lg hover:bg-blue-700" [title]="t('common.search')"><i class="fa-solid fa-magnifying-glass"></i></button>
+        </form>
+        <div class="overflow-x-auto">
+            <table class="w-full text-sm text-start">
+                <thead class="text-xs font-semibold text-gray-600 uppercase bg-gray-50">
+                    <tr class="border-b">
+                        <th class="px-3 py-2">{{ t('landedCost.code') }}</th>
+                        <th class="px-3 py-2">{{ t('common.date') }}</th>
+                        <th class="px-3 py-2">{{ t('landedCost.receivings') }}</th>
+                        <th class="px-3 py-2">{{ t('purchaseOrder.short') }}</th>
+                        <th class="px-3 py-2 text-end">{{ t('landedCost.total') }}</th>
+                        <th class="px-3 py-2 text-end">{{ t('landedCost.toStock') }}</th>
+                        <th class="px-3 py-2 text-end">{{ t('landedCost.toCogs') }}</th>
+                        <th class="px-3 py-2">{{ t('common.status') }}</th>
+                        <th class="px-3 py-2 text-center w-20">{{ t('common.actions') }}</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @if (loading()) {
+                    <tr><td colspan="9" class="p-6 text-center text-gray-400"><i class="fa-solid fa-spinner fa-spin"></i></td></tr>
+                    }
+                    @for (r of rows(); track r.landedCostId) {
+                    <tr class="border-b border-gray-100 hover:bg-gray-50" [class.text-gray-400]="r.statusId === 3">
+                        <td class="px-3 py-2 font-semibold" dir="ltr">
+                            <a [routerLink]="['/landedcost', r.landedCostId]" class="hover:underline hover:text-green-700">{{ r.landedCostCode }}</a>
+                        </td>
+                        <td class="px-3 py-2 whitespace-nowrap">{{ r.landedCostDate | date:'dd-MM-yyyy' }}</td>
+                        <td class="px-3 py-2 font-mono text-xs" dir="ltr">{{ r.receivingCodes }}</td>
+                        <td class="px-3 py-2 font-mono text-xs" dir="ltr">{{ r.poCode || '—' }}</td>
+                        <td class="px-3 py-2 text-end font-mono">{{ r.totalAmount | price }}</td>
+                        <td class="px-3 py-2 text-end font-mono">{{ r.stockAmount != null ? (r.stockAmount | price) : '—' }}</td>
+                        <td class="px-3 py-2 text-end font-mono">{{ r.cogsAmount != null ? (r.cogsAmount | price) : '—' }}</td>
+                        <td class="px-3 py-2">
+                            <span class="text-xs font-semibold rounded-full px-2 py-0.5"
+                                [class.bg-amber-100]="r.statusId === 1" [class.text-amber-800]="r.statusId === 1"
+                                [class.bg-emerald-100]="r.statusId === 2" [class.text-emerald-800]="r.statusId === 2"
+                                [class.bg-red-100]="r.statusId === 3" [class.text-red-700]="r.statusId === 3">{{ t('landedCost.status.' + statusKey(r.statusId)) }}</span>
+                            @if (r.isPostedToAccounting) { <i class="fa-solid fa-book ms-1 text-indigo-600" [title]="t('landedCost.inAccounting')"></i> }
+                        </td>
+                        <td class="px-3 py-2 text-center">
+                            <a [routerLink]="['/landedcost', r.landedCostId]" class="text-blue-700 hover:text-blue-900" [title]="r.statusId === 1 ? t('common.edit') : t('common.view')">
+                                <i class="fa" [class.fa-edit]="r.statusId === 1" [class.fa-eye]="r.statusId !== 1"></i></a>
+                        </td>
+                    </tr>
+                    } @empty {
+                    @if (!loading()) {
+                    <tr><td colspan="9" class="p-6 text-center text-gray-400">{{ t('landedCost.none') }}</td></tr>
+                    }
+                    }
+                </tbody>
+                @if (list().length) {
+                <tfoot class="bg-gray-50 font-semibold">
+                    <tr><td colspan="4" class="px-3 py-2 text-end">{{ t('common.total') }}</td>
+                        <td class="px-3 py-2 text-end font-mono">{{ total() | price }}</td><td colspan="4"></td></tr>
+                </tfoot>
+                }
+            </table>
+        </div>
+        <app-pager [total]="list().length" [(page)]="page" [(pageSize)]="pageSize" />
+    </div>
+</div>
+</ng-container>

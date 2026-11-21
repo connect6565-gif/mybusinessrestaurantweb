@@ -1,0 +1,49 @@
+<ng-container *transloco="let t">
+<div class="mt-3 border rounded-lg p-3 space-y-3">
+    <div>
+        <h3 class="text-lg font-bold text-gray-800"><i class="fa-solid fa-scale-balanced me-1"></i>{{ t('customerCredit.title') }}</h3>
+        <p class="text-xs text-gray-500 max-w-3xl">{{ t('customerCredit.subtitle') }}</p>
+    </div>
+
+    <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3 text-sm">
+        <label class="flex items-center gap-2 font-semibold text-gray-700">
+            <input type="checkbox" [checked]="allowCredit()" (change)="allowCredit.set($any($event.target).checked)">
+            {{ t('customerCredit.allowCredit') }}
+        </label>
+        <label class="flex flex-col gap-1">
+            <span class="font-semibold text-gray-700">{{ t('salesInvoice.credit.level') }}</span>
+            <select class="border rounded-lg px-2 py-2" [ngModel]="priceLevelId()" (ngModelChange)="priceLevelId.set($event)">
+                <option [ngValue]="null">{{ t('salesInvoice.credit.sellPrice') }}</option>
+                @for (l of levels(); track l.priceLevelId) {
+                @if (l.isActive || l.priceLevelId === priceLevelId()) { <option [ngValue]="l.priceLevelId">{{ l.priceLevelName }}</option> }
+                }
+            </select>
+        </label>
+        <label class="flex flex-col gap-1">
+            <span class="font-semibold text-gray-700">{{ t('salesInvoice.credit.limit') }}</span>
+            <input type="number" min="0" step="0.001" dir="ltr" class="border rounded-lg px-2 py-1.5" [placeholder]="t('salesInvoice.credit.noLimit')"
+                [value]="creditLimit() ?? ''" (change)="creditLimit.set(numberOrNull($any($event.target).value))">
+        </label>
+        <label class="flex flex-col gap-1">
+            <span class="font-semibold text-gray-700">{{ t('customerCredit.terms') }}</span>
+            <input type="number" min="0" max="3650" step="1" dir="ltr" class="border rounded-lg px-2 py-1.5" placeholder="0"
+                [value]="paymentTermDays() ?? ''" (change)="paymentTermDays.set(numberOrNull($any($event.target).value))">
+        </label>
+        <label class="flex flex-col gap-1 md:col-span-2">
+            <span class="font-semibold text-gray-700">{{ t('customerCredit.account') }}</span>
+            <app-search-select [options]="accountOptions()" [ngModel]="accountId()" (ngModelChange)="accountId.set($event)"
+                [noneLabel]="t('customerCredit.receivablesRole')" [placeholder]="t('customerCredit.receivablesRole')" [noResultsText]="t('common.noResults')" />
+        </label>
+    </div>
+
+    @if (credit(); as c) {
+    <div class="flex flex-wrap gap-x-6 gap-y-1 text-sm border-t pt-2">
+        <span><span class="text-gray-500">{{ t('salesInvoice.credit.balance') }}:</span> <span class="font-mono font-semibold">{{ c.balance | price }}</span></span>
+        @if (c.available !== null) { <span><span class="text-gray-500">{{ t('salesInvoice.credit.available') }}:</span> <span class="font-mono">{{ c.available | price }}</span></span> }
+        <span [class.text-red-700]="c.overdueInvoices > 0"><span class="text-gray-500">{{ t('salesInvoice.credit.overdueAmount') }}:</span> <span class="font-mono">{{ c.overdueAmount | price }}</span>
+            @if (c.oldestDue) { ({{ t('customerCredit.oldestDue') }} {{ c.oldestDue | date:'dd-MM-yyyy' }}) }</span>
+        @if (c.savedInvoices > 0) { <span><span class="text-gray-500">{{ t('customerCredit.savedInvoices') }}:</span> <span class="font-mono">{{ c.savedInvoices | price }}</span></span> }
+    </div>
+    }
+</div>
+</ng-container>

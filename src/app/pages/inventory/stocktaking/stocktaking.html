@@ -1,0 +1,829 @@
+<ng-container *transloco="let t">
+<div class="min-h-screen bg-gray-50 p-2 space-y-2">
+
+    <!-- Header and toolbar: new, save, print, approve, cancel, search, then the count's own steps, back -->
+    <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-2 space-y-2">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+                <h1 class="text-2xl font-bold text-gray-800">{{ t('stockCount.title') }}</h1>
+                <p class="text-xs text-gray-500">{{ t('stockCount.subtitle') }}</p>
+            </div>
+            <div class="flex flex-wrap justify-end">
+                <button type="button" (click)="newCount()" class="toolbar-btn" [title]="t('stockCount.new')"><i class="fas fa-plus"></i></button>
+                <button type="button" (click)="saveSetup()" class="toolbar-btn" [disabled]="isBusy() || !canSave()" [title]="t('common.save')"><i class="fas fa-save"></i></button>
+                <div class="relative">
+                    <button type="button" (click)="printMenu.set(!printMenu())" class="toolbar-btn" [disabled]="!session() || isDraft()" [title]="t('common.print')"><i class="fas fa-print"></i></button>
+                    @if (printMenu() && session(); as s) {
+                    <div class="absolute z-30 mt-1 end-0 w-64 max-h-96 overflow-y-auto bg-white border rounded-lg shadow-xl py-1 text-sm" (mouseleave)="printMenu.set(false)">
+                        <button type="button" (click)="printReview()" class="w-full text-start px-3 py-2 hover:bg-gray-50"><i class="fa-solid fa-scale-balanced me-2 text-gray-500"></i>{{ t('stockCount.print.varianceTitle') }}</button>
+                        <button type="button" (click)="printCounts()" class="w-full text-start px-3 py-2 hover:bg-gray-50"><i class="fa-solid fa-list-ol me-2 text-gray-500"></i>{{ t('stockCount.print.countsTitle') }}</button>
+                        @if (s.committees.length > 0) {
+                        <div class="px-3 pt-2 pb-1 text-[11px] font-semibold uppercase text-gray-400 border-t mt-1">{{ t('stockCount.print.byCommittee') }}</div>
+                        @for (c of s.committees; track c.committeeId) {
+                        <button type="button" (click)="printCounts(c.committeeId)" class="w-full text-start ps-6 pe-3 py-1.5 hover:bg-gray-50">
+                            <i class="fa-solid fa-users me-2 text-gray-400"></i>{{ committeeLabel(c.committeeNo, c.committeeName) }} <span class="text-xs text-gray-400">({{ c.entries }})</span></button>
+                        }
+                        }
+                    </div>
+                    }
+                </div>
+                <button type="button" (click)="act('approve')" class="toolbar-btn" [disabled]="isBusy() || !canApprove()" [title]="t('stockCount.actions.approve')"><i class="fas fa-check-circle"></i></button>
+                <button type="button" (click)="act('cancel')" class="toolbar-btn" [disabled]="isBusy() || !session() || statusId() > 3" [title]="t('stockCount.actions.cancel')"><i class="fas fa-ban"></i></button>
+                <button type="button" (click)="openSearch()" class="toolbar-btn" [title]="t('common.search')"><i class="fas fa-search"></i></button>
+                <!-- The count's own steps -->
+                <button type="button" (click)="takeSnapshot()" class="toolbar-btn" [disabled]="isBusy() || !isOpen() || !isNewWay()" [title]="hasSnapshot() ? t('stockCount.actions.resnapshot') : t('stockCount.actions.snapshot')"><i class="fa-solid fa-camera"></i></button>
+                <button type="button" (click)="refresh()" class="toolbar-btn" [disabled]="!session()" [title]="t('stockCount.refresh')"><i class="fa-solid fa-rotate"></i></button>
+                <a routerLink="/stocktaking-devices" class="toolbar-btn" [title]="t('nav.stockCountDevices')"><i class="fa-solid fa-mobile-screen"></i></a>
+                <app-toolbar-back />
+            </div>
+        </div>
+    </div>
+
+    <!-- ================= The count ================= -->
+    <div class="bg-white rounded-xl shadow-sm border border-green-200 p-3 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+            <h2 class="text-lg font-bold text-gray-800">
+                @if (session(); as s) {
+                <span dir="ltr">{{ s.sessionCode }}</span> {{ s.title ? '· ' + s.title : '' }}
+                <span class="ms-2 text-xs font-semibold rounded px-2 py-0.5" [class]="statusClass(s.statusId)">{{ t('stockCount.status.' + s.statusId) }}</span>
+                } @else {
+                {{ t('stockCount.new') }}
+                }
+            </h2>
+            <!-- Where the count is: set up, counting, counting finished, snapshot, approved -->
+            @if (session(); as s) { @if (s.statusId !== 5) {
+            <ol class="flex flex-wrap items-center gap-1 text-xs">
+                @for (st of stages(); track st.key; let i = $index) {
+                @if (i > 0) { <li class="text-gray-300"><i class="fa-solid fa-chevron-right flip-rtl"></i></li> }
+                <li class="px-2 py-1 rounded-full border font-semibold"
+                    [class.bg-green-600]="st.done" [class.text-white]="st.done" [class.border-green-600]="st.done"
+                    [class.border-blue-500]="st.current" [class.text-blue-700]="st.current" [class.text-gray-400]="!st.done && !st.current">
+                    @if (st.done) { <i class="fa-solid fa-check me-1"></i> }{{ t('stockCount.stages.' + st.key) }}</li>
+                }
+            </ol>
+            } }
+        </div>
+
+        @if (session(); as s) {
+        <!-- Progress -->
+        <div class="grid grid-cols-2 md:grid-cols-6 gap-2 text-sm">
+            <div class="border rounded-lg p-2"><div class="text-xs text-gray-500">{{ t('common.location') }}</div><div class="font-semibold">{{ s.locationName }}</div></div>
+            <div class="border rounded-lg p-2"><div class="text-xs text-gray-500">{{ t('stockCount.category') }}</div><div class="font-semibold">{{ s.categoryName || t('stockCount.allProducts') }}</div></div>
+            <div class="border rounded-lg p-2">
+                <div class="text-xs text-gray-500">{{ t('stockCount.counted') }}</div>
+                <div class="font-semibold font-mono">{{ s.progress.countedProducts }} / {{ s.progress.products }} <span class="text-xs text-gray-500">({{ progressPercent() }}%)</span></div>
+                <div class="h-1.5 bg-gray-100 rounded mt-1"><div class="h-1.5 bg-green-500 rounded" [style.width.%]="progressPercent()"></div></div>
+            </div>
+            <div class="border rounded-lg p-2"><div class="text-xs text-gray-500">{{ t('stockCount.entries') }}</div><div class="font-semibold font-mono">{{ s.progress.entries }} @if (s.progress.voidEntries) { <span class="text-xs text-red-600">(-{{ s.progress.voidEntries }})</span> }</div></div>
+            <div class="border rounded-lg p-2"><div class="text-xs text-gray-500">{{ t('stockCount.zones') }}</div><div class="font-semibold font-mono">{{ s.progress.closedZones }} / {{ s.progress.zones }}</div></div>
+            <div class="border rounded-lg p-2" [class.border-amber-300]="isOpen() && isNewWay() && !s.snapshotAt" [class.bg-amber-50]="isOpen() && isNewWay() && !s.snapshotAt">
+                <div class="text-xs text-gray-500">{{ isNewWay() ? t('stockCount.countDate') : t('stockCount.snapshotAt') }}</div>
+                @if (isNewWay()) {
+                <div class="font-semibold">{{ s.countDate | date:'dd-MM-yyyy' }}</div>
+                <div class="text-[11px]" [class.text-gray-500]="!!s.snapshotAt" [class.text-amber-700]="!s.snapshotAt">
+                    {{ s.snapshotAt ? t('stockCount.snapshotTaken', { date: (s.snapshotAt | date:'dd-MM-yyyy HH:mm') }) : t('stockCount.noSnapshot') }}</div>
+                } @else {
+                <div class="font-semibold text-xs">{{ s.snapshotAt ? (s.snapshotAt | date:'dd-MM-yyyy HH:mm') : '—' }}</div>
+                }
+            </div>
+        </div>
+        @if (isOpen() && isNewWay() && !s.snapshotAt) {
+        <div class="text-sm bg-amber-50 border border-amber-200 rounded-lg p-2 text-amber-800">
+            <i class="fa-solid fa-camera me-1"></i>{{ t('stockCount.snapshotNext', { date: (s.countDate | date:'dd-MM-yyyy') }) }}
+            <button type="button" (click)="takeSnapshot()" [disabled]="isBusy()" class="ms-2 underline font-semibold">{{ t('stockCount.actions.snapshot') }}</button>
+        </div>
+        }
+        @if (s.adjustmentCode) {
+        <div class="text-sm bg-emerald-50 border border-emerald-200 rounded-lg p-2 text-emerald-800">
+            <i class="fa-solid fa-circle-check me-1"></i>{{ t('stockCount.postedAs', { code: s.adjustmentCode }) }}
+            <a routerLink="/stockadjustment" class="underline ms-1">{{ t('nav.stockAdjustment') }}</a>
+        </div>
+        }
+
+        <!-- Tabs -->
+        <div class="flex flex-wrap gap-1 border-b text-sm">
+            @for (tb of ['setup', 'committees', 'zones', 'counts', 'review']; track tb) {
+            <button type="button" (click)="setTab($any(tb))" class="px-4 py-2 -mb-px border-b-2 font-semibold"
+                [class.border-green-600]="tab() === tb" [class.text-green-700]="tab() === tb"
+                [class.border-transparent]="tab() !== tb" [class.text-gray-500]="tab() !== tb">{{ t('stockCount.tabs.' + tb) }}</button>
+            }
+        </div>
+        }
+
+        <!-- ---------- Setup ---------- -->
+        @if (tab() === 'setup' || !session()) {
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-3 text-sm">
+            <label class="flex flex-col gap-1">
+                <span class="font-semibold text-gray-700">{{ t('stockCount.countTitle') }}</span>
+                <input type="text" maxlength="200" class="border rounded-lg !px-3 py-2" [disabled]="statusId() > 2" [value]="title()" (input)="title.set($any($event.target).value)"
+                    [placeholder]="t('stockCount.titlePlaceholder')">
+            </label>
+            <label class="flex flex-col gap-1">
+                <span class="font-semibold text-gray-700">{{ t('common.location') }}</span>
+                <app-search-select class="block min-w-48" [selected]="locationId()" (picked)="locationId.set($event)" [disabled]="!canChangeScope()" [options]="leafLocations() | searchOptions:'locationId':'locationName'" [noneLabel]="t('common.selectLocation')" [placeholder]="t('common.selectLocation')" [noResultsText]="t('common.noResults')" />
+            </label>
+            <label class="flex flex-col gap-1">
+                <span class="font-semibold text-gray-700">{{ t('stockCount.countDate') }}</span>
+                @if (isNewWay()) {
+                <app-date-input inputClass="border rounded-lg !px-3 py-2" [disabled]="statusId() > 2" [value]="countDate()" (valueChange)="countDate.set($event)" />
+                <span class="text-xs text-gray-500">{{ t('stockCount.countDateHint') }}</span>
+                } @else {
+                <span class="text-xs text-gray-500 py-2">{{ t('stockCount.oldWay') }}</span>
+                }
+            </label>
+            <label class="flex flex-col gap-1">
+                <span class="font-semibold text-gray-700">{{ t('stockCount.category') }}</span>
+                <app-search-select class="block min-w-48" [disabled]="!canChangeScope()" [selected]="categoryId()" (picked)="categoryId.set($event)" [options]="categories() | searchOptions:'id':'name'" [noneLabel]="t('stockCount.allProducts')" [placeholder]="t('stockCount.allProducts')" [noResultsText]="t('common.noResults')" />
+                <span class="text-xs text-gray-500">{{ t('stockCount.categoryHint') }}</span>
+            </label>
+            <label class="flex items-start gap-2">
+                <input type="checkbox" class="mt-1" [disabled]="statusId() > 2" [checked]="isBlind()" (change)="isBlind.set($any($event.target).checked)">
+                <span><span class="font-semibold text-gray-700">{{ t('stockCount.blind') }}</span><br><span class="text-xs text-gray-500">{{ t('stockCount.blindHint') }}</span></span>
+            </label>
+            <label class="flex items-start gap-2">
+                <input type="checkbox" class="mt-1" [disabled]="statusId() > 2" [checked]="uncountedAsZero()" (change)="uncountedAsZero.set($any($event.target).checked)">
+                <span><span class="font-semibold text-gray-700">{{ t('stockCount.uncountedAsZero') }}</span><br><span class="text-xs text-gray-500">{{ t('stockCount.uncountedAsZeroHint') }}</span></span>
+            </label>
+            <label class="flex flex-col gap-1">
+                <span class="font-semibold text-gray-700">{{ t('common.note') }}</span>
+                <input type="text" maxlength="500" class="border rounded-lg !px-3 py-2" [disabled]="statusId() > 2" [value]="notes()" (input)="notes.set($any($event.target).value)">
+            </label>
+        </div>
+        <p class="text-xs text-gray-500">{{ t('stockCount.flowHint') }}</p>
+        @if (session(); as s) {
+        <p class="text-xs text-gray-500">
+            {{ t('stockCount.createdBy', { name: s.createdByName || '—', date: (s.createdAt | date:'dd-MM-yyyy HH:mm') }) }}
+            @if (s.openedAt) { · {{ t('stockCount.openedBy', { name: s.openedByName || '—', date: (s.openedAt | date:'dd-MM-yyyy HH:mm') }) }} }
+            @if (s.closedAt) { · {{ t('stockCount.closedBy', { name: s.closedByName || '—', date: (s.closedAt | date:'dd-MM-yyyy HH:mm') }) }} }
+            @if (s.snapshotAt && isNewWay()) { · {{ t('stockCount.snapshotBy', { name: s.snapshotByName || '—', date: (s.snapshotAt | date:'dd-MM-yyyy HH:mm') }) }} }
+            @if (s.approvedAt) { · {{ t('stockCount.approvedBy', { name: s.approvedByName || '—', date: (s.approvedAt | date:'dd-MM-yyyy HH:mm') }) }} }
+        </p>
+        }
+        }
+
+        @if (session(); as s) {
+        <!-- ---------- Committees ---------- -->
+        @if (tab() === 'committees') {
+        <div class="space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+                <p class="text-xs text-gray-500">{{ t('stockCount.committeesHint') }}</p>
+                @if (canEditTeams() && !committeeEdit()) {
+                <button type="button" (click)="editCommittee(0)" class="bg-green-600 text-white px-3 py-1.5 rounded-lg font-semibold hover:bg-green-700 text-sm">
+                    <i class="fa fa-plus me-1"></i>{{ t('stockCount.addCommittee') }}</button>
+                }
+            </div>
+
+            @if (committeeEdit(); as c) {
+            <div class="border border-blue-200 bg-blue-50/40 rounded-xl p-3 space-y-2 text-sm">
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-2">
+                    <label class="flex flex-col gap-1">
+                        <span class="font-semibold text-gray-700">{{ t('stockCount.committeeName') }}</span>
+                        <input type="text" maxlength="100" class="border rounded-lg !px-3 py-2 bg-white" [value]="c.committeeName" (input)="setCommitteeField('committeeName', $any($event.target).value)">
+                    </label>
+                    <label class="flex flex-col gap-1">
+                        <span class="font-semibold text-gray-700">{{ t('common.note') }}</span>
+                        <input type="text" maxlength="300" class="border rounded-lg !px-3 py-2 bg-white" [value]="c.notes" (input)="setCommitteeField('notes', $any($event.target).value)">
+                    </label>
+                </div>
+                <table class="w-full text-start bg-white border rounded-lg">
+                    <thead class="text-xs text-gray-500 bg-gray-50"><tr><th class="px-3 py-2">{{ t('stockCount.member') }}</th><th class="px-3 py-2 w-48">{{ t('stockCount.role') }}</th><th class="w-12"></th></tr></thead>
+                    <tbody>
+                        @for (m of c.members; track m.userId) {
+                        <tr class="border-t">
+                            <td class="px-3 py-2">{{ m.userName }}</td>
+                            <td class="px-3 py-2">
+                                <select class="border rounded px-2 py-1" (change)="setMemberRole(m.userId, $any($event.target).value)">
+                                    @for (r of roles; track r) { <option [value]="r" [selected]="r === m.memberRole">{{ t('stockCount.roles.' + r) }}</option> }
+                                </select>
+                            </td>
+                            <td class="text-center"><button type="button" (click)="removeMember(m.userId)" [disabled]="isBusy()" class="text-gray-400 hover:text-red-600 disabled:opacity-40" [title]="t('common.delete')"><i class="fas fa-trash"></i></button></td>
+                        </tr>
+                        } @empty {
+                        <tr><td colspan="3" class="px-3 py-3 text-center text-gray-400">{{ t('stockCount.noMembers') }}</td></tr>
+                        }
+                        <tr class="border-t bg-green-50/40">
+                            <td class="px-3 py-2">
+                                <select class="border rounded px-2 py-1 w-full" [disabled]="isBusy()" (change)="pickMember($any($event.target).value)">
+                                    <option value="" [selected]="!newMemberId()">{{ t('stockCount.chooseUser') }}</option>
+                                    @for (u of users(); track u.userId) {
+                                    @if (!isInOtherCommittee(u.userId)) { <option [value]="u.userId" [selected]="u.userId === newMemberId()">{{ u.userName }}</option> }
+                                    }
+                                </select>
+                            </td>
+                            <td class="px-3 py-2">
+                                <select class="border rounded px-2 py-1" (change)="newMemberRole.set($any($event.target).value)">
+                                    @for (r of roles; track r) { <option [value]="r" [selected]="r === newMemberRole()">{{ t('stockCount.roles.' + r) }}</option> }
+                                </select>
+                            </td>
+                            <td class="text-center"><button type="button" (click)="addMember()" [disabled]="isBusy()" class="text-green-700 hover:text-green-900 disabled:opacity-40" [title]="t('stockCount.addMember')"><i class="fa fa-plus"></i></button></td>
+                        </tr>
+                    </tbody>
+                </table>
+                <div class="flex gap-2">
+                    <button type="button" (click)="saveCommittee()" [disabled]="isBusy()" class="bg-blue-600 text-white px-4 py-1.5 rounded-lg font-semibold hover:bg-blue-700 disabled:bg-gray-400">
+                        <i class="fa-solid fa-floppy-disk me-1"></i>{{ t('common.save') }}</button>
+                    <button type="button" (click)="closeCommittee()" class="px-4 py-1.5 rounded-lg border hover:bg-gray-50">{{ t('common.close') }}</button>
+                    <span class="self-center text-xs text-gray-500">{{ t(c.committeeId ? 'stockCount.membersSavedHint' : 'stockCount.membersNewHint') }}</span>
+                </div>
+            </div>
+            }
+
+            <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-2">
+                @for (c of s.committees; track c.committeeId) {
+                <div class="border rounded-xl p-3 text-sm space-y-2">
+                    <div class="flex items-center justify-between gap-2">
+                        <div class="font-bold text-gray-800">{{ committeeLabel(c.committeeNo, c.committeeName) }}</div>
+                        <div class="flex gap-1">
+                            <span class="text-xs text-gray-500 me-2">{{ t('stockCount.entriesCount', { n: c.entries }) }}</span>
+                            @if (canEditTeams()) {
+                            <button type="button" (click)="editCommittee(c.committeeId)" class="text-gray-500 hover:text-blue-700 px-1" [title]="t('common.edit')"><i class="fas fa-pen"></i></button>
+                            @if (c.entries === 0) {
+                            <button type="button" (click)="deleteCommittee(c.committeeId, c.committeeName)" class="text-gray-500 hover:text-red-600 px-1" [title]="t('common.delete')"><i class="fas fa-trash"></i></button>
+                            }
+                            }
+                            @if (canClearCounts()) {
+                            <button type="button" (click)="clearCommitteeCounts(c.committeeId, c.committeeNo, c.committeeName, c.entries)" [disabled]="isBusy()"
+                                class="text-gray-500 hover:text-red-600 px-1 disabled:opacity-40" [title]="t('stockCount.clearCounts')"><i class="fas fa-eraser"></i></button>
+                            }
+                        </div>
+                    </div>
+                    @if (c.notes) { <div class="text-xs text-gray-500">{{ c.notes }}</div> }
+                    <ul class="space-y-1">
+                        @for (m of c.members; track m.userId) {
+                        <li class="flex items-center justify-between"><span>{{ m.userName }}</span><span class="text-xs rounded px-2 py-0.5 bg-gray-100">{{ t('stockCount.roles.' + m.memberRole) }}</span></li>
+                        }
+                    </ul>
+                </div>
+                } @empty {
+                <div class="text-sm text-gray-400 p-3">{{ t('stockCount.noCommittees') }}</div>
+                }
+            </div>
+        </div>
+        }
+
+        <!-- ---------- Zones ---------- -->
+        @if (tab() === 'zones') {
+        <div class="space-y-2 text-sm">
+            <p class="text-xs text-gray-500">{{ t('stockCount.zonesHint') }}</p>
+            <div class="overflow-x-auto border rounded-lg">
+                <table class="w-full text-start">
+                    <thead class="text-xs font-semibold text-gray-600 uppercase bg-gray-50">
+                        <tr class="border-b">
+                            <th class="px-3 py-2 w-32">{{ t('stockCount.zoneCode') }}</th>
+                            <th class="px-3 py-2">{{ t('stockCount.zoneName') }}</th>
+                            <th class="px-3 py-2">{{ t('stockCount.committee') }}</th>
+                            <th class="px-3 py-2 text-end">{{ t('stockCount.entries') }}</th>
+                            <th class="px-3 py-2">{{ t('common.status') }}</th>
+                            <th class="px-3 py-2 w-28"></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @for (z of s.zones; track z.zoneId) {
+                        <tr class="border-b border-gray-100">
+                            <td class="px-3 py-2"><input type="text" maxlength="30" dir="ltr" class="w-28 border-b !px-1 font-mono" [disabled]="!canEditTeams()" [value]="z.zoneCode" (change)="renameZone(z.zoneId, 'zoneCode', $any($event.target).value)"></td>
+                            <td class="px-3 py-2"><input type="text" maxlength="100" class="w-full border-b !px-1" [disabled]="!canEditTeams()" [value]="z.zoneName ?? ''" (change)="renameZone(z.zoneId, 'zoneName', $any($event.target).value)"></td>
+                            <td class="px-3 py-2">
+                                <select class="border rounded px-2 py-1" [disabled]="!canEditTeams()" (change)="setZoneCommittee(z.zoneId, $any($event.target).value)">
+                                    <option value="" [selected]="!z.committeeId">{{ t('stockCount.anyCommittee') }}</option>
+                                    @for (c of s.committees; track c.committeeId) { <option [value]="c.committeeId" [selected]="c.committeeId === z.committeeId">{{ committeeLabel(c.committeeNo, c.committeeName) }}</option> }
+                                </select>
+                            </td>
+                            <td class="px-3 py-2 text-end font-mono">{{ z.entries }}</td>
+                            <td class="px-3 py-2 text-xs">
+                                @if (z.isClosed) { <span class="text-green-700 font-semibold"><i class="fa-solid fa-lock me-1"></i>{{ t('stockCount.zoneClosed') }}</span> <span class="text-gray-500">{{ z.closedByName }}</span> }
+                                @else { <span class="text-gray-500">{{ t('stockCount.zoneOpen') }}</span> }
+                            </td>
+                            <td class="px-3 py-2 whitespace-nowrap text-end">
+                                @if (isCounting()) {
+                                <button type="button" (click)="setZoneClosed(z.zoneId, !z.isClosed)" class="text-gray-500 hover:text-blue-700 px-1" [title]="z.isClosed ? t('stockCount.openZone') : t('stockCount.closeZone')">
+                                    <i class="fa-solid" [class.fa-lock-open]="z.isClosed" [class.fa-lock]="!z.isClosed"></i></button>
+                                }
+                                @if (canEditTeams() && z.entries === 0) {
+                                <button type="button" (click)="deleteZone(z.zoneId, z.zoneCode)" class="text-gray-500 hover:text-red-600 px-1" [title]="t('common.delete')"><i class="fas fa-trash"></i></button>
+                                }
+                            </td>
+                        </tr>
+                        }
+                        @if (canEditTeams()) {
+                        <tr class="bg-green-50/40">
+                            <td class="px-3 py-2"><input type="text" maxlength="30" dir="ltr" class="w-28 border rounded !px-2 py-1 font-mono" placeholder="A-01" [value]="newZoneCode()" (input)="newZoneCode.set($any($event.target).value)"></td>
+                            <td class="px-3 py-2"><input type="text" maxlength="100" class="w-full border rounded !px-2 py-1" [value]="newZoneName()" (input)="newZoneName.set($any($event.target).value)"></td>
+                            <td class="px-3 py-2">
+                                <select class="border rounded px-2 py-1" (change)="newZoneCommitteeId.set(+$any($event.target).value || null)">
+                                    <option value="">{{ t('stockCount.anyCommittee') }}</option>
+                                    @for (c of s.committees; track c.committeeId) { <option [value]="c.committeeId">{{ committeeLabel(c.committeeNo, c.committeeName) }}</option> }
+                                </select>
+                            </td>
+                            <td colspan="2"></td>
+                            <td class="px-3 py-2 text-end"><button type="button" (click)="addZone()" class="text-green-700 hover:text-green-900 font-semibold"><i class="fa fa-plus me-1"></i>{{ t('stockCount.addZone') }}</button></td>
+                        </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+        }
+
+        <!-- ---------- Counts ---------- -->
+        @if (tab() === 'counts') {
+        <div class="space-y-2 text-sm">
+            @if (isDraft()) {
+            <!-- A draft of before: counts are typed in once it is counting (Save starts it) -->
+            <div class="bg-amber-50 border border-amber-200 rounded-lg p-3 text-amber-800">
+                <i class="fa-solid fa-circle-info me-1"></i>{{ t('stockCount.draftNotCounting') }}
+            </div>
+            }
+            @if (isCounting()) {
+            <!-- Typed in (a supervisor, or counts read from a PDA): Enter moves barcode > unit > quantity > PDA > committee >
+                 zone; Enter on the zone adds the count. The PDA, the committee and the zone stay for the next count. -->
+            <div class="border border-blue-200 bg-blue-50/40 rounded-xl p-3 flex flex-wrap items-end gap-2">
+                <div class="relative">
+                    <label class="flex flex-col gap-1">
+                        <span class="font-semibold text-gray-700">{{ t('stockCount.barcodeOrName') }}</span>
+                        <input #barcodeInput type="text" class="w-72 h-10 border rounded-lg !px-3 bg-white" [value]="manualBarcode()" (input)="searchProduct($any($event.target).value)"
+                            (keydown.enter)="$event.preventDefault(); toProduct([unitSelect, qtyInput])">
+                    </label>
+                    @if (productResults().length > 0) {
+                    <ul class="absolute z-20 mt-1 w-full max-h-64 overflow-auto bg-white border rounded-lg shadow-lg">
+                        @for (p of productResults(); track p.unitBarcode) {
+                        <li><button type="button" (click)="pickProduct(p, [unitSelect, qtyInput])" class="w-full text-start px-3 py-1.5 hover:bg-green-50">{{ p.productName }} <span class="text-xs text-gray-500 font-mono" dir="ltr">{{ p.unitBarcode }}</span></button></li>
+                        }
+                    </ul>
+                    }
+                </div>
+                <!-- The unit of the barcode (another unit of the product can be chosen) and its factor -->
+                <label class="flex flex-col gap-1">
+                    <span class="font-semibold text-gray-700">{{ t('lines.unit') }}</span>
+                    <select #unitSelect class="w-72 min-w-72 max-w-72 h-10 border rounded-lg px-3 bg-white" [disabled]="manualUnits().length < 2" (change)="manualUnitId.set(+$any($event.target).value || null)"
+                        (keydown.enter)="$event.preventDefault(); focusNext([qtyInput])">
+                        @if (manualUnits().length === 0) { <option value="">—</option> }
+                        @for (u of manualUnits(); track u.unitId) { <option [value]="u.unitId" [selected]="u.unitId === manualUnitId()">{{ unitLabel(u) }}</option> }
+                    </select>
+                </label>
+                <div class="flex flex-col gap-1">
+                    <span class="font-semibold text-gray-700">{{ t('stockCount.factor') }}</span>
+                    <span class="w-20 h-[30px] border border-gray-300 rounded-md px-2 bg-gray-50 font-mono text-xs flex items-center justify-end" dir="ltr">{{ manualUnit() ? '× ' + manualUnit()!.unitFactor : '—' }}</span>
+                </div>
+                <label class="flex flex-col gap-1">
+                    <span class="font-semibold text-gray-700">{{ t('common.quantity') }}</span>
+                    <input #qtyInput type="number" min="0" step="any" class="w-28 h-10 border rounded-lg !px-3 text-end bg-white" [value]="manualQty()" (input)="manualQty.set(+$any($event.target).value)"
+                        (keydown.enter)="$event.preventDefault(); focusNext([deviceSelect, committeeSelect, zoneSelect])">
+                </label>
+                <label class="flex flex-col gap-1">
+                    <span class="font-semibold text-gray-700">{{ t('stockCount.device') }} <span class="text-red-600">*</span></span>
+                    <select #deviceSelect class="w-56 min-w-56 max-w-56 h-10 border rounded-lg px-3 bg-white" [class.border-red-300]="!manualDeviceId()" (change)="manualDeviceId.set(+$any($event.target).value || null)"
+                        (keydown.enter)="$event.preventDefault(); focusNext([committeeSelect, zoneSelect])">
+                        <option value="" [selected]="!manualDeviceId()">{{ t('stockCount.chooseDevice') }}</option>
+                        @for (d of sessionDevices(); track d.deviceId) { <option [value]="d.deviceId" [selected]="d.deviceId === manualDeviceId()">{{ deviceLabel(d) }}</option> }
+                    </select>
+                </label>
+                <label class="flex flex-col gap-1">
+                    <span class="font-semibold text-gray-700">{{ t('stockCount.committee') }} <span class="text-red-600">*</span></span>
+                    <select #committeeSelect class="w-72 min-w-72 max-w-72 h-10 border rounded-lg px-3 bg-white disabled:bg-gray-100 disabled:text-gray-700" [class.border-red-300]="!manualCommitteeId()" [disabled]="!isAdmin()"
+                        [title]="isAdmin() ? '' : t('stockCount.import.ownCommitteeOnly')" (change)="setManualCommittee(+$any($event.target).value || null)"
+                        (keydown.enter)="$event.preventDefault(); focusNext([zoneSelect])">
+                        @if (isAdmin()) { <option value="" [selected]="!manualCommitteeId()">{{ t('stockCount.chooseCommittee') }}</option> }
+                        @else if (!myCommittee()) { <option value="">{{ t('stockCount.import.noOwnCommittee') }}</option> }
+                        @for (c of committeeChoices(); track c.committeeId) { <option [value]="c.committeeId" [selected]="c.committeeId === manualCommitteeId()">{{ committeeLabel(c.committeeNo, c.committeeName) }}</option> }
+                    </select>
+                </label>
+                <label class="flex flex-col gap-1">
+                    <span class="font-semibold text-gray-700">{{ t('stockCount.zone') }}</span>
+                    <select #zoneSelect class="w-80 min-w-80 max-w-80 h-10 border rounded-lg px-3 bg-white" (change)="manualZoneId.set(+$any($event.target).value || null)"
+                        (keydown.enter)="$event.preventDefault(); addManual(barcodeInput)">
+                        <option value="" [selected]="!manualZoneId()">—</option>
+                        @for (z of manualZones(); track z.zoneId) { <option [value]="z.zoneId" [selected]="z.zoneId === manualZoneId()">{{ z.zoneCode }} {{ z.zoneName || '' }}</option> }
+                    </select>
+                </label>
+                <button type="button" (click)="addManual(barcodeInput)" [disabled]="isBusy()" class="h-10 bg-green-600 text-white px-4 rounded-lg font-semibold hover:bg-green-700 disabled:bg-gray-400">
+                    <i class="fa fa-plus me-1"></i>{{ t('stockCount.addCount') }}</button>
+                <button type="button" (click)="openImport()" class="h-10 px-3 rounded-lg border border-green-600 text-green-800 font-semibold hover:bg-green-50" [title]="t('stockCount.import.title')">
+                    <i class="fas fa-file-excel me-1"></i>{{ t('stockCount.import.button') }}</button>
+                @if (manualProductName()) {
+                <p class="w-full text-sm text-gray-700"><i class="fa-solid fa-box me-1 text-gray-400"></i>{{ manualProductName() }}
+                    @if (manualUnit() && manualUnit()!.unitFactor !== 1) { <span class="text-gray-500">— {{ t('stockCount.inBase', { qty: manualQty() * manualUnit()!.unitFactor }) }}</span> }</p>
+                }
+                @if (sessionDevices().length === 0) {
+                <p class="w-full text-xs text-red-700"><i class="fa-solid fa-triangle-exclamation me-1"></i>{{ t('stockCount.noDevices') }}
+                    <a routerLink="/stocktaking-devices" class="underline ms-1">{{ t('nav.stockCountDevices') }}</a></p>
+                }
+                <p class="w-full text-xs text-gray-500">{{ t('stockCount.manualHint') }}</p>
+            </div>
+            }
+
+            <div class="flex flex-wrap items-end gap-2">
+                <label class="flex flex-col gap-1">
+                    <span class="text-gray-600">{{ t('lines.product') }}</span>
+                    <div class="relative">
+                        <i class="fa-solid fa-magnifying-glass absolute start-3 top-1/2 -translate-y-1/2 text-gray-400 text-xs pointer-events-none"></i>
+                        <input type="search" class="w-72 h-10 border rounded-lg !ps-8 pe-3 bg-white" [placeholder]="t('stockCount.searchCounts')"
+                            [value]="entrySearch()" (input)="searchEntries($any($event.target).value)">
+                    </div>
+                </label>
+                <label class="flex flex-col gap-1">
+                    <span class="text-gray-600">{{ t('stockCount.zone') }}</span>
+                    <select class="w-64 h-10 border rounded-lg px-3 bg-white" (change)="entryZoneFilter.set(+$any($event.target).value || null); loadEntries()">
+                        <option value="">{{ t('common.all') }}</option>
+                        @for (z of s.zones; track z.zoneId) { <option [value]="z.zoneId">{{ z.zoneCode }} {{ z.zoneName || '' }}</option> }
+                    </select>
+                </label>
+                <label class="flex flex-col gap-1">
+                    <span class="text-gray-600">{{ t('stockCount.committee') }}</span>
+                    <select class="w-64 h-10 border rounded-lg px-3 bg-white" (change)="entryCommitteeFilter.set(+$any($event.target).value || null); loadEntries()">
+                        <option value="">{{ t('common.all') }}</option>
+                        @for (c of s.committees; track c.committeeId) { <option [value]="c.committeeId">{{ committeeLabel(c.committeeNo, c.committeeName) }}</option> }
+                    </select>
+                </label>
+                <button type="button" (click)="loadEntries()" class="h-10 px-3 rounded-lg border hover:bg-gray-50"><i class="fa-solid fa-rotate me-1"></i>{{ t('stockCount.refresh') }}</button>
+                @if (canChangeEntries()) {
+                <button type="button" (click)="deleteSelectedEntries()" [disabled]="isBusy() || selectedEntries().size === 0"
+                    class="h-10 px-3 rounded-lg border border-red-300 text-red-700 hover:bg-red-50 disabled:opacity-40 disabled:hover:bg-transparent">
+                    <i class="fa-solid fa-trash me-1"></i>{{ t('stockCount.deleteSelected', { n: selectedEntries().size }) }}</button>
+                }
+            </div>
+            <div class="overflow-x-auto border rounded-lg">
+                <table class="w-full text-start">
+                    <thead class="text-xs font-semibold text-gray-600 uppercase bg-gray-50">
+                        <tr class="border-b">
+                            @if (canChangeEntries()) {
+                            <th class="ps-3 py-2 w-8"><input type="checkbox" class="w-4 h-4 align-middle" [title]="t('stockCount.selectAll')" [checked]="allEntriesSelected()"
+                                [disabled]="visibleEntries().length === 0" (change)="toggleAllEntries($any($event.target).checked)"></th>
+                            }
+                            <th class="px-3 py-2 text-end" [title]="t('stockCount.serialHint')">#</th>
+                            <th class="px-3 py-2">{{ t('stockCount.countedAt') }}</th>
+                            <th class="px-3 py-2">{{ t('lines.product') }}</th>
+                            <th class="px-3 py-2">{{ t('lines.unit') }}</th>
+                            <th class="px-3 py-2 text-end">{{ t('stockCount.factor') }}</th>
+                            <th class="px-3 py-2 text-end">{{ t('common.quantity') }}</th>
+                            <th class="px-3 py-2 text-end">{{ t('stockCount.baseQty') }}</th>
+                            <th class="px-3 py-2">{{ t('stockCount.zone') }}</th>
+                            <th class="px-3 py-2">{{ t('stockCount.committee') }}</th>
+                            <th class="px-3 py-2">{{ t('stockCount.by') }}</th>
+                            <th class="px-3 py-2 w-20"></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @for (e of visibleEntries(); track e.entryId) {
+                        <tr class="border-b border-gray-100" [class.line-through]="e.isVoid" [class.text-gray-400]="e.isVoid" [class.bg-blue-50]="selectedEntries().has(e.entryId)" [title]="e.isVoid ? (e.voidReason || '') + ' · ' + (e.voidedByName || '') : ''">
+                            @if (canChangeEntries()) {
+                            <td class="ps-3 py-2"><input type="checkbox" class="w-4 h-4 align-middle" [checked]="selectedEntries().has(e.entryId)" (change)="toggleEntry(e.entryId, $any($event.target).checked)"></td>
+                            }
+                            <td class="px-3 py-2 text-end font-mono text-xs text-gray-500">{{ e.serialNo ?? '' }}</td>
+                            <td class="px-3 py-2 text-xs whitespace-nowrap">{{ e.countedAt | date:'dd-MM-yyyy HH:mm:ss' }}</td>
+                            <td class="px-3 py-2 font-medium">{{ e.productName }} <span class="text-xs text-gray-500 font-mono" dir="ltr">{{ e.barcode }}</span></td>
+                            <td class="px-3 py-2">{{ e.unitName }}</td>
+                            <td class="px-3 py-2 text-end font-mono" dir="ltr">× {{ e.factor | number:'1.0-3' }}</td>
+                            <td class="px-3 py-2 text-end font-mono">{{ e.quantity | number:'1.0-3' }}</td>
+                            <td class="px-3 py-2 text-end font-mono">{{ e.baseQty | number:'1.0-3' }}</td>
+                            <td class="px-3 py-2 font-mono text-xs">{{ e.zoneCode || '—' }}</td>
+                            <td class="px-3 py-2 text-xs">{{ e.committeeName ? committeeLabel(e.committeeNo, e.committeeName) : '—' }}</td>
+                            <td class="px-3 py-2 text-xs">{{ e.userName }} @if (e.deviceName) { <span class="text-gray-500">· {{ e.deviceName }}</span> } @else { <span class="text-gray-500">· {{ e.source }}</span> }</td>
+                            <td class="px-3 py-2 text-center whitespace-nowrap">
+                                @if (canChangeEntries()) {
+                                <button type="button" (click)="editEntry(e)" class="text-gray-400 hover:text-blue-600 me-3" [title]="t('common.edit')"><i class="fa-solid fa-pen"></i></button>
+                                <button type="button" (click)="deleteEntry(e)" class="text-gray-400 hover:text-red-600" [title]="t('common.delete')"><i class="fa-solid fa-trash"></i></button>
+                                }
+                            </td>
+                        </tr>
+                        } @empty {
+                        <tr><td [attr.colspan]="canChangeEntries() ? 12 : 11" class="px-3 py-4 text-center text-gray-400">{{ entriesLoading() ? t('common.loading') : (entrySearch().trim() ? t('common.noResults') : t('stockCount.noEntries')) }}</td></tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+        }
+
+        <!-- ---------- Review ---------- -->
+        @if (tab() === 'review') {
+        <div class="space-y-2 text-sm">
+            @if (isDraft()) {
+            <p class="text-gray-400 p-3">{{ t('stockCount.reviewAfterOpen') }}</p>
+            } @else {
+            <div class="grid grid-cols-2 md:grid-cols-5 gap-2">
+                <div class="border rounded-lg p-2"><div class="text-xs text-gray-500">{{ t('stockCount.counted') }}</div><div class="font-semibold font-mono">{{ reviewTotals().counted }} / {{ reviewTotals().lines }}</div></div>
+                <div class="border rounded-lg p-2"><div class="text-xs text-gray-500">{{ t('stockCount.withDifference') }}</div><div class="font-semibold font-mono">{{ reviewTotals().withDifference }}</div></div>
+                <div class="border rounded-lg p-2"><div class="text-xs text-gray-500">{{ t('stockCount.gain') }}</div><div class="font-semibold font-mono text-green-700">{{ reviewTotals().gain | price:'cost' }}</div></div>
+                <div class="border rounded-lg p-2"><div class="text-xs text-gray-500">{{ t('stockCount.loss') }}</div><div class="font-semibold font-mono text-red-600">{{ reviewTotals().loss | price:'cost' }}</div></div>
+                <div class="border rounded-lg p-2"><div class="text-xs text-gray-500">{{ t('stockCount.net') }}</div><div class="font-semibold font-mono" [class.text-red-600]="reviewTotals().net < 0">{{ reviewTotals().net | price:'cost' }}</div></div>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+                @for (f of reviewFilters; track f) {
+                <button type="button" (click)="reviewFilter.set(f)" class="px-3 py-1 rounded-full border text-xs font-semibold"
+                    [class.bg-green-600]="reviewFilter() === f" [class.text-white]="reviewFilter() === f">{{ t('stockCount.reviewFilters.' + f) }} ({{ reviewFilterCounts()[f] }})</button>
+                }
+                <div class="relative ms-auto">
+                    <i class="fa-solid fa-magnifying-glass absolute start-3 top-1/2 -translate-y-1/2 text-gray-400 text-xs pointer-events-none"></i>
+                    <input type="search" class="w-72 h-10 border rounded-lg !ps-8 pe-3 bg-white" [placeholder]="t('stockCount.searchCounts')"
+                        [value]="reviewSearch()" (input)="reviewSearch.set($any($event.target).value)">
+                </div>
+                <button type="button" (click)="loadReview()" class="h-10 px-3 rounded-lg border hover:bg-gray-50"><i class="fa-solid fa-rotate me-1"></i>{{ t('stockCount.refresh') }}</button>
+            </div>
+            <p class="text-xs text-gray-500">{{ isNewWay() ? t('stockCount.reviewHintDate') : t('stockCount.reviewHint') }}</p>
+            @if (isNewWay() && !s.snapshotAt) {
+            <p class="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-lg p-2"><i class="fa-solid fa-circle-info me-1"></i>{{ t('stockCount.expectedAfterSnapshot') }}</p>
+            }
+            <div class="overflow-x-auto border rounded-lg">
+                <table class="w-full text-start">
+                    <thead class="text-xs font-semibold text-gray-600 uppercase bg-gray-50">
+                        <tr class="border-b">
+                            <th class="px-3 py-2 text-end w-12">#</th>
+                            <th class="px-3 py-2">{{ t('lines.product') }}</th>
+                            <th class="px-3 py-2">{{ t('lines.unit') }}</th>
+                            <th class="px-3 py-2 text-end">{{ t('stockCount.snapshot') }}</th>
+                            @if (!isNewWay()) { <th class="px-3 py-2 text-end" [title]="t('stockCount.movesHint')">{{ t('stockCount.moves') }}</th> }
+                            <th class="px-3 py-2 text-end">{{ t('stockCount.expected') }}</th>
+                            <th class="px-3 py-2 text-end">{{ t('stockCount.countedQty') }}</th>
+                            <th class="px-3 py-2 text-end">{{ t('stockCount.difference') }}</th>
+                            <th class="px-3 py-2 text-end">{{ t('lines.cost') }}</th>
+                            <th class="px-3 py-2 text-end">{{ t('stockCount.differenceValue') }}</th>
+                            <th class="px-3 py-2 text-end">{{ t('stockCount.entries') }}</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @for (l of visibleReview(); track l.productId) {
+                        <tr class="border-b border-gray-100 hover:bg-gray-50 cursor-pointer" (click)="showProductCounts(l.productId)" [title]="t('stockCount.showCounts')">
+                            <td class="px-3 py-2 text-end font-mono text-xs text-gray-500">{{ $index + 1 }}</td>
+                            <td class="px-3 py-2 font-medium">{{ l.productName }} <span class="text-xs text-gray-500 font-mono" dir="ltr">{{ l.barcode }}</span></td>
+                            <td class="px-3 py-2">{{ l.unitName }}</td>
+                            <td class="px-3 py-2 text-end font-mono">{{ hideExpected() ? '•' : l.expectedQty === null ? '—' : (l.snapshotQty | number:'1.0-3') }}</td>
+                            @if (!isNewWay()) { <td class="px-3 py-2 text-end font-mono text-gray-500">{{ hideExpected() ? '•' : (l.moves | number:'1.0-3') }}</td> }
+                            <td class="px-3 py-2 text-end font-mono">{{ hideExpected() ? '•' : l.expectedQty === null ? '—' : (l.expectedQty | number:'1.0-3') }}</td>
+                            <td class="px-3 py-2 text-end font-mono font-semibold">{{ l.countedQty === null ? '—' : (l.countedQty | number:'1.0-3') }}</td>
+                            <td class="px-3 py-2 text-end font-mono font-semibold" [class.text-green-700]="(l.difference ?? 0) > 0" [class.text-red-600]="(l.difference ?? 0) < 0">
+                                {{ l.difference === null ? '—' : (l.difference | number:'1.0-3') }}</td>
+                            <td class="px-3 py-2 text-end font-mono">{{ l.unitCost | price:'cost' }}</td>
+                            <td class="px-3 py-2 text-end font-mono" [class.text-green-700]="l.differenceValue > 0" [class.text-red-600]="l.differenceValue < 0">{{ l.differenceValue | price:'cost' }}</td>
+                            <td class="px-3 py-2 text-end">{{ l.entries }}</td>
+                        </tr>
+                        } @empty {
+                        <tr><td [attr.colspan]="isNewWay() ? 10 : 11" class="px-3 py-4 text-center text-gray-400">{{ reviewLoading() ? t('common.loading') : t('common.noResults') }}</td></tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+            }
+        </div>
+        }
+        }
+    </div>
+</div>
+
+<!-- Edit / delete one count -->
+@if (entryForm(); as f) {
+<div class="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4" (click)="entryForm.set(null)">
+    <div class="bg-white rounded-xl shadow-xl w-full max-w-lg p-4 space-y-3 text-sm" (click)="$event.stopPropagation()">
+        <div class="flex items-center justify-between">
+            <h2 class="text-lg font-bold text-gray-800"><i class="fa-solid fa-pen me-2 text-gray-500"></i>{{ t('stockCount.editTitle') }}</h2>
+            <button type="button" (click)="entryForm.set(null)" class="text-gray-400 hover:text-gray-700" [title]="t('common.close')"><i class="fa-solid fa-xmark text-lg"></i></button>
+        </div>
+        <div class="rounded-lg bg-gray-50 border px-3 py-2">
+            <div class="font-medium">{{ f.entry.productName }} <span class="text-xs text-gray-500 font-mono" dir="ltr">{{ f.entry.barcode }}</span></div>
+            <div class="text-xs text-gray-500">{{ f.entry.unitName }} <span dir="ltr">× {{ f.entry.factor | number:'1.0-3' }}</span> · {{ t('common.quantity') }} {{ f.entry.quantity | number:'1.0-3' }}
+                · {{ f.entry.zoneCode || '—' }} · {{ f.entry.userName }} · {{ f.entry.countedAt | date:'dd-MM-yyyy HH:mm' }}</div>
+        </div>
+        <div class="flex flex-wrap items-end gap-2">
+            <label class="flex flex-col gap-1">
+                <span class="font-semibold text-gray-700">{{ t('lines.unit') }}</span>
+                <select class="w-56 h-10 border rounded-lg px-3 bg-white" [disabled]="f.units.length < 2" (change)="patchEntryForm({ unitId: +$any($event.target).value || null })">
+                    @if (f.units.length === 0) { <option value="">—</option> }
+                    @for (u of f.units; track u.unitId) { <option [value]="u.unitId" [selected]="u.unitId === f.unitId">{{ unitLabel(u) }}</option> }
+                </select>
+            </label>
+            <div class="flex flex-col gap-1">
+                <span class="font-semibold text-gray-700">{{ t('stockCount.factor') }}</span>
+                <span class="w-20 h-10 border rounded-lg px-2 bg-gray-50 font-mono flex items-center justify-end" dir="ltr">{{ entryFormUnit() ? '× ' + entryFormUnit()!.unitFactor : '—' }}</span>
+            </div>
+            <label class="flex flex-col gap-1">
+                <span class="font-semibold text-gray-700">{{ t('common.quantity') }}</span>
+                <input type="number" min="0" step="any" class="w-28 h-10 border rounded-lg !px-3 text-end bg-white" [value]="f.quantity" (input)="patchEntryForm({ quantity: +$any($event.target).value })">
+            </label>
+        </div>
+        <label class="flex flex-col gap-1">
+            <span class="font-semibold text-gray-700">{{ t('stockCount.zone') }}</span>
+            <select class="h-10 border rounded-lg px-3 bg-white" (change)="patchEntryForm({ zoneId: +$any($event.target).value || null })">
+                <option value="" [selected]="!f.zoneId">{{ t('stockCount.noZone') }}</option>
+                @for (z of entryZones(f); track z.zoneId) { <option [value]="z.zoneId" [selected]="z.zoneId === f.zoneId">{{ z.zoneCode }} {{ z.zoneName || '' }}</option> }
+            </select>
+        </label>
+        @if (entryFormUnit(); as u) {
+        <p class="text-gray-700">{{ t('stockCount.baseQty') }}: <span class="font-mono">{{ f.quantity * u.unitFactor | number:'1.0-3' }}</span></p>
+        }
+        <div class="flex justify-end gap-2 pt-1">
+            <button type="button" (click)="entryForm.set(null)" class="px-4 py-2 rounded-lg border hover:bg-gray-50">{{ t('common.cancel') }}</button>
+            <button type="button" (click)="saveEntryForm()" [disabled]="isBusy()" class="px-4 py-2 rounded-lg bg-green-600 text-white font-semibold hover:bg-green-700 disabled:bg-gray-400"><i class="fa-solid fa-check me-1"></i>{{ t('common.save') }}</button>
+        </div>
+    </div>
+</div>
+}
+
+<!-- Counts from Excel: check the file, then send the rows as counts (the server's answer per row) -->
+@if (importOpen()) {
+<div class="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4" (click)="importOpen.set(false)">
+    <div class="bg-white rounded-xl shadow-xl w-full max-w-4xl p-4 space-y-3 text-sm max-h-[92vh] flex flex-col" (click)="$event.stopPropagation()">
+        <div class="flex items-center justify-between">
+            <h2 class="text-lg font-bold text-gray-800"><i class="fas fa-file-excel me-2 text-green-700"></i>{{ t('stockCount.import.title') }}</h2>
+            <button type="button" (click)="importOpen.set(false)" class="text-gray-400 hover:text-gray-700" [title]="t('common.close')"><i class="fa-solid fa-xmark text-lg"></i></button>
+        </div>
+        <p class="text-xs text-gray-500">{{ t('stockCount.import.hint') }}</p>
+        <div class="flex flex-wrap items-center gap-2">
+            <label class="cursor-pointer bg-blue-600 text-white px-4 py-2 rounded-lg font-semibold hover:bg-blue-700">
+                <i class="fa-solid me-1" [class.fa-folder-open]="!importBusy()" [class.fa-spinner]="importBusy()" [class.fa-spin]="importBusy()"></i>{{ t('receiving.import.choose') }}
+                <input #importFile type="file" class="hidden" accept=".xlsx,.csv" (change)="readImportFile(importFile)">
+            </label>
+            @if (importFileName()) { <span class="text-gray-600"><i class="fa-regular fa-file me-1"></i>{{ importFileName() }}</span> }
+            <span class="ms-auto text-xs text-gray-500">{{ t('receiving.import.template') }}:</span>
+            <button type="button" (click)="downloadImportTemplate('en')" class="px-3 py-1.5 rounded-lg border hover:bg-gray-50">English</button>
+            <button type="button" (click)="downloadImportTemplate('ar')" class="px-3 py-1.5 rounded-lg border hover:bg-gray-50">عربي</button>
+        </div>
+        @if (session(); as s) {
+        <div class="flex flex-wrap items-center gap-4">
+        <label class="flex items-center gap-2">
+            <span class="text-gray-700 font-semibold">{{ t('stockCount.committee') }}</span>
+            <select class="h-10 border rounded-lg px-3 bg-white disabled:bg-gray-100 disabled:text-gray-700" [disabled]="!isAdmin()"
+                [title]="isAdmin() ? '' : t('stockCount.import.ownCommitteeOnly')" (change)="importCommitteeId.set(+$any($event.target).value || null)">
+                @if (isAdmin()) { <option value="" [selected]="!importCommitteeId()">{{ t('stockCount.chooseCommittee') }}</option> }
+                @else if (!myCommittee()) { <option value="">{{ t('stockCount.import.noOwnCommittee') }}</option> }
+                @for (c of committeeChoices(); track c.committeeId) { <option [value]="c.committeeId" [selected]="c.committeeId === importCommitteeId()">{{ committeeLabel(c.committeeNo, c.committeeName) }}</option> }
+            </select>
+        </label>
+        <label class="flex items-center gap-2">
+            <span class="text-gray-700 font-semibold">{{ t('stockCount.device') }} <span class="text-red-600">*</span></span>
+            <select class="h-10 border rounded-lg px-3 bg-white" (change)="importDeviceId.set(+$any($event.target).value || null)">
+                <option value="" [selected]="!importDeviceId()">{{ t('stockCount.chooseDevice') }}</option>
+                @for (d of sessionDevices(); track d.deviceId) { <option [value]="d.deviceId" [selected]="d.deviceId === importDeviceId()">{{ deviceLabel(d) }}</option> }
+            </select>
+        </label>
+        <label class="flex items-center gap-2">
+            <span class="text-gray-700 font-semibold">{{ t('stockCount.import.defaultZone') }}</span>
+            <select class="h-10 border rounded-lg px-3 bg-white" (change)="importZoneId.set(+$any($event.target).value || null)">
+                <option value="" [selected]="!importZoneId()">{{ t('stockCount.noZone') }}</option>
+                @for (z of s.zones; track z.zoneId) { @if (!z.isClosed && (!importCommitteeId() || !z.committeeId || z.committeeId === importCommitteeId())) { <option [value]="z.zoneId" [selected]="z.zoneId === importZoneId()">{{ z.zoneCode }} {{ z.zoneName || '' }}</option> } }
+            </select>
+        </label>
+        </div>
+        }
+        @if (importRows().length > 0) {
+        @let c = importCounts();
+        <div class="flex flex-wrap gap-2 text-xs font-semibold">
+            @if (c.ready) { <span class="text-blue-700 bg-blue-50 rounded-full px-3 py-1">{{ t('stockCount.import.readyCount', { n: c.ready }) }}</span> }
+            @if (c.ok) { <span class="text-green-700 bg-green-50 rounded-full px-3 py-1">{{ t('stockCount.import.okCount', { n: c.ok }) }}</span> }
+            @if (c.duplicate) { <span class="text-gray-700 bg-gray-100 rounded-full px-3 py-1">{{ t('stockCount.import.duplicateCount', { n: c.duplicate }) }}</span> }
+            @if (c.problems + c.rejected) { <span class="text-red-700 bg-red-50 rounded-full px-3 py-1">{{ t('stockCount.import.problemCount', { n: c.problems + c.rejected }) }}</span> }
+        </div>
+        <div class="overflow-auto border rounded-lg flex-1 min-h-0">
+            <table class="w-full text-start">
+                <thead class="text-xs font-semibold text-gray-600 uppercase bg-gray-50 sticky top-0">
+                    <tr class="border-b">
+                        <th class="px-2 py-2 text-end">#</th>
+                        <th class="px-2 py-2">{{ t('stockCount.import.barcode') }}</th>
+                        <th class="px-2 py-2 text-end">{{ t('common.quantity') }}</th>
+                        <th class="px-2 py-2">{{ t('stockCount.zone') }}</th>
+                        <th class="px-2 py-2">{{ t('common.status') }}</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @for (r of importRows(); track r.rowNo) {
+                    <tr class="border-b border-gray-100" [class.bg-red-50]="!!r.problem || r.status === 'REJECTED'" [class.bg-emerald-50]="r.status === 'OK'">
+                        <td class="px-2 py-1.5 text-end font-mono text-xs text-gray-500">{{ r.rowNo }}</td>
+                        <td class="px-2 py-1.5 font-mono text-xs" dir="ltr">{{ r.barcode }}</td>
+                        <td class="px-2 py-1.5 text-end font-mono">{{ r.quantity | number:'1.0-3' }}</td>
+                        <td class="px-2 py-1.5 font-mono text-xs">{{ r.zoneCode || '—' }}</td>
+                        <td class="px-2 py-1.5 text-xs">
+                            @if (r.problem) { <span class="text-red-700">{{ r.problem }}</span> }
+                            @else if (r.status === 'OK') { <span class="text-green-700"><i class="fa-solid fa-check me-1"></i>{{ t('stockCount.import.counted') }}</span> }
+                            @else if (r.status === 'DUPLICATE') { <span class="text-gray-600"><i class="fa-solid fa-clone me-1"></i>{{ t('stockCount.import.duplicate') }}</span> }
+                            @else if (r.status === 'REJECTED') { <span class="text-red-700"><i class="fa-solid fa-xmark me-1"></i>{{ r.message }}</span> }
+                            @else { <span class="text-blue-700">{{ t('stockCount.import.ready') }}</span> }
+                        </td>
+                    </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+        }
+        <div class="flex justify-end gap-2 pt-1">
+            <button type="button" (click)="importOpen.set(false)" class="px-4 py-2 rounded-lg border hover:bg-gray-50">{{ t(importSent() ? 'common.close' : 'common.cancel') }}</button>
+            <button type="button" (click)="sendImport()" [disabled]="importBusy() || importReady().length === 0"
+                class="px-4 py-2 rounded-lg bg-green-600 text-white font-semibold hover:bg-green-700 disabled:bg-gray-400">
+                <i class="fas fa-upload me-1"></i>{{ t('stockCount.import.send', { n: importReady().length }) }}</button>
+        </div>
+    </div>
+</div>
+}
+<!-- Search: the stock counts (click one to open it) -->
+@if (searchOpen()) {
+<div class="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4" (click)="searchOpen.set(false)">
+    <div class="bg-white rounded-xl shadow-xl w-full max-w-6xl p-4 space-y-3 text-sm max-h-[92vh] flex flex-col" (click)="$event.stopPropagation()">
+        <div class="flex items-center justify-between">
+            <h2 class="text-lg font-bold text-gray-800"><i class="fa fa-search text-blue-600 me-2"></i>{{ t('stockCount.searchTitle') }}</h2>
+            <button type="button" (click)="searchOpen.set(false)" class="text-gray-400 hover:text-gray-700" [title]="t('common.close')"><i class="fa-solid fa-xmark text-lg"></i></button>
+        </div>
+        <form class="flex flex-wrap items-end gap-2" (submit)="$event.preventDefault(); search()">
+            <label class="flex flex-col gap-1">
+                <span class="text-gray-600">{{ t('common.dateFrom') }}</span>
+                <app-date-input inputClass="border rounded-lg !px-2 py-1.5" [value]="dateFrom()" (valueChange)="dateFrom.set($event)" />
+            </label>
+            <label class="flex flex-col gap-1">
+                <span class="text-gray-600">{{ t('common.dateTo') }}</span>
+                <app-date-input inputClass="border rounded-lg !px-2 py-1.5" [value]="dateTo()" (valueChange)="dateTo.set($event)" />
+            </label>
+            <label class="flex flex-col gap-1">
+                <span class="text-gray-600">{{ t('common.location') }}</span>
+                <app-search-select class="block min-w-48" [selected]="filterLocationId()" (picked)="filterLocationId.set($event)" [options]="locations() | searchOptions:'locationId':'locationName'" [noneLabel]="t('common.all')" [placeholder]="t('common.all')" [noResultsText]="t('common.noResults')" />
+            </label>
+            <label class="flex flex-col gap-1">
+                <span class="text-gray-600">{{ t('common.status') }}</span>
+                <select class="border rounded-lg px-2 py-1.5" (change)="filterStatusId.set(+$any($event.target).value || null)">
+                    <option value="">{{ t('common.all') }}</option>
+                    @for (st of statuses; track st) { <option [value]="st" [selected]="st === filterStatusId()">{{ t('stockCount.status.' + st) }}</option> }
+                </select>
+            </label>
+            <label class="flex flex-col gap-1">
+                <span class="text-gray-600">{{ t('common.search') }}</span>
+                <input type="text" class="w-56 border rounded-lg !px-2 py-1.5" [value]="listSearch()" (input)="listSearch.set($any($event.target).value)"
+                    [placeholder]="t('stockCount.searchPlaceholder')">
+            </label>
+            <button type="submit" class="bg-blue-600 text-white px-4 py-1.5 rounded-lg font-semibold hover:bg-blue-700">
+                <i class="fa-solid fa-magnifying-glass me-1"></i>{{ t('common.search') }}
+            </button>
+        </form>
+        <div class="overflow-auto border rounded-lg flex-1 min-h-0">
+            <table class="w-full text-start">
+                <thead class="text-xs font-semibold text-gray-600 uppercase bg-gray-50 sticky top-0">
+                    <tr class="border-b">
+                        <th class="px-3 py-2">{{ t('common.code') }}</th>
+                        <th class="px-3 py-2">{{ t('stockCount.countTitle') }}</th>
+                        <th class="px-3 py-2">{{ t('stockCount.countDate') }}</th>
+                        <th class="px-3 py-2">{{ t('common.location') }}</th>
+                        <th class="px-3 py-2">{{ t('stockCount.category') }}</th>
+                        <th class="px-3 py-2 text-end">{{ t('stockCount.committees') }}</th>
+                        <th class="px-3 py-2 text-end">{{ t('stockCount.counted') }}</th>
+                        <th class="px-3 py-2">{{ t('common.status') }}</th>
+                        <th class="px-3 py-2">{{ t('stockCount.snapshotAt') }}</th>
+                        <th class="px-3 py-2">{{ t('stockCount.adjustment') }}</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @for (x of sessions(); track x.sessionId) {
+                    <tr class="border-b border-gray-100 hover:bg-green-50 cursor-pointer" (click)="open(x.sessionId)">
+                        <td class="px-3 py-2 font-mono" dir="ltr">{{ x.sessionCode }}</td>
+                        <td class="px-3 py-2 font-medium">{{ x.title || '—' }}</td>
+                        <td class="px-3 py-2">{{ x.countDate ? (x.countDate | date:'dd-MM-yyyy') : '—' }}</td>
+                        <td class="px-3 py-2">{{ x.locationName }}</td>
+                        <td class="px-3 py-2">{{ x.categoryName || t('stockCount.allProducts') }}</td>
+                        <td class="px-3 py-2 text-end">{{ x.committees }}</td>
+                        <td class="px-3 py-2 text-end font-mono">{{ x.countedProducts }}{{ x.products ? ' / ' + x.products : '' }}</td>
+                        <td class="px-3 py-2"><span class="text-xs font-semibold rounded px-2 py-0.5" [class]="statusClass(x.statusId)">{{ t('stockCount.status.' + x.statusId) }}</span></td>
+                        <td class="px-3 py-2 text-xs">{{ x.snapshotAt ? (x.snapshotAt | date:'dd-MM-yyyy HH:mm') : '—' }}</td>
+                        <td class="px-3 py-2 font-mono text-xs" dir="ltr">{{ x.adjustmentCode || '' }}</td>
+                    </tr>
+                    } @empty {
+                    <tr><td colspan="10" class="px-3 py-4 text-center text-gray-400">{{ listLoading() ? t('common.loading') : t('common.noResults') }}</td></tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+}
+
+<!-- The snapshot waits: documents dated on or before the stocktaking date still to post or cancel -->
+@if (pendingDocs(); as docs) {
+<div class="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4" (click)="pendingDocs.set(null)">
+    <div class="bg-white rounded-xl shadow-xl w-full max-w-2xl p-4 space-y-3 text-sm max-h-[92vh] flex flex-col" (click)="$event.stopPropagation()">
+        <div class="flex items-center justify-between">
+            <h2 class="text-lg font-bold text-gray-800"><i class="fa-solid fa-triangle-exclamation text-amber-500 me-2"></i>{{ t('stockCount.pending.title') }}</h2>
+            <button type="button" (click)="pendingDocs.set(null)" class="text-gray-400 hover:text-gray-700" [title]="t('common.close')"><i class="fa-solid fa-xmark text-lg"></i></button>
+        </div>
+        <p class="text-gray-600">{{ t('stockCount.pending.hint', { n: docs.length, date: (session()?.countDate | date:'dd-MM-yyyy') }) }}</p>
+        <div class="overflow-auto border rounded-lg flex-1 min-h-0">
+            <table class="w-full text-start">
+                <thead class="text-xs font-semibold text-gray-600 uppercase bg-gray-50 sticky top-0">
+                    <tr class="border-b">
+                        <th class="px-3 py-2">{{ t('stockCount.pending.type') }}</th>
+                        <th class="px-3 py-2">{{ t('common.code') }}</th>
+                        <th class="px-3 py-2">{{ t('common.date') }}</th>
+                        <th class="px-3 py-2"></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @for (d of docs; track d.docType + d.docId) {
+                    <tr class="border-b border-gray-100">
+                        <td class="px-3 py-2">{{ t('stockCount.pending.types.' + d.docType) }}</td>
+                        <td class="px-3 py-2 font-mono" dir="ltr">{{ d.docCode || d.docId }}</td>
+                        <td class="px-3 py-2">{{ d.docDate | date:'dd-MM-yyyy' }}</td>
+                        <td class="px-3 py-2 text-end">@if (docLink(d); as link) { <a [routerLink]="link.path" [queryParams]="link.query" target="_blank" class="text-blue-700 hover:underline">{{ t('stockCount.pending.open') }} <i class="fa-solid fa-arrow-up-right-from-square text-xs"></i></a> }</td>
+                    </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+        <div class="flex justify-end gap-2">
+            <button type="button" (click)="pendingDocs.set(null)" class="px-4 py-2 rounded-lg border hover:bg-gray-50">{{ t('common.close') }}</button>
+            <button type="button" (click)="takeSnapshot()" [disabled]="isBusy()" class="px-4 py-2 rounded-lg bg-blue-600 text-white font-semibold hover:bg-blue-700 disabled:bg-gray-400"><i class="fa-solid fa-rotate me-1"></i>{{ t('stockCount.pending.checkAgain') }}</button>
+        </div>
+    </div>
+</div>
+}
+</ng-container>

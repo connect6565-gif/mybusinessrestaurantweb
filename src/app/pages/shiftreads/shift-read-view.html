@@ -1,0 +1,105 @@
+<ng-container *transloco="let t">
+@let r = read();
+<div class="bg-white rounded-xl shadow-sm border border-gray-200 p-4 space-y-4">
+    <div class="flex flex-wrap items-center justify-between gap-2 border-b pb-2">
+        <div class="flex items-center gap-3">
+            <h2 class="text-xl font-bold text-gray-800">
+                @if (r.zReportId) { {{ t('shiftRead.zTitle', { number: r.zNumber }) }} }
+                @else if (preview()) { {{ t('shiftRead.toBeClosed') }} }
+                @else { {{ t('shiftRead.xTitle') }} }
+            </h2>
+            @if (!r.zReportId) {
+            <span class="text-xs font-semibold rounded-full px-2 py-0.5 bg-amber-100 text-amber-800">{{ t('shiftRead.notClosed') }}</span>
+            }
+        </div>
+        <div class="flex items-center">
+            @if (!preview()) {
+            <button type="button" (click)="print.emit()" class="toolbar-btn" [title]="t('common.print')"><i class="fas fa-print"></i></button>
+            }
+            <app-toolbar-back />
+        </div>
+    </div>
+
+    <div class="grid grid-cols-2 md:grid-cols-4 gap-x-6 gap-y-1 text-sm">
+        <div><span class="text-gray-500">{{ t('common.location') }}:</span> {{ r.locationName }}</div>
+        @if (r.terminalId) {
+        <div><span class="text-gray-500">{{ t('posTerminals.terminal') }}:</span> <span class="font-mono" dir="ltr">{{ r.terminalCode }}</span> {{ r.terminalName || '' }}</div>
+        } @else {
+        <div><span class="text-gray-500">{{ t('shiftRead.user') }}:</span> {{ r.cashierId ? (r.cashierName || r.cashierId) : t('shiftRead.allUsers') }}</div>
+        }
+        <div><span class="text-gray-500">{{ t('shiftRead.from') }}:</span> {{ r.periodFrom ? (r.periodFrom | date:'dd-MM-yyyy HH:mm') : '—' }}</div>
+        <div><span class="text-gray-500">{{ t('shiftRead.to') }}:</span> {{ r.periodTo | date:'dd-MM-yyyy HH:mm' }}</div>
+        <div>
+            <span class="text-gray-500">{{ t('shiftRead.receipts') }}:</span>
+            @if (r.firstOrderId) { <span dir="ltr">POS-{{ r.firstOrderId }} … POS-{{ r.lastOrderId }}</span> } @else { — }
+        </div>
+        @if (r.zReportId) {
+        <div><span class="text-gray-500">{{ t('shiftRead.closedBy') }}:</span> {{ r.closedByName || '—' }}</div>
+        } @else if (r.lastZNumber) {
+        <div><span class="text-gray-500">{{ t('shiftRead.lastZ') }}:</span> {{ r.lastZNumber }}</div>
+        }
+    </div>
+
+    <div class="grid grid-cols-2 md:grid-cols-4 gap-2">
+        <div class="border rounded-lg p-3"><div class="text-xs text-gray-500">{{ t('shiftRead.sales') }}</div><div class="text-xl font-bold">{{ r.salesCount }}</div></div>
+        <div class="border rounded-lg p-3"><div class="text-xs text-gray-500">{{ t('shiftRead.netSales') }}</div><div class="text-xl font-bold text-green-700">{{ r.netSales | price }}</div></div>
+        <div class="border rounded-lg p-3"><div class="text-xs text-gray-500">{{ t('shiftRead.averageSale') }}</div><div class="text-xl font-bold">{{ r.averageSale | price }}</div></div>
+        <div class="border rounded-lg p-3"><div class="text-xs text-gray-500">{{ t('shiftRead.expectedCash') }}</div><div class="text-xl font-bold">{{ r.expectedCash | price }}</div></div>
+    </div>
+
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-4 text-sm">
+        <!-- Totals -->
+        <div class="space-y-1">
+            <h3 class="font-semibold text-gray-700 border-b pb-1">{{ t('shiftRead.totals') }}</h3>
+            <div class="flex justify-between"><span>{{ t('shiftRead.items') }}</span><span>{{ r.itemsCount | number:'1.0-3' }}</span></div>
+            <div class="flex justify-between"><span>{{ t('shiftRead.grossSales') }}</span><span>{{ r.grossSales | price }}</span></div>
+            <div class="flex justify-between text-red-600"><span>{{ t('shiftRead.discounts') }}</span><span dir="ltr">-{{ r.discounts | price }}</span></div>
+            <div class="flex justify-between font-bold"><span>{{ t('shiftRead.netSales') }}</span><span>{{ r.netSales | price }}</span></div>
+            <div class="flex justify-between"><span>{{ t('shiftRead.cancelled', { count: r.cancelledCount }) }}</span><span>{{ r.cancelledAmount | price }}</span></div>
+            @if (r.returnsCount > 0) {
+            <div class="flex justify-between text-red-600"><span>{{ t('shiftRead.returns', { count: r.returnsCount }) }}</span><span dir="ltr">-{{ r.returnsAmount | price }}</span></div>
+            <div class="flex justify-between font-bold"><span>{{ t('shiftRead.netAfterReturns') }}</span><span>{{ r.netAfterReturns | price }}</span></div>
+            }
+            @if (r.taxAmount) {
+            <div class="flex justify-between text-gray-600"><span>{{ t('shiftRead.tax') }}</span><span dir="ltr">{{ r.taxAmount | price }}</span></div>
+            }
+            @if (r.heldOrders > 0) {
+            <div class="flex justify-between text-amber-700"><span>{{ t('shiftRead.heldCarts') }}</span><span>{{ r.heldOrders }}</span></div>
+            }
+        </div>
+        <!-- Payments and cash -->
+        <div class="space-y-1">
+            <h3 class="font-semibold text-gray-700 border-b pb-1">{{ t('shiftRead.payments') }}</h3>
+            @for (p of r.payments; track $index) {
+            <div class="flex justify-between"><span>{{ p.name || '—' }} ({{ p.count }})</span><span>{{ p.amount | price }}</span></div>
+            } @empty {
+            @if (!r.codCount) {
+            <div class="text-gray-400">{{ t('shiftRead.noPayments') }}</div>
+            }
+            }
+            @if (r.codCount > 0) {
+            <div class="flex justify-between text-indigo-700"><span>{{ t('shiftRead.codCollected') }} ({{ r.codCount }})</span><span>{{ r.codAmount | price }}</span></div>
+            }
+            @for (p of r.refunds; track $index) {
+            <div class="flex justify-between text-red-600"><span>{{ t('shiftRead.refunded', { name: p.name || '—' }) }} ({{ p.count }})</span><span dir="ltr">-{{ p.amount | price }}</span></div>
+            }
+            <div class="flex justify-between font-semibold border-t pt-1"><span>{{ t('shiftRead.expectedCash') }}</span><span>{{ r.expectedCash | price }}</span></div>
+            @if (r.countedCash !== null) {
+            <div class="flex justify-between"><span>{{ t('shiftRead.countedCash') }}</span><span>{{ r.countedCash | price }}</span></div>
+            <div class="flex justify-between font-semibold" [class.text-red-600]="(r.cashDifference ?? 0) < 0" [class.text-green-700]="(r.cashDifference ?? 0) > 0">
+                <span>{{ t('shiftRead.overShort') }}</span><span dir="ltr">{{ r.cashDifference | price }}</span>
+            </div>
+            }
+        </div>
+        <!-- Cashiers -->
+        <div class="space-y-1">
+            <h3 class="font-semibold text-gray-700 border-b pb-1">{{ t('shiftRead.cashiers') }}</h3>
+            @for (c of r.cashiers; track $index) {
+            <div class="flex justify-between"><span>{{ c.name || '—' }} ({{ c.count }})</span><span>{{ c.amount | price }}</span></div>
+            } @empty {
+            <div class="text-gray-400">{{ t('shiftRead.noSales') }}</div>
+            }
+        </div>
+    </div>
+</div>
+</ng-container>

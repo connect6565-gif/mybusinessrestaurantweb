@@ -1,0 +1,55 @@
+<ng-container *transloco="let t">
+@if (notices.current(); as n) {
+<div class="fixed inset-0 z-[2000] flex items-center justify-center p-4 bg-gray-900/40 backdrop-blur-[2px] notice-fade"
+    (mousedown)="$event.target === $event.currentTarget && n.confirm && notices.close(false)">
+    <div role="alertdialog" aria-modal="true" [attr.aria-label]="n.title"
+        class="w-full max-w-md bg-white rounded-2xl shadow-2xl border border-gray-100 overflow-hidden notice-pop">
+        <!-- A coloured band by kind -->
+        <div class="h-1.5"
+            [class.bg-red-500]="n.kind === 'error'" [class.bg-amber-400]="n.kind === 'warning'"
+            [class.bg-green-500]="n.kind === 'success'" [class.bg-blue-500]="n.kind === 'info'"></div>
+        <div class="p-5 flex gap-4">
+            <div class="shrink-0 w-11 h-11 rounded-full flex items-center justify-center text-lg"
+                [class.bg-red-50]="n.kind === 'error'" [class.text-red-600]="n.kind === 'error'"
+                [class.bg-amber-50]="n.kind === 'warning'" [class.text-amber-600]="n.kind === 'warning'"
+                [class.bg-emerald-50]="n.kind === 'success'" [class.text-green-600]="n.kind === 'success'"
+                [class.bg-blue-50]="n.kind === 'info'" [class.text-blue-600]="n.kind === 'info'">
+                <i class="fa-solid"
+                    [class.fa-circle-xmark]="n.kind === 'error'" [class.fa-triangle-exclamation]="n.kind === 'warning'"
+                    [class.fa-circle-check]="n.kind === 'success'" [class.fa-circle-info]="n.kind === 'info'"></i>
+            </div>
+            <div class="min-w-0 flex-1">
+                <h2 class="text-base font-bold text-gray-900">{{ n.title }}</h2>
+                @if (n.message) {
+                <p class="mt-1 text-sm text-gray-600 whitespace-pre-line">{{ n.message }}</p>
+                }
+                @if (n.items?.length) {
+                <ul class="mt-3 space-y-1.5 text-sm">
+                    @for (item of n.items; track $index) {
+                    <li class="flex items-start gap-2 text-gray-700">
+                        <i class="fa-solid fa-circle text-[6px] mt-2"
+                            [class.text-red-500]="n.kind === 'error'" [class.text-amber-500]="n.kind !== 'error'"></i>
+                        <span>{{ item }}</span>
+                    </li>
+                    }
+                </ul>
+                }
+            </div>
+        </div>
+        <div class="px-5 py-3 bg-gray-50 border-t border-gray-100 flex justify-end gap-2">
+            @if (n.confirm) {
+            <button type="button" (click)="notices.close(false)"
+                class="px-4 py-2 rounded-lg text-sm font-semibold text-gray-700 bg-white border border-gray-300 hover:bg-gray-100">
+                {{ n.cancelText || t('common.cancel') }}
+            </button>
+            }
+            <button #ok type="button" (click)="notices.close(true)"
+                class="px-5 py-2 rounded-lg text-sm font-semibold text-white shadow-sm focus:outline-none focus:ring-2 focus:ring-offset-1"
+                [class]="n.danger ? 'bg-red-600 hover:bg-red-700 focus:ring-red-400' : 'bg-green-700 hover:bg-green-800 focus:ring-green-500'">
+                {{ n.okText || (n.confirm ? t('common.yes') : t('common.ok')) }}
+            </button>
+        </div>
+    </div>
+</div>
+}
+</ng-container>

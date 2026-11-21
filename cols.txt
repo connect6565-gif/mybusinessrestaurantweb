@@ -1,0 +1,7 @@
+CostCenterAccounts.AccountId
+HrPayItems.AccountId
+AssetCategories.AccumulatedAccountId
+AssetCategories.AssetAccountId
+Assets.CreditAccountId
+Assets.DisposalAccountId
+AssetCategories.ExpenseAccountId

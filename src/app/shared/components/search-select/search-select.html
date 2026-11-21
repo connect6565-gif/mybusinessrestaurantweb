@@ -1,0 +1,50 @@
+<div class="relative w-full">
+    <input #box type="text" role="combobox" autocomplete="off"
+        [attr.aria-expanded]="open()" [value]="display()" [placeholder]="selectedOption() ? '' : placeholder()"
+        [disabled]="isDisabled()"
+        (focus)="openList()" (click)="openList()"
+        (input)="onInput($any($event.target).value)" (keydown)="onKeyDown($event)"
+        class="w-full border rounded-lg ps-3 pe-14 py-2 focus:ring-2 focus:ring-indigo-500 disabled:bg-gray-100">
+
+    <!-- Clear / arrow -->
+    <div class="absolute inset-y-0 end-0 flex items-center gap-1 pe-2 text-gray-400">
+        @if (value() !== null && !isDisabled()) {
+        <button type="button" (mousedown)="$event.preventDefault()" (click)="$event.preventDefault(); clear($event)"
+            class="hover:text-red-600 px-1" [title]="clearTitle()" [attr.aria-label]="clearTitle()">
+            <i class="fas fa-times"></i>
+        </button>
+        }
+        <i class="fas fa-chevron-down text-xs pointer-events-none" [class.rotate-180]="open()"></i>
+    </div>
+
+    <!-- Clicks inside the list call preventDefault: inside a <label> the browser would otherwise pass the
+         click on to the input, which opens the list again right after choosing -->
+    @if (open()) {
+    <ul #list role="listbox"
+        [style.left.px]="listPos().left" [style.width.px]="listPos().width"
+        [style.top.px]="listPos().top" [style.bottom.px]="listPos().bottom"
+        class="fixed z-[1000] max-h-72 overflow-y-auto bg-white border border-gray-200 rounded-lg shadow-xl text-sm">
+        @for (row of rows(); track $index; let i = $index) {
+        @if (row.group) {
+        <li class="sticky top-0 bg-gray-50 px-3 py-1 text-xs font-semibold text-gray-500 uppercase">{{ row.group }}</li>
+        }
+        <li role="option" [attr.data-row]="i" [attr.aria-selected]="(row.option?.id ?? null) === value()"
+            [attr.aria-disabled]="row.option?.disabled || null"
+            (mousedown)="$event.preventDefault()" (click)="$event.preventDefault(); choose(row.option)" (mousemove)="!row.option?.disabled && active.set(i)"
+            class="px-3 py-1.5 flex items-baseline justify-between gap-2"
+            [class.cursor-pointer]="!row.option?.disabled"
+            [class.text-gray-400]="row.option?.disabled"
+            [class.cursor-not-allowed]="row.option?.disabled"
+            [class.bg-emerald-100]="i === active()"
+            [class.font-semibold]="(row.option?.id ?? null) === value()">
+            <span>{{ row.option ? row.option.label : noneLabel() }}</span>
+            @if (row.option?.hint) {
+            <span class="text-xs text-gray-400 shrink-0">{{ row.option?.hint }}</span>
+            }
+        </li>
+        } @empty {
+        <li class="px-3 py-2 text-gray-400">{{ noResultsText() }}</li>
+        }
+    </ul>
+    }
+</div>

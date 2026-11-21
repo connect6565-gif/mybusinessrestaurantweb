@@ -1,0 +1,250 @@
+<ng-container *transloco="let t">
+<div class="min-h-screen bg-gray-50 p-2 space-y-2">
+
+    <!-- Toolbar -->
+    <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-3 flex flex-wrap items-center justify-between gap-2">
+        <div>
+            <h1 class="text-2xl font-bold text-gray-800">{{ t('chequeLayouts.title') }}</h1>
+            <p class="text-xs text-gray-500">{{ t('chequeLayouts.subtitle') }}</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+            <select class="border rounded-lg px-3 py-2 text-sm min-w-52" (change)="choose(+$any($event.target).value)">
+                @if (!layout()?.chequeLayoutId) { <option value="0" selected>{{ t('chequeLayouts.newLayout') }}</option> }
+                @for (l of layouts(); track l.chequeLayoutId) {
+                <option [value]="l.chequeLayoutId" [selected]="l.chequeLayoutId === layout()?.chequeLayoutId">
+                    {{ l.name }}{{ l.isDefault ? ' (' + t('chequeLayouts.default') + ')' : '' }}{{ l.isActive ? '' : ' (' + t('common.inactive') + ')' }}
+                </option>
+                }
+            </select>
+            <button type="button" (click)="newLayout()" class="toolbar-btn" [title]="t('common.new')"><i class="fas fa-plus"></i></button>
+            <button type="button" (click)="save()" class="toolbar-btn" [disabled]="!layout() || isSaving()" [title]="t('common.save')">
+                <i class="fas" [class.fa-save]="!isSaving()" [class.fa-spinner]="isSaving()" [class.fa-spin]="isSaving()"></i>
+            </button>
+            <button type="button" (click)="test()" class="toolbar-btn" [disabled]="!layout()" [title]="t('chequeLayouts.test')"><i class="fas fa-print"></i></button>
+            <button type="button" (click)="remove()" class="toolbar-btn text-red-600" [disabled]="!layout() || layout()?.isDefault" [title]="t('common.delete')"><i class="fas fa-trash"></i></button>
+            <button type="button" (click)="duplicate()" class="toolbar-btn" [disabled]="!layout()" [title]="t('chequeLayouts.duplicate')"><i class="fas fa-copy"></i></button>
+            <app-toolbar-back />
+        </div>
+    </div>
+
+    @if (layout(); as l) {
+    <div class="grid grid-cols-1 xl:grid-cols-4 gap-2">
+
+        <!-- The cheque -->
+        <div class="xl:col-span-3 bg-white rounded-xl shadow-sm border border-gray-200 p-3 space-y-2">
+            <div class="flex flex-wrap items-center gap-3 text-sm">
+                <select class="border rounded-lg px-2 py-1.5" (change)="addField($any($event.target).value); $any($event.target).value = ''">
+                    <option value="">+ {{ t('chequeLayouts.addField') }}</option>
+                    @for (ft of fieldTypes; track ft) { <option [value]="ft">{{ t('chequeLayouts.types.' + ft) }}</option> }
+                </select>
+                <label class="flex items-center gap-1">
+                    <span class="text-gray-600">{{ t('chequeLayouts.zoom') }}</span>
+                    <select class="border rounded-lg px-2 py-1.5" (change)="zoom.set(+$any($event.target).value)">
+                        @for (z of zooms; track z) { <option [value]="z" [selected]="zoom() === z">{{ z * 25 }}%</option> }
+                    </select>
+                </label>
+                @if (backgroundUrl()) {
+                <label class="flex items-center gap-1">
+                    <input type="checkbox" class="w-4 h-4" [checked]="showBackground()" (change)="showBackground.set($any($event.target).checked)">
+                    <span class="text-gray-600">{{ t('chequeLayouts.showBackground') }}</span>
+                </label>
+                }
+                <span class="text-xs text-gray-400">{{ t('chequeLayouts.dragHint') }}</span>
+            </div>
+
+            <div class="overflow-auto border rounded-lg bg-gray-100 p-4 outline-none" tabindex="0" (keydown)="onKey($event)">
+                <!-- Millimetres from the cheque's top-left corner, whatever the page language -->
+                <div dir="ltr" class="relative bg-white shadow border border-gray-400 select-none"
+                    [style.width.px]="l.widthMm * zoom()" [style.height.px]="l.heightMm * zoom()"
+                    [style.background-image]="showBackground() && backgroundUrl() ? 'url(' + backgroundUrl() + ')' : null"
+                    style="background-size: 100% 100%; background-repeat: no-repeat;"
+                    (pointerdown)="selectedId.set(null)">
+                    @for (f of l.fields; track f.id) {
+                    <div class="absolute overflow-hidden cursor-move flex items-center"
+                        [class.ring-2]="selectedId() === f.id" [class.ring-blue-500]="selectedId() === f.id" [class.bg-blue-50]="selectedId() === f.id"
+                        [class.outline]="selectedId() !== f.id" [class.outline-1]="selectedId() !== f.id" [class.outline-red-300]="selectedId() !== f.id"
+                        [class.border-y-2]="f.lines" [class.border-black]="f.lines"
+                        [style.left.px]="(f.x + l.offsetXMm) * zoom()" [style.top.px]="(f.y + l.offsetYMm) * zoom()"
+                        [style.width.px]="f.w * zoom()" [style.height.px]="f.h * zoom()"
+                        [style.font-size.px]="fontPx(f)" [style.font-weight]="f.bold ? 700 : 400"
+                        [style.letter-spacing.em]="f.letterSpacing || 0"
+                        [style.justify-content]="f.align === 'center' ? 'center' : f.align === 'end' ? 'flex-end' : 'flex-start'"
+                        [title]="t('chequeLayouts.types.' + f.type)"
+                        (pointerdown)="startDrag($event, f, 'move')" (pointermove)="onDrag($event)" (pointerup)="endDrag()" (pointercancel)="endDrag()">
+                        <!-- Left / center / right on the cheque whatever the language; Arabic is written right to left in it -->
+                        <span class="leading-tight" [class.whitespace-nowrap]="f.type !== 'words'"
+                            [attr.dir]="isArabicText(preview(f)) ? 'rtl' : 'ltr'"
+                            [style.text-align]="f.align === 'center' ? 'center' : f.align === 'end' ? 'right' : 'left'">{{ preview(f) || t('chequeLayouts.types.' + f.type) }}</span>
+                        <!-- Resize -->
+                        <span class="absolute bottom-0 right-0 w-2.5 h-2.5 bg-blue-500 cursor-se-resize"
+                            [class.hidden]="selectedId() !== f.id"
+                            (pointerdown)="startDrag($event, f, 'size')" (pointermove)="onDrag($event)" (pointerup)="endDrag()" (pointercancel)="endDrag()"></span>
+                    </div>
+                    }
+                </div>
+            </div>
+            <p class="text-xs text-gray-500">{{ t('chequeLayouts.rules') }}</p>
+        </div>
+
+        <!-- Properties -->
+        <div class="space-y-2">
+            @if (selected(); as f) {
+            <div class="bg-white rounded-xl shadow-sm border border-blue-200 p-3 space-y-2 text-sm">
+                <div class="flex items-center justify-between">
+                    <h2 class="font-bold text-blue-800">{{ t('chequeLayouts.field') }}</h2>
+                    <div class="flex">
+                        <button type="button" (click)="duplicateField()" class="text-gray-500 hover:text-blue-600 px-2" [title]="t('chequeLayouts.duplicateField')"><i class="fa-solid fa-copy"></i></button>
+                        <button type="button" (click)="removeField()" class="text-gray-500 hover:text-red-600 px-2" [title]="t('common.delete')"><i class="fa-solid fa-trash"></i></button>
+                    </div>
+                </div>
+                <label class="flex flex-col gap-1">
+                    <span class="text-gray-600">{{ t('chequeLayouts.prints') }}</span>
+                    <select class="border rounded-lg px-2 py-1.5" (change)="setField('type', $any($event.target).value)">
+                        @for (ft of fieldTypes; track ft) { <option [value]="ft" [selected]="f.type === ft">{{ t('chequeLayouts.types.' + ft) }}</option> }
+                    </select>
+                </label>
+                <div class="grid grid-cols-4 gap-2">
+                    @for (k of ['x', 'y', 'w', 'h']; track k) {
+                    <label class="flex flex-col gap-1">
+                        <span class="text-gray-600 text-xs">{{ t('chequeLayouts.pos.' + k) }}</span>
+                        <input type="number" step="0.5" dir="ltr" class="border rounded-lg px-1.5 py-1 text-end w-full" [value]="$any(f)[k]"
+                            (change)="setFieldNumber($any(k), $any($event.target).value)">
+                    </label>
+                    }
+                </div>
+                <div class="grid grid-cols-2 gap-2">
+                    <label class="flex flex-col gap-1">
+                        <span class="text-gray-600 text-xs">{{ t('chequeLayouts.fontSize') }}</span>
+                        <input type="number" step="0.5" min="5" max="30" dir="ltr" class="border rounded-lg px-1.5 py-1 text-end" [value]="f.fontSize ?? ''"
+                            [placeholder]="'' + l.fontSize" (change)="setFieldFont($any($event.target).value)">
+                    </label>
+                    <label class="flex flex-col gap-1">
+                        <span class="text-gray-600 text-xs">{{ t('chequeLayouts.letterSpacing') }}</span>
+                        <input type="number" step="0.1" min="0" max="2" dir="ltr" class="border rounded-lg px-1.5 py-1 text-end" [value]="f.letterSpacing ?? 0"
+                            (change)="setFieldNumber('letterSpacing', $any($event.target).value)">
+                    </label>
+                </div>
+                <div class="flex items-center gap-1">
+                    <span class="text-gray-600 text-xs me-1">{{ t('chequeLayouts.align') }}</span>
+                    <!-- Left / center / right as on the cheque (kept left to right in Arabic too) -->
+                    <div class="flex gap-1" dir="ltr">
+                        @for (a of ['start', 'center', 'end']; track a) {
+                        <button type="button" class="px-2 py-1 rounded border text-xs" [class.bg-blue-600]="(f.align ?? 'start') === a" [class.text-white]="(f.align ?? 'start') === a"
+                            [title]="t('chequeLayouts.aligns.' + a)" (click)="setField('align', $any(a))">
+                            <i class="fa-solid" [class.fa-align-left]="a === 'start'" [class.fa-align-center]="a === 'center'" [class.fa-align-right]="a === 'end'"></i>
+                            {{ t('chequeLayouts.aligns.' + a) }}
+                        </button>
+                        }
+                    </div>
+                    <label class="flex items-center gap-1 ms-auto">
+                        <input type="checkbox" class="w-4 h-4" [checked]="!!f.bold" (change)="setField('bold', $any($event.target).checked)">
+                        <span class="text-xs">{{ t('chequeLayouts.bold') }}</span>
+                    </label>
+                </div>
+                @if (f.type === 'date') {
+                <label class="flex flex-col gap-1">
+                    <span class="text-gray-600 text-xs">{{ t('chequeLayouts.dateFormat') }}</span>
+                    <select class="border rounded-lg px-2 py-1.5" dir="ltr" (change)="setField('format', $any($event.target).value)">
+                        @for (df of dateFormats; track df) { <option [value]="df" [selected]="f.format === df">{{ df }}</option> }
+                    </select>
+                </label>
+                }
+                @if (usesLang(f)) {
+                <label class="flex flex-col gap-1">
+                    <span class="text-gray-600 text-xs">{{ t('chequeLayouts.language') }}</span>
+                    <select class="border rounded-lg px-2 py-1.5" (change)="setField('lang', $any($event.target).value)">
+                        @for (o of ['auto', 'ar', 'en']; track o) { <option [value]="o" [selected]="(f.lang ?? 'auto') === o">{{ t('chequeLayouts.languages.' + o) }}</option> }
+                    </select>
+                </label>
+                }
+                @if (f.type === 'amount') {
+                <label class="flex items-center gap-2">
+                    <input type="checkbox" class="w-4 h-4" [checked]="!!f.stars" (change)="setField('stars', $any($event.target).checked)">
+                    <span>{{ t('chequeLayouts.stars') }}</span>
+                </label>
+                }
+                <label class="flex items-center gap-2">
+                    <input type="checkbox" class="w-4 h-4" [checked]="!!f.lines" (change)="setField('lines', $any($event.target).checked)">
+                    <span>{{ t('chequeLayouts.lines') }}</span>
+                </label>
+                @if (f.type === 'text' || f.type === 'acPayee') {
+                <label class="flex flex-col gap-1">
+                    <span class="text-gray-600 text-xs">{{ f.type === 'text' ? t('chequeLayouts.text') : t('chequeLayouts.ownWording') }}</span>
+                    <input type="text" maxlength="200" class="border rounded-lg px-2 py-1.5" [value]="f.text ?? ''" (input)="setField('text', $any($event.target).value)">
+                </label>
+                }
+                <div class="grid grid-cols-2 gap-2">
+                    <label class="flex flex-col gap-1">
+                        <span class="text-gray-600 text-xs">{{ t('chequeLayouts.prefix') }}</span>
+                        <input type="text" maxlength="30" class="border rounded-lg px-2 py-1" [value]="f.prefix ?? ''" (input)="setField('prefix', $any($event.target).value)">
+                    </label>
+                    <label class="flex flex-col gap-1">
+                        <span class="text-gray-600 text-xs">{{ t('chequeLayouts.suffix') }}</span>
+                        <input type="text" maxlength="30" class="border rounded-lg px-2 py-1" [value]="f.suffix ?? ''" (input)="setField('suffix', $any($event.target).value)">
+                    </label>
+                </div>
+            </div>
+            } @else {
+            <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-3 text-sm text-gray-500">{{ t('chequeLayouts.chooseField') }}</div>
+            }
+
+            <!-- The cheque's settings -->
+            <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-3 space-y-2 text-sm">
+                <h2 class="font-bold text-gray-700">{{ t('chequeLayouts.cheque') }}</h2>
+                <label class="flex flex-col gap-1">
+                    <span class="text-gray-600 text-xs">{{ t('chequeLayouts.name') }}</span>
+                    <input type="text" maxlength="100" class="border rounded-lg px-2 py-1.5" [value]="l.name" (input)="setLayout('name', $any($event.target).value)"
+                        [placeholder]="t('chequeLayouts.namePlaceholder')">
+                </label>
+                <div class="grid grid-cols-2 gap-2">
+                    @for (k of ['widthMm', 'heightMm', 'offsetXMm', 'offsetYMm', 'fontSize']; track k) {
+                    <label class="flex flex-col gap-1">
+                        <span class="text-gray-600 text-xs">{{ t('chequeLayouts.page.' + k) }}</span>
+                        <input type="number" step="0.5" dir="ltr" class="border rounded-lg px-1.5 py-1 text-end" [value]="$any(l)[k]"
+                            (change)="setLayoutNumber($any(k), $any($event.target).value)">
+                    </label>
+                    }
+                </div>
+                <label class="flex items-center gap-2">
+                    <input type="checkbox" class="w-4 h-4" [checked]="l.isDefault" (change)="setLayout('isDefault', $any($event.target).checked)">
+                    <span>{{ t('chequeLayouts.isDefault') }}</span>
+                </label>
+                <label class="flex items-center gap-2">
+                    <input type="checkbox" class="w-4 h-4" [checked]="l.isActive" [disabled]="l.isDefault" (change)="setLayout('isActive', $any($event.target).checked)">
+                    <span>{{ t('common.active') }}</span>
+                </label>
+                <div class="flex flex-col gap-1">
+                    <span class="text-gray-600 text-xs">{{ t('chequeLayouts.accounts') }}</span>
+                    <app-multi-select [options]="accountOptions()" [selected]="l.accountIds" (selectedChange)="setAccounts($event)"
+                        [placeholder]="t('chequeLayouts.accountsNone')" />
+                </div>
+
+                <!-- A scan of the real cheque -->
+                <div class="border-t pt-2 space-y-1">
+                    <span class="text-gray-600 text-xs">{{ t('chequeLayouts.background') }}</span>
+                    @if (!l.chequeLayoutId) {
+                    <p class="text-xs text-gray-400">{{ t('chequeLayouts.backgroundSaveFirst') }}</p>
+                    } @else {
+                    <div class="flex flex-wrap items-center gap-2">
+                        <label class="cursor-pointer bg-blue-50 text-blue-700 hover:bg-blue-100 px-3 py-1.5 rounded-lg text-xs font-medium">
+                            <i class="fa-solid fa-image me-1"></i>{{ l.hasBackground ? t('chequeLayouts.replaceBackground') : t('chequeLayouts.uploadBackground') }}
+                            <input type="file" class="hidden" accept=".png,.jpg,.jpeg" (change)="onBackgroundChosen($event)">
+                        </label>
+                        @if (l.hasBackground) {
+                        <button type="button" (click)="removeBackground()" class="text-xs text-red-600 hover:underline">{{ t('chequeLayouts.removeBackground') }}</button>
+                        <label class="flex items-center gap-1 text-xs">
+                            <input type="checkbox" class="w-4 h-4" [checked]="testWithBackground()" (change)="testWithBackground.set($any($event.target).checked)">
+                            {{ t('chequeLayouts.testWithBackground') }}
+                        </label>
+                        }
+                    </div>
+                    <p class="text-xs text-gray-400">{{ t('chequeLayouts.backgroundHint') }}</p>
+                    }
+                </div>
+                @if (dirty()) { <p class="text-xs text-amber-700"><i class="fa-solid fa-circle-exclamation me-1"></i>{{ t('chequeLayouts.unsaved') }}</p> }
+            </div>
+        </div>
+    </div>
+    }
+</div>
+</ng-container>

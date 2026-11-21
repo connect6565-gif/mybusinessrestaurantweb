@@ -1,0 +1,235 @@
+<ng-container *transloco="let t">
+<div class="p-4 bg-gray-50 min-h-screen space-y-4">
+
+    <!-- Toolbar -->
+    <div class="flex flex-wrap items-center justify-end gap-2">
+        <div class="flex gap-2">
+            @if (order(); as o) {
+            <button type="button" (click)="printReceipt()" class="toolbar-btn" [title]="t('pos.printReceipt')">
+                <i class="fa-solid fa-print"></i>
+            </button>
+            @if (o.orderStatusId !== cancelledStatus) {
+            <button type="button" (click)="cancelOrder()" [disabled]="isBusy()" class="toolbar-btn" [title]="t('orders.cancel')">
+                <i class="fa-solid fa-ban"></i>
+            </button>
+            }
+            <button type="button" (click)="deleteOrder()" [disabled]="isBusy()" class="toolbar-btn" [title]="t('common.delete')">
+                <i class="fa-solid fa-trash"></i>
+            </button>
+            @if (canReturnOrder()) {
+            <a [routerLink]="['/salesreturn/new']" [queryParams]="{ orderId: o.orderId }" class="toolbar-btn" [title]="t('salesReturn.returnItems')">
+                <i class="fa-solid fa-rotate-left"></i>
+            </a>
+            }
+            }
+            <app-toolbar-back to="/orders" />
+        </div>
+    </div>
+
+    @if (isLoading()) {
+    <div class="p-10 text-center text-gray-400"><i class="fa-solid fa-spinner fa-spin text-2xl"></i></div>
+    } @else if (notFound()) {
+    <div class="bg-white rounded-xl shadow-sm border p-10 text-center text-gray-500">{{ t('orders.orderNotFound') }}</div>
+    } @else if (order(); as o) {
+
+    <!-- Header -->
+    <div class="bg-white rounded-xl shadow-sm border p-4">
+        <div class="flex flex-wrap items-center gap-3 border-b pb-3 mb-3">
+            <h1 class="text-2xl font-bold text-gray-800">{{ t('orders.orderTitle', { id: o.orderId }) }}</h1>
+            <span class="text-sm text-gray-500" dir="ltr">POS-{{ o.orderId }}</span>
+            @if (isOnline()) {
+            <span class="px-2 py-1 rounded-full text-xs font-semibold bg-indigo-100 text-indigo-700">
+                <i class="fa-solid fa-globe me-1"></i>{{ t('orderType.2') }}
+            </span>
+            }
+            <span class="px-2 py-1 rounded-full text-xs font-semibold" [ngClass]="statusClass(o.orderStatusId)">
+                {{ t('orderStatus.' + o.orderStatusId) }}
+            </span>
+            <span class="px-2 py-1 rounded-full text-xs font-semibold"
+                [ngClass]="o.paymentStatusId === paidStatus ? 'bg-emerald-100 text-emerald-700' : 'bg-yellow-100 text-yellow-700'">
+                {{ o.paymentStatusId === paidStatus ? t('orders.paid') : t('orders.unpaid') }}
+            </span>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4 text-sm">
+            <div class="space-y-1">
+                <h3 class="font-semibold text-gray-500 uppercase text-xs">{{ t('orders.orderInfo') }}</h3>
+                <div><span class="text-gray-500">{{ t('common.date') }}:</span> {{ o.orderDate | date:'dd-MM-yyyy HH:mm' }}</div>
+                <div><span class="text-gray-500">{{ t('common.location') }}:</span> {{ o.locationName || '—' }}</div>
+            </div>
+            <div class="space-y-1">
+                <h3 class="font-semibold text-gray-500 uppercase text-xs">{{ t('pos.customer') }}</h3>
+                <div class="font-medium">{{ o.customerName || '—' }}</div>
+                @if (o.customerPhone) { <div dir="ltr" class="text-start">{{ o.customerPhone }}</div> }
+                @if (o.customerEmail) { <div dir="ltr" class="text-start">{{ o.customerEmail }}</div> }
+                @if (o.shippingAddress || o.city) { <div>{{ o.shippingAddress }} {{ o.city }}</div> }
+            </div>
+            <div class="space-y-1">
+                <h3 class="font-semibold text-gray-500 uppercase text-xs">{{ t('orders.history') }}</h3>
+                <div>
+                    <span class="text-gray-500">{{ t('orders.createdBy') }}:</span> {{ o.createdByName || '—' }}
+                    @if (o.createdDate) { <span class="text-xs text-gray-400">({{ o.createdDate | date:'dd-MM-yyyy HH:mm' }})</span> }
+                </div>
+                <div>
+                    <span class="text-gray-500">{{ t('orders.updatedBy') }}:</span> {{ o.updatedByName || '—' }}
+                    @if (o.updatedByName && o.updatedDate) { <span class="text-xs text-gray-400">({{ o.updatedDate | date:'dd-MM-yyyy HH:mm' }})</span> }
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+        <!-- Lines -->
+        <div class="lg:col-span-2 bg-white rounded-xl shadow-sm border overflow-hidden">
+            <div class="p-3 border-b font-bold text-gray-700">
+                {{ t('orders.items') }}
+                <span class="text-sm font-normal text-gray-500 ms-2">{{ t('pos.itemsCount', { count: totalQuantity() }) }}</span>
+            </div>
+            <div class="overflow-x-auto">
+                <table class="w-full text-sm text-start">
+                    <thead class="bg-gray-50 text-gray-500 text-xs uppercase">
+                        <tr>
+                            <th class="p-3">{{ t('lines.product') }}</th>
+                            <th class="p-3 text-center">{{ t('common.quantity') }}</th>
+                            <th class="p-3 text-end">{{ t('orders.priceBefore') }}</th>
+                            <th class="p-3 text-end">{{ t('orders.priceAfter') }}</th>
+                            <th class="p-3 text-end">{{ t('pos.discount') }}</th>
+                            <th class="p-3 text-end">{{ t('common.subtotal') }}</th>
+                            @if (showCost()) {
+                            <th class="p-3 text-end" [title]="t('orders.avgCostHint')">{{ t('orders.avgCost') }}</th>
+                            }
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y">
+                        @for (line of o.lines; track line.orderDetailId) {
+                        <tr>
+                            <td class="p-3">
+                                <div class="font-medium text-gray-800">{{ pick(line.productNameEn, line.productNameAr) }}</div>
+                                @if (line.unitBarcode) { <div class="text-xs text-gray-400" dir="ltr">{{ line.unitBarcode }}</div> }
+                            </td>
+                            <td class="p-3 text-center">{{ line.quantity | number:'1.0-3' }} {{ pick(line.unitNameEn, line.unitNameAr) }}</td>
+                            <td class="p-3 text-end text-gray-400">
+                                @if (priceBefore(line); as before) { <span class="line-through">{{ before | price }}</span> }
+                                @else { {{ (line.originalPrice ?? line.unitPrice) | price }} }
+                            </td>
+                            <td class="p-3 text-end">
+                                <span [class.text-red-600]="line.priceSource === 'S'" [class.font-semibold]="line.priceSource === 'S'">{{ line.unitPrice | price }}</span>
+                                @if (line.priceSource === 'S') { <div class="text-[10px] text-red-600 uppercase">{{ t('pos.specialPrice') }}</div> }
+                                @else if (line.priceSource === 'L') { <div class="text-[10px] text-gray-400">{{ t('orders.locationPrice') }}</div> }
+                            </td>
+                            <td class="p-3 text-end" [class.text-red-600]="line.discountAmount > 0">
+                                @if (line.discountAmount > 0) { -{{ line.discountAmount | price }} } @else { — }
+                            </td>
+                            <td class="p-3 text-end font-semibold">{{ line.lineTotal | price }}</td>
+                            @if (showCost()) {
+                            <td class="p-3 text-end text-gray-500">{{ line.avgCost == null ? '—' : (line.avgCost | price:'cost') }}</td>
+                            }
+                        </tr>
+                        } @empty {
+                        <tr><td [attr.colspan]="showCost() ? 7 : 6" class="p-6 text-center text-gray-400">{{ t('orders.noItems') }}</td></tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <div class="space-y-4">
+            <!-- Online order: chosen payment, delivery and the cash on delivery -->
+            @if (isOnline()) {
+            <div class="bg-white rounded-xl shadow-sm border border-indigo-100 p-4 text-sm space-y-3">
+                <h3 class="font-bold text-gray-700"><i class="fa-solid fa-truck text-indigo-600 me-2"></i>{{ t('orders.onlineOrder') }}</h3>
+                <div class="flex justify-between">
+                    <span class="text-gray-500">{{ t('orders.paymentChosen') }}</span>
+                    <span class="font-medium">{{ pick(o.paymentMethodNameEn, o.paymentMethodNameAr) || '—' }}</span>
+                </div>
+                @if (isOpenOnline()) {
+                <div class="flex flex-wrap gap-2">
+                    @if (o.orderStatusId < 3) {
+                    <button type="button" (click)="setStatus(3)" [disabled]="isBusy()" class="px-3 py-1.5 rounded-lg border hover:bg-gray-50 disabled:opacity-40">
+                        {{ t('orderStatus.3') }}
+                    </button>
+                    }
+                    @if (o.orderStatusId < 4) {
+                    <button type="button" (click)="setStatus(4)" [disabled]="isBusy()" class="px-3 py-1.5 rounded-lg border hover:bg-gray-50 disabled:opacity-40">
+                        <i class="fa-solid fa-truck-fast me-1"></i>{{ t('orderStatus.4') }}
+                    </button>
+                    }
+                    @if (awaitsCash()) {
+                    <button type="button" (click)="collectCash()" [disabled]="isBusy()" class="px-3 py-1.5 rounded-lg bg-green-600 text-white font-semibold hover:bg-green-700 disabled:opacity-40">
+                        <i class="fa-solid fa-money-bill-wave me-1"></i>{{ t('orders.collectCash') }}
+                    </button>
+                    } @else {
+                    <button type="button" (click)="setStatus(5)" [disabled]="isBusy()" class="px-3 py-1.5 rounded-lg bg-green-600 text-white font-semibold hover:bg-green-700 disabled:opacity-40">
+                        {{ t('orderStatus.5') }}
+                    </button>
+                    }
+                </div>
+                @if (awaitsCash()) {
+                <p class="text-xs text-gray-500">{{ t('orders.collectHint', { location: o.locationName || '' }) }}</p>
+                }
+                }
+            </div>
+            }
+
+            <!-- Totals -->
+            <div class="bg-white rounded-xl shadow-sm border p-4 text-sm space-y-2">
+                <div class="flex justify-between"><span>{{ t('common.subtotal') }}</span><span>{{ o.subTotal | price }}</span></div>
+                @if (lineDiscounts() > 0) {
+                <div class="flex justify-between text-red-600"><span>{{ t('pos.itemDiscounts') }}</span><span>-{{ lineDiscounts() | price }}</span></div>
+                }
+                @if (o.discountAmount > 0) {
+                <div class="flex justify-between text-red-600"><span>{{ t('pos.orderDiscount') }}</span><span>-{{ o.discountAmount | price }}</span></div>
+                }
+                @if (o.shippingFee > 0) {
+                <div class="flex justify-between"><span>{{ t('orders.shipping') }}</span><span>{{ o.shippingFee | price }}</span></div>
+                }
+                <hr />
+                <div class="flex justify-between text-base font-black">
+                    <span>{{ t('voucher.totalAmount') }}</span>
+                    <span class="text-green-700">{{ o.totalAmount | price }} {{ t('common.currency') }}</span>
+                </div>
+                @if (saved() > 0) {
+                <div class="flex justify-between text-red-600"><span>{{ t('orders.saved') }}</span><span>{{ saved() | price }}</span></div>
+                }
+                @if (showCost()) {
+                <hr />
+                <div class="flex justify-between text-gray-500"><span>{{ t('orders.costOfSales') }}</span><span>{{ totalCost() | price:'cost' }}</span></div>
+                <div class="flex justify-between text-gray-500"><span>{{ t('orders.grossProfit') }}</span><span>{{ (o.totalAmount - o.shippingFee - totalCost()) | price:'cost' }}</span></div>
+                }
+            </div>
+
+            <!-- Payments -->
+            <div class="bg-white rounded-xl shadow-sm border p-4 text-sm">
+                <h3 class="font-bold text-gray-700 mb-2">{{ t('orders.payments') }}</h3>
+                <ul class="divide-y">
+                    @for (payment of o.payments; track payment.paymentId) {
+                    <li class="py-2 flex justify-between gap-2">
+                        <div>
+                            <div class="font-medium">{{ pick(payment.paymentMethodNameEn, payment.paymentMethodNameAr) }}</div>
+                            <div class="text-xs text-gray-500">
+                                {{ payment.processedAt | date:'dd-MM-yyyy HH:mm' }}
+                                @if (payment.createdByName) { · {{ payment.createdByName }} }
+                            </div>
+                        </div>
+                        <span class="font-semibold">{{ payment.amountPaid | price }}</span>
+                    </li>
+                    } @empty {
+                    <li class="py-2 text-gray-400">{{ t('orders.noPayments') }}</li>
+                    }
+                </ul>
+                @if (o.payments.length > 0) {
+                <div class="flex justify-between border-t pt-2 mt-1 font-bold">
+                    <span>{{ t('pos.paid') }}</span><span>{{ totalPaid() | price }}</span>
+                </div>
+                @if (o.totalAmount - totalPaid() > 0.0005) {
+                <div class="flex justify-between text-red-600 font-semibold">
+                    <span>{{ t('pos.remaining') }}</span><span>{{ o.totalAmount - totalPaid() | price }}</span>
+                </div>
+                }
+                }
+            </div>
+        </div>
+    </div>
+    }
+</div>
+</ng-container>

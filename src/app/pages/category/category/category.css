@@ -1,0 +1,7 @@
+.category-tree .mat-tree-node {
+    line-height: 1.6rem;
+}
+
+.category-tree button[disabled] {
+    visibility: hidden;
+}

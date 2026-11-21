@@ -1,0 +1,207 @@
+<ng-container *transloco="let t">
+<div class="min-h-screen bg-gray-50 p-2 space-y-2">
+    <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-3">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+            <div>
+                <h1 class="text-2xl font-bold text-gray-800">{{ t('loyalty.members.title') }}</h1>
+                <p class="text-xs text-gray-500 max-w-3xl">{{ t('loyalty.members.subtitle') }}</p>
+            </div>
+            <div class="flex items-center">
+                <button type="button" (click)="startEnrol()" class="toolbar-btn" [title]="t('loyalty.members.enrol')"><i class="fas fa-plus"></i></button>
+                <button type="button" (click)="save()" class="toolbar-btn" [disabled]="busy() || !form()" [title]="t('common.save')"><i class="fas fa-save"></i></button>
+                <button type="button" (click)="load()" class="toolbar-btn" [title]="t('common.search')"><i class="fas fa-search"></i></button>
+                <app-toolbar-back />
+            </div>
+        </div>
+        <div class="grid grid-cols-1 md:grid-cols-4 gap-2 mt-3 text-sm">
+            <input type="text" class="px-3 py-2 border rounded-lg md:col-span-2" [placeholder]="t('loyalty.members.searchHint')"
+                [value]="search()" (input)="search.set($any($event.target).value)" (keyup.enter)="load()">
+            <select class="px-3 py-2 border rounded-lg bg-white" (change)="tierId.set(+$any($event.target).value || null); load()">
+                <option value="">{{ t('loyalty.members.allTiers') }}</option>
+                @for (x of tiers(); track x.tierId) { <option [value]="x.tierId" [selected]="tierId() === x.tierId">{{ tierName(x) }}</option> }
+            </select>
+            <select class="px-3 py-2 border rounded-lg bg-white" (change)="status.set($any($event.target).value === '' ? null : +$any($event.target).value); load()">
+                <option value="" [selected]="status() === null">{{ t('loyalty.members.allStatuses') }}</option>
+                <option value="1" [selected]="status() === 1">{{ t('loyalty.members.status.active') }}</option>
+                <option value="0" [selected]="status() === 0">{{ t('loyalty.members.status.inactive') }}</option>
+                <option value="2" [selected]="status() === 2">{{ t('loyalty.members.status.expired') }}</option>
+            </select>
+        </div>
+    </div>
+
+    <div class="grid grid-cols-1 xl:grid-cols-5 gap-2">
+        <!-- The members -->
+        <div class="bg-white rounded-xl shadow-sm border border-gray-200 overflow-x-auto" [class.xl:col-span-3]="!!form()" [class.xl:col-span-5]="!form()">
+            <table class="w-full text-sm text-start">
+                <thead class="text-xs font-semibold text-gray-600 uppercase bg-gray-50">
+                    <tr class="border-b">
+                        <th class="px-3 py-2">{{ t('loyalty.members.card') }}</th>
+                        <th class="px-3 py-2">{{ t('common.name') }}</th>
+                        <th class="px-3 py-2">{{ t('common.phone') }}</th>
+                        <th class="px-3 py-2">{{ t('loyalty.members.tier') }}</th>
+                        <th class="px-3 py-2 text-end">{{ t('loyalty.members.points') }}</th>
+                        <th class="px-3 py-2 text-end">{{ t('loyalty.members.spend') }}</th>
+                        <th class="px-3 py-2">{{ t('loyalty.members.expires') }}</th>
+                        <th class="px-3 py-2">{{ t('common.status') }}</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @for (m of rows(); track m.customerId) {
+                    <tr class="border-b border-gray-100 cursor-pointer hover:bg-green-50" [class.bg-emerald-50]="member()?.customerId === m.customerId" (click)="open(m.customerId)">
+                        <td class="px-3 py-2 font-mono" dir="ltr">{{ m.cardNo }}</td>
+                        <td class="px-3 py-2 font-semibold">{{ m.customerName }}</td>
+                        <td class="px-3 py-2" dir="ltr">{{ m.phone }}</td>
+                        <td class="px-3 py-2">
+                            <span class="px-2 py-0.5 rounded-full text-white text-xs" [style.background]="m.tierColor || '#6b7280'">{{ m.tierName }}</span>
+                            @if (m.tierLocked) { <i class="fa-solid fa-lock text-gray-400 text-xs ms-1" [title]="t('loyalty.members.tierLocked')"></i> }
+                        </td>
+                        <td class="px-3 py-2 text-end font-mono font-bold">{{ m.pointsBalance | number }}</td>
+                        <td class="px-3 py-2 text-end font-mono">{{ m.spend12m | number:'1.3-3' }}</td>
+                        <td class="px-3 py-2">{{ m.expiresOn ? (m.expiresOn | date:'yyyy-MM-dd') : '—' }}</td>
+                        <td class="px-3 py-2">
+                            <span class="text-xs px-2 py-0.5 rounded" [class.bg-emerald-100]="statusKey(m) === 'active'" [class.text-emerald-800]="statusKey(m) === 'active'"
+                                [class.bg-gray-100]="statusKey(m) !== 'active'" [class.text-gray-600]="statusKey(m) !== 'active'">{{ t('loyalty.members.status.' + statusKey(m)) }}</span>
+                        </td>
+                    </tr>
+                    } @empty {
+                    <tr><td colspan="8" class="px-3 py-6 text-center text-gray-400">{{ loading() ? '…' : t('loyalty.members.none') }}</td></tr>
+                    }
+                </tbody>
+            </table>
+            <div class="p-2"><app-pager [total]="list().length" [(page)]="page" [(pageSize)]="pageSize" /></div>
+        </div>
+
+        <!-- The member (or a new one) -->
+        @if (form(); as f) {
+        <div class="xl:col-span-2 space-y-2">
+            <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-4 space-y-3 text-sm">
+                <div class="flex items-start justify-between gap-2">
+                    <div>
+                        <h2 class="font-bold text-gray-800">{{ enrolling() ? t('loyalty.members.enrol') : member()?.customerName }}</h2>
+                        @if (member(); as m) {
+                        <p class="text-xs text-gray-500" dir="ltr">{{ m.phone }} {{ m.email }}</p>
+                        }
+                    </div>
+                    <button type="button" (click)="close()" class="text-gray-400 hover:text-red-500" [title]="t('common.close')"><i class="fa fa-times"></i></button>
+                </div>
+
+                @if (member(); as m) {
+                <div class="grid grid-cols-3 gap-2 text-center">
+                    <div class="rounded-lg bg-emerald-50 border border-emerald-200 p-2">
+                        <div class="text-xs text-gray-500">{{ t('loyalty.members.points') }}</div>
+                        <div class="text-xl font-black text-green-800">{{ m.pointsBalance | number }}</div>
+                        <div class="text-xs text-gray-500 font-mono">{{ m.balanceValue | number:'1.3-3' }}</div>
+                        @if (m.expiringSoon > 0) {
+                        <div class="text-xs text-amber-700 font-semibold mt-0.5">{{ t('loyalty.members.expiringSoon', { points: (m.expiringSoon | number) }) }}</div>
+                        }
+                    </div>
+                    <div class="rounded-lg border p-2" [style.border-color]="m.tierColor || null">
+                        <div class="text-xs text-gray-500">{{ t('loyalty.members.tier') }}</div>
+                        <div class="font-bold" [style.color]="m.tierColor || null">{{ m.tierName }}</div>
+                        <div class="text-xs text-gray-500">{{ t('loyalty.members.rate', { rate: m.earnRate, discount: m.discountPercent }) }}</div>
+                    </div>
+                    <div class="rounded-lg border p-2">
+                        <div class="text-xs text-gray-500">{{ t('loyalty.members.spend') }}</div>
+                        <div class="font-bold font-mono">{{ m.spend12m | number:'1.3-3' }}</div>
+                        @if (m.nextTierName) {
+                        <div class="text-xs text-gray-500">{{ t('loyalty.members.toNext', { amount: (m.spendToNextTier | number:'1.3-3'), tier: m.nextTierName }) }}</div>
+                        }
+                    </div>
+                </div>
+                } @else {
+                <div>
+                    <label class="block text-xs font-semibold text-gray-600 mb-1">{{ t('loyalty.members.customer') }} *</label>
+                    <app-search-select class="block w-full" [options]="customerOptions()" [selected]="newCustomerId()" (picked)="newCustomerId.set($event)"
+                        [placeholder]="t('loyalty.members.chooseCustomer')" [noResultsText]="t('common.noResults')" />
+                </div>
+                }
+
+                <div class="grid grid-cols-2 gap-2">
+                    <label class="block">
+                        <span class="block text-xs font-semibold text-gray-600 mb-1">{{ t('loyalty.members.card') }}</span>
+                        <input type="text" dir="ltr" maxlength="30" class="w-full px-3 py-2 border rounded-lg font-mono" [placeholder]="t('loyalty.members.cardAuto')"
+                            [value]="f.cardNo ?? ''" (input)="setForm('cardNo', $any($event.target).value)">
+                    </label>
+                    <label class="block">
+                        <span class="block text-xs font-semibold text-gray-600 mb-1">{{ t('loyalty.members.expires') }}</span>
+                        <input type="date" class="w-full px-3 py-2 border rounded-lg" [value]="f.expiresOn ?? ''" (input)="setForm('expiresOn', $any($event.target).value || null)">
+                    </label>
+                </div>
+                <label class="flex items-center gap-2">
+                    <input type="checkbox" class="w-4 h-4 accent-green-600" [checked]="f.isActive" (change)="setForm('isActive', $any($event.target).checked)">
+                    <span>{{ t('loyalty.members.active') }}</span>
+                </label>
+                <div class="flex items-center gap-2">
+                    <label class="flex items-center gap-2 shrink-0">
+                        <input type="checkbox" class="w-4 h-4 accent-green-600" [checked]="f.tierLocked" (change)="setForm('tierLocked', $any($event.target).checked)">
+                        <span>{{ t('loyalty.members.tierByHand') }}</span>
+                    </label>
+                    @if (f.tierLocked) {
+                    <select class="w-full px-3 py-2 border rounded-lg bg-white" (change)="setForm('tierId', +$any($event.target).value || null)">
+                        <option value="">—</option>
+                        @for (x of tiers(); track x.tierId) { @if (x.isActive) { <option [value]="x.tierId" [selected]="f.tierId === x.tierId">{{ tierName(x) }}</option> } }
+                    </select>
+                    } @else {
+                    <span class="text-xs text-gray-500">{{ t('loyalty.members.tierAuto') }}</span>
+                    }
+                </div>
+                <textarea rows="2" class="w-full px-3 py-2 border rounded-lg" maxlength="500" [placeholder]="t('common.notePlaceholder')"
+                    [value]="f.notes ?? ''" (input)="setForm('notes', $any($event.target).value)"></textarea>
+                <div class="flex justify-end">
+                    <button type="button" (click)="save()" [disabled]="busy()" class="px-4 py-2 rounded-lg bg-green-700 text-white font-semibold hover:bg-green-800 disabled:bg-gray-400">
+                        <i class="fas fa-save me-1"></i>{{ enrolling() ? t('loyalty.members.enrol') : t('common.save') }}</button>
+                </div>
+            </div>
+
+            @if (member(); as m) {
+            <!-- Points by hand -->
+            <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-4 space-y-2 text-sm">
+                <h3 class="font-bold text-gray-700">{{ t('loyalty.members.adjustTitle') }}</h3>
+                <div class="flex gap-2">
+                    <input type="number" step="1" dir="ltr" class="w-32 px-3 py-2 border rounded-lg" [placeholder]="t('loyalty.members.adjustPoints')"
+                        [value]="adjustPoints() ?? ''" (input)="adjustPoints.set($any($event.target).value === '' ? null : +$any($event.target).value)">
+                    <input type="text" maxlength="400" class="w-full px-3 py-2 border rounded-lg" [placeholder]="t('loyalty.members.adjustNote')"
+                        [value]="adjustNote()" (input)="adjustNote.set($any($event.target).value)" (keyup.enter)="adjust()">
+                    <button type="button" (click)="adjust()" [disabled]="busy()" class="shrink-0 px-3 py-2 rounded-lg border border-green-600 text-green-800 hover:bg-green-50">{{ t('loyalty.members.adjust') }}</button>
+                </div>
+                <p class="text-xs text-gray-500">{{ t('loyalty.members.adjustHint') }}</p>
+            </div>
+
+            <!-- The points history -->
+            <div class="bg-white rounded-xl shadow-sm border border-gray-200 overflow-x-auto">
+                <h3 class="px-4 py-2 font-bold text-gray-700 border-b">{{ t('loyalty.members.history') }}</h3>
+                <table class="w-full text-xs text-start">
+                    <thead class="font-semibold text-gray-600 bg-gray-50">
+                        <tr class="border-b">
+                            <th class="px-2 py-1.5">{{ t('common.date') }}</th>
+                            <th class="px-2 py-1.5">{{ t('loyalty.members.type') }}</th>
+                            <th class="px-2 py-1.5">{{ t('loyalty.members.document') }}</th>
+                            <th class="px-2 py-1.5 text-end">{{ t('loyalty.members.points') }}</th>
+                            <th class="px-2 py-1.5 text-end">{{ t('loyalty.members.value') }}</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @for (x of m.transactions; track x.transId) {
+                        <tr class="border-b border-gray-100" [class.line-through]="x.isReversed" [class.text-gray-400]="x.isReversed || x.isReversal">
+                            <td class="px-2 py-1.5 whitespace-nowrap">{{ x.transDate | date:'yyyy-MM-dd HH:mm' }}</td>
+                            <td class="px-2 py-1.5">{{ t('loyalty.types.' + x.transType) }}@if (x.isReversal) { <span> ({{ t('loyalty.members.undone') }})</span> }</td>
+                            <td class="px-2 py-1.5">
+                                <span class="font-mono" dir="ltr">{{ x.documentCode }}</span>
+                                @if (x.note) { <span class="text-gray-500"> {{ x.note }}</span> }
+                                @if (x.createdByName) { <div class="text-gray-400">{{ x.createdByName }}</div> }
+                            </td>
+                            <td class="px-2 py-1.5 text-end font-mono font-bold" [class.text-green-700]="x.points > 0" [class.text-red-700]="x.points < 0">{{ x.points > 0 ? '+' : '' }}{{ x.points | number }}</td>
+                            <td class="px-2 py-1.5 text-end font-mono">{{ x.value | number:'1.3-3' }}</td>
+                        </tr>
+                        } @empty {
+                        <tr><td colspan="5" class="px-3 py-4 text-center text-gray-400">{{ t('loyalty.members.noHistory') }}</td></tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+            }
+        </div>
+        }
+    </div>
+</div>
+</ng-container>

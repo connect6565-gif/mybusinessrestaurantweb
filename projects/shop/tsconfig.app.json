@@ -1,0 +1,14 @@
+/* The shop (e-commerce) app. Shared code comes from the back office through @core / @shared / @layout (../../tsconfig.json). */
+{
+  "extends": "../../tsconfig.json",
+  "compilerOptions": {
+    "outDir": "../../out-tsc/shop",
+    "types": []
+  },
+  "include": [
+    "src/**/*.ts"
+  ],
+  "exclude": [
+    "src/**/*.spec.ts"
+  ]
+}

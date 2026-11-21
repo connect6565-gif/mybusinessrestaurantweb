@@ -1,0 +1,178 @@
+<ng-container *transloco="let t">
+<app-pos-terminal-gate [locations]="locations()" [locationId]="locationId()" (locationPicked)="onLocationChange($event)" />
+<div class="font-sans text-gray-800" [class.pos-touch]="touch.enabled()">
+    <main class="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_23rem] xl:grid-cols-[minmax(0,1fr)_26rem] gap-2 lg:h-[calc(100dvh-5.5rem)]">
+
+        <!-- ================= Cart ================= -->
+        <section class="min-h-[30rem] lg:min-h-0 bg-white rounded-xl shadow-sm border border-gray-200 flex flex-col overflow-hidden">
+
+            <!-- Search, barcode, touch mode, the picture design -->
+            <div class="shrink-0 p-2 border-b bg-gray-50 flex items-center gap-2">
+                <div class="relative flex-[3] min-w-0">
+                    <span class="absolute inset-y-0 start-0 flex items-center ps-3.5 pointer-events-none text-gray-400" aria-hidden="true">
+                        <i class="fa-solid fa-magnifying-glass text-sm"></i>
+                    </span>
+                    <input type="text" id="txtSearch" appTouch="text" [formControl]="searchControl" (keydown)="handleKeyDown($event)"
+                        [placeholder]="t('pos.searchProduct')"
+                        class="w-full ps-10! pe-12! h-10! text-sm! bg-white border rounded-lg focus:ring-2 focus:ring-green-500 outline-none">
+                    <kbd class="absolute inset-y-0 end-0 my-auto me-2 h-6 px-1.5 rounded border bg-gray-50 text-[11px] font-mono text-gray-400 flex items-center pointer-events-none">F3</kbd>
+
+                    @if (searchResults().length > 0) {
+                    <ul class="absolute z-50 w-full bg-white border rounded-xl mt-1 shadow-xl max-h-80 overflow-y-auto">
+                        @for (product of searchResults(); track product.productId; let i = $index) {
+                        <li (click)="selectProduct(product)" [class.bg-emerald-50]="i === selectedIndex()"
+                            class="px-4 py-2.5 cursor-pointer hover:bg-gray-50 border-b last:border-none flex items-center justify-between gap-3">
+                            <span class="min-w-0">
+                                <span class="font-semibold">{{ product.productName }}</span>
+                                @if (offerFor(product.productId, product.unitFactor, product.isWeighed, product.priceSource); as offer) {
+                                <span class="ms-2 rounded-full bg-purple-600 text-white text-[11px] font-semibold px-2 py-0.5" [title]="offerRule(offer)"><i class="fa-solid fa-gift me-1"></i>{{ offerLabel(offer) }}</span>
+                                }
+                            </span>
+                            <span class="shrink-0 flex items-center gap-3">
+                                @if (stockLoaded()) {
+                                <span class="text-xs rounded-full px-2 py-0.5"
+                                    [class]="availableToAdd(product.productId, product.unitFactor) > 0 ? 'bg-emerald-50 text-emerald-700' : 'bg-red-50 text-red-600'">
+                                    {{ t('pos.available') }}: {{ availableToAdd(product.productId, product.unitFactor) | number:'1.0-0' }}
+                                </span>
+                                }
+                                <span class="font-mono font-bold text-gray-700">{{ product.unitSell | price }}</span>
+                            </span>
+                        </li>
+                        }
+                    </ul>
+                    }
+                </div>
+                <div class="relative flex-[2] min-w-0">
+                    <span class="absolute inset-y-0 start-0 flex items-center ps-3.5 pointer-events-none text-gray-400" aria-hidden="true">
+                        <i class="fa-solid fa-barcode text-sm"></i>
+                    </span>
+                    <input type="text" appTouch="text" id="txtBarcode" [placeholder]="t('pos.scanBarcode')" [formControl]="barcodeControl"
+                        (keyup.enter)="search()"
+                        class="w-full ps-10! pe-12! h-10! text-sm! bg-white border rounded-lg focus:ring-2 focus:ring-green-500 outline-none">
+                    <kbd class="absolute inset-y-0 end-0 my-auto me-2 h-6 px-1.5 rounded border bg-gray-50 text-[11px] font-mono text-gray-400 flex items-center pointer-events-none">F2</kbd>
+                </div>
+                <button type="button" (click)="touch.toggle()" class="pos-icon-btn" [class.on]="touch.enabled()" [title]="t(touch.enabled() ? 'pos.touch.off' : 'pos.touch.on')">
+                    <i class="fa-solid fa-hand-pointer"></i>
+                </button>
+                <!-- The picture design, with the cart as it is -->
+                <button type="button" (click)="switchDesign('/pos-grid')" class="pos-icon-btn" [title]="t('posGrid.pictureDesign')">
+                    <i class="fa-solid fa-table-cells-large"></i>
+                </button>
+                <app-toolbar-back />
+            </div>
+
+            <div class="shrink-0 px-4 py-2 flex items-center gap-2 border-b">
+                <h2 class="text-lg font-bold">{{ t('pos.orderDetails') }}</h2>
+                <span class="text-xs font-semibold text-green-700 bg-green-50 px-2 py-0.5 rounded-full">{{ t('pos.itemsCount', { count: totalItems() }) }}</span>
+            </div>
+
+            <div class="flex-1 min-h-0 overflow-auto">
+                <table class="w-full text-start border-collapse text-sm">
+                    <thead class="bg-gray-50 text-gray-500 text-xs uppercase tracking-wide sticky top-0 z-10">
+                        <tr class="border-b">
+                            <th class="ps-4 pe-1 py-2.5 w-10 font-semibold text-start">#</th>
+                            <th class="px-3 py-2.5 font-semibold text-start">{{ t('lines.product') }}</th>
+                            <th class="px-3 py-2.5 font-semibold text-end">{{ t('common.price') }}</th>
+                            <th class="px-3 py-2.5 font-semibold text-center">{{ t('common.quantity') }}</th>
+                            <th class="px-3 py-2.5 font-semibold text-center">{{ t('pos.discount') }}</th>
+                            <th class="px-3 py-2.5 font-semibold text-end">{{ t('common.subtotal') }}</th>
+                            <th class="pe-4 py-2.5 w-12"></th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-gray-100">
+                        @for (item of cartItems(); track lineKey(item); let i = $index) {
+                        <tr class="hover:bg-gray-50/70 transition-colors align-middle">
+                            <td class="ps-4 pe-1 py-2.5 text-xs text-gray-400 font-mono">{{ i + 1 }}</td>
+                            <td class="px-3 py-2.5 min-w-48">
+                                <div class="font-semibold leading-tight">{{ item.name }}</div>
+                                <div class="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs text-gray-500">
+                                    <span class="font-mono" dir="ltr">{{ item.barcode }}</span>
+                                    <span class="rounded px-1.5 py-px" [class]="item.qty > onHandInUnit(item) ? 'bg-red-50 text-red-600' : 'bg-gray-100 text-gray-600'">
+                                        {{ t('pos.stock') }} {{ onHandInUnit(item) | number:'1.0-0' }}</span>
+                                    @if (offerName(item); as offer) {
+                                    <span class="rounded px-1.5 py-px bg-purple-50 text-purple-700"><i class="fa-solid fa-gift me-1"></i>{{ offer }}</span>
+                                    }
+                                </div>
+                            </td>
+                            <td class="px-3 py-2.5 text-end whitespace-nowrap">
+                                @if (priceBefore(item); as before) {
+                                <div class="text-xs text-gray-400 line-through font-mono">{{ before | price }}</div>
+                                }
+                                <span class="font-mono" [class.text-red-600]="isSpecial(item)" [class.font-bold]="isSpecial(item)">{{ item.price | price }}</span>
+                                @if (isSpecial(item)) {
+                                <div class="text-[10px] text-red-600 font-semibold uppercase">{{ t('pos.specialPrice') }}</div>
+                                }
+                            </td>
+                            <td class="px-3 py-2.5">
+                                @if (item.isWeighed) {
+                                <div class="flex items-center justify-center gap-2">
+                                    <span class="font-semibold font-mono" dir="ltr">{{ item.qty | number:'1.3-3' }} {{ t('pos.kg') }}</span>
+                                    <button type="button" (click)="changeWeight(item)" [title]="t('pos.changeWeight')"
+                                        class="touch-big p-0! w-8 h-8 rounded-lg border hover:bg-gray-100 text-gray-500"><i class="fa-solid fa-scale-balanced"></i></button>
+                                </div>
+                                } @else {
+                                <div class="mx-auto w-fit flex items-stretch rounded-lg border overflow-hidden bg-white">
+                                    <button type="button" (click)="updateQuantity(item, -1)" [disabled]="item.qty <= 1"
+                                        class="touch-big p-0! w-8 h-8 hover:bg-gray-100 text-gray-600 disabled:opacity-30 disabled:cursor-not-allowed"><i class="fa-solid fa-minus text-xs"></i></button>
+                                    <button type="button" (click)="editQuantity(item)" [disabled]="!!lastOrderId()" [title]="t('pos.touch.typeQuantity')"
+                                        class="touch-big min-w-10 px-1! border-x font-bold text-sm! hover:bg-green-50">{{ item.qty }}</button>
+                                    <button type="button" (click)="updateQuantity(item, 1)" [disabled]="!canAddOne(item.id, item.factor)"
+                                        class="touch-big p-0! w-8 h-8 hover:bg-gray-100 text-gray-600 disabled:opacity-30 disabled:cursor-not-allowed"><i class="fa-solid fa-plus text-xs"></i></button>
+                                </div>
+                                }
+                            </td>
+                            <td class="px-3 py-2.5 text-center">
+                                <input type="text" appTouch="discount" dir="ltr" inputmode="decimal" [placeholder]="t('pos.discountPlaceholder')"
+                                    class="w-20 px-2 py-1 text-center text-sm border rounded-md" [disabled]="!!lastOrderId() || isSpecial(item)"
+                                    [title]="isSpecial(item) ? t('pos.specialNoDiscountHint') : ''"
+                                    [value]="discountText(item.discountPercent, item.discountAmount)"
+                                    (change)="setLineDiscount(item, $any($event.target).value)">
+                                @if (lineDiscount(item) > 0) {
+                                <div class="text-xs text-red-600 mt-0.5 font-mono">-{{ lineDiscount(item) | price }}</div>
+                                }
+                                @if (offerDiscount(item) > 0) {
+                                <div class="text-xs text-purple-700 mt-0.5 font-mono" [title]="offerName(item) ?? ''"><i class="fa-solid fa-gift me-1"></i>-{{ offerDiscount(item) | price }}</div>
+                                }
+                            </td>
+                            <td class="px-3 py-2.5 text-end whitespace-nowrap">
+                                @if (lineDiscount(item) > 0 || offerDiscount(item) > 0) {
+                                <div class="text-xs text-gray-400 line-through font-mono">{{ lineGross(item) | price }}</div>
+                                }
+                                <span class="font-bold font-mono">{{ lineNet(item) | price }}</span>
+                            </td>
+                            <td class="pe-4 py-2.5 text-end">
+                                <button type="button" (click)="removeItem(item)" [title]="t('common.remove')"
+                                    class="touch-big p-0! w-8 h-8 rounded-lg text-gray-400 hover:text-red-600 hover:bg-red-50 transition-colors"><i class="fa-solid fa-trash-can"></i></button>
+                            </td>
+                        </tr>
+                        } @empty {
+                        <tr>
+                            <td colspan="7" class="py-20 text-center text-gray-400">
+                                <i class="fa-solid fa-barcode text-5xl text-gray-200 mb-3 block"></i>
+                                <div class="font-semibold text-gray-500">{{ t('pos.emptyCart') }}</div>
+                                <div class="mt-3 flex flex-wrap justify-center gap-x-4 gap-y-1 text-xs">
+                                    <span><kbd class="pos-kbd">F2</kbd> {{ t('pos.keys.barcode') }}</span>
+                                    <span><kbd class="pos-kbd">F3</kbd> {{ t('pos.keys.search') }}</span>
+                                    <span><kbd class="pos-kbd">F4</kbd> {{ t('pos.keys.customer') }}</span>
+                                    <span><kbd class="pos-kbd">F6</kbd> {{ t('pos.new') }}</span>
+                                    <span><kbd class="pos-kbd">F8</kbd> {{ t('pos.hold') }}</span>
+                                    <span><kbd class="pos-kbd">F9</kbd> {{ t('pos.pay') }}</span>
+                                </div>
+                            </td>
+                        </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+        <!-- ================= Order ================= -->
+        <app-pos-checkout [pos]="this" class="block min-h-0" />
+    </main>
+</div>
+<app-touch-pad />
+
+@if (showCustomerAccount() && selectedCustomer(); as c) {
+@if (c.customerId) { <app-pos-customer-account [customerId]="c.customerId" (closed)="showCustomerAccount.set(false)" /> }
+}
+</ng-container>

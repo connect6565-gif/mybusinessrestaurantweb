@@ -1,0 +1,105 @@
+<ng-container *transloco="let t">
+<div class="min-h-screen bg-gray-50 p-2 space-y-2">
+    <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-3 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+            <div>
+                <h1 class="text-2xl font-bold text-gray-800">{{ t('assets.runs.runTitle') }}
+                    @if (run(); as r) {
+                    <span class="ms-2 align-middle font-mono text-base text-gray-600" dir="ltr">{{ r.runCode }}</span>
+                    <span class="ms-2 align-middle text-base text-gray-600">{{ r.periodMonth | date:'MM-yyyy' }}</span>
+                    <span class="ms-2 align-middle text-xs font-semibold rounded px-2 py-0.5" [class]="statusClass(r.statusId)">{{ t('assets.runStatus.' + r.statusId) }}</span>
+                    }
+                </h1>
+                <p class="text-xs text-gray-500 max-w-3xl">{{ t('assets.runs.runSubtitle') }}</p>
+            </div>
+            <div class="flex justify-end">
+                <button type="button" (click)="saveNotes()" class="toolbar-btn" [disabled]="!isDraft() || busy()" [title]="t('common.save')"><i class="fas fa-save"></i></button>
+                <button type="button" (click)="act('post')" class="toolbar-btn" [disabled]="!isDraft() || busy()" [title]="t('assets.runs.post')"><i class="fas fa-check-circle"></i></button>
+                <button type="button" (click)="act('reverse')" class="toolbar-btn" [disabled]="!run()?.canReverse || busy()" [title]="t('assets.runs.reverse')"><i class="fas fa-rotate-left"></i></button>
+                <button type="button" (click)="act('cancel')" class="toolbar-btn" [disabled]="!isDraft() || busy()" [title]="t('common.cancel')"><i class="fas fa-ban"></i></button>
+                <button type="button" (click)="act('calculate')" class="toolbar-btn" [disabled]="!isDraft() || busy()" [title]="t('assets.runs.calculate')"><i class="fa-solid fa-calculator"></i></button>
+                <button type="button" (click)="backToList()" class="toolbar-btn" [title]="t('common.back')"><i class="fa-solid fa-arrow-right-to-bracket flip-rtl"></i></button>
+            </div>
+        </div>
+
+        @if (run(); as r) {
+        <div class="grid grid-cols-1 md:grid-cols-4 gap-3 text-sm">
+            <div class="border rounded-lg p-3"><div class="text-gray-500">{{ t('assets.runs.assets') }}</div><div class="text-xl font-bold font-mono">{{ r.lines.length }}</div></div>
+            <div class="border rounded-lg p-3"><div class="text-gray-500">{{ t('assets.depreciation') }}</div><div class="text-xl font-bold font-mono text-green-700">{{ r.totalAmount | price }}</div></div>
+            <div class="border rounded-lg p-3"><div class="text-gray-500">{{ t('assets.runs.postingDate') }}</div><div class="text-xl font-bold">{{ r.postingDate | date:'dd-MM-yyyy' }}</div></div>
+            <div class="border rounded-lg p-3"><div class="text-gray-500">{{ t('assets.voucher') }}</div><div class="text-xl font-bold font-mono" dir="ltr">{{ r.voucherCode || '—' }}</div></div>
+        </div>
+        <label class="flex flex-col gap-1 text-sm"><span class="font-semibold text-gray-700">{{ t('common.note') }}</span>
+            <input type="text" maxlength="500" class="border rounded-lg px-2 py-1.5" [disabled]="!isDraft()" [value]="notes()" (input)="notes.set($any($event.target).value)"></label>
+        @if (isDraft()) { <p class="text-xs text-gray-500">{{ t('assets.runs.draftHint') }}</p> }
+        @if (byCategory().length > 1) {
+        <div class="flex flex-wrap gap-2 text-xs">
+            @for (c of byCategory(); track c.name) {
+            <span class="border rounded-full px-3 py-1 bg-gray-50">{{ c.name }}: <span class="font-mono font-semibold">{{ c.amount | price }}</span> ({{ c.count }})</span>
+            }
+        </div>
+        }
+        }
+    </div>
+
+    @if (loading()) {
+    <p class="text-sm text-gray-400 p-3"><i class="fa-solid fa-spinner fa-spin me-1"></i>{{ t('common.loading') }}</p>
+    } @else if (run(); as r) {
+    <div class="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
+        <div class="px-4 py-3 border-b bg-gray-50 flex flex-wrap items-center justify-between gap-2">
+            <h2 class="font-bold text-gray-700 uppercase text-sm tracking-wider">{{ t('assets.runs.lines') }} ({{ lines().length }})</h2>
+            <input type="search" class="w-56 border rounded-lg !px-2 py-1 text-sm" [placeholder]="t('common.search')" [value]="search()" (input)="search.set($any($event.target).value)">
+        </div>
+        <div class="overflow-x-auto">
+            <table class="w-full text-sm text-start">
+                <thead class="text-xs font-semibold text-gray-600 uppercase bg-white">
+                    <tr class="border-b">
+                        <th class="px-3 py-2">{{ t('common.code') }}</th>
+                        <th class="px-3 py-2">{{ t('assets.name') }}</th>
+                        <th class="px-3 py-2">{{ t('assets.category') }}</th>
+                        <th class="px-3 py-2">{{ t('common.location') }}</th>
+                        <th class="px-3 py-2">{{ t('assets.method') }}</th>
+                        <th class="px-3 py-2 text-end">{{ t('assets.cost') }}</th>
+                        <th class="px-3 py-2 text-end">{{ t('assets.runs.bookBefore') }}</th>
+                        <th class="px-3 py-2 text-end">{{ t('assets.depreciation') }}</th>
+                        <th class="px-3 py-2 text-end">{{ t('assets.accumulated') }}</th>
+                        <th class="px-3 py-2 text-end">{{ t('assets.runs.bookAfter') }}</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @for (l of lines(); track l.assetId) {
+                    <tr class="border-b border-gray-100 hover:bg-gray-50">
+                        <td class="px-3 py-1.5 font-mono" dir="ltr"><a [routerLink]="['/asset', l.assetId]" class="hover:underline hover:text-green-700">{{ l.assetCode }}</a></td>
+                        <td class="px-3 py-1.5">{{ l.assetName }}</td>
+                        <td class="px-3 py-1.5">{{ l.categoryName }}</td>
+                        <td class="px-3 py-1.5">{{ l.locationName }}</td>
+                        <td class="px-3 py-1.5 text-xs">{{ t('assets.methods.' + l.method) }}</td>
+                        <td class="px-3 py-1.5 text-end font-mono">{{ l.cost | price }}</td>
+                        <td class="px-3 py-1.5 text-end font-mono">{{ l.bookBefore | price }}</td>
+                        <td class="px-3 py-1.5 text-end font-mono font-semibold">{{ l.amount | price }}</td>
+                        <td class="px-3 py-1.5 text-end font-mono">{{ l.accumulatedAfter | price }}</td>
+                        <td class="px-3 py-1.5 text-end font-mono">{{ l.bookAfter | price }}</td>
+                    </tr>
+                    } @empty {
+                    <tr><td colspan="10" class="px-3 py-6 text-center text-gray-400">{{ t('assets.runs.noLines') }}</td></tr>
+                    }
+                </tbody>
+                @if (r.lines.length) {
+                <tfoot class="bg-gray-50 font-semibold">
+                    <tr>
+                        <td class="px-3 py-2" colspan="7">{{ t('common.total') }}</td>
+                        <td class="px-3 py-2 text-end font-mono">{{ r.totalAmount | price }}</td>
+                        <td colspan="2"></td>
+                    </tr>
+                </tfoot>
+                }
+            </table>
+        </div>
+        <div class="px-4 py-2 text-xs text-gray-500 border-t flex flex-col gap-0.5">
+            <span>{{ t('assets.createdBy', { name: r.createdByName || '—', at: (r.createdAt | date:'dd-MM-yyyy HH:mm') }) }}</span>
+            @if (r.postedAt) { <span>{{ t('assets.runs.postedByAt', { name: r.postedByName || '—', at: (r.postedAt | date:'dd-MM-yyyy HH:mm') }) }}</span> }
+        </div>
+    </div>
+    }
+</div>
+</ng-container>

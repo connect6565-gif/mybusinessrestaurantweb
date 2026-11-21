@@ -1,0 +1,105 @@
+<ng-container *transloco="let t">
+<div class="min-h-screen bg-gray-900 text-gray-100 p-2 space-y-2">
+    <div class="flex flex-wrap items-center gap-2 bg-gray-800 rounded-xl p-2">
+        <h1 class="text-xl font-bold me-2"><i class="fa-solid fa-fire-burner text-orange-400 me-2"></i>{{ t('kitchen.title') }}</h1>
+        @if (locations().length > 1) {
+        <select class="bg-gray-700 border border-gray-600 rounded-lg px-2 py-1.5 text-sm" (change)="setLocation($any($event.target).value)">
+            @for (l of locations(); track l.locationId) {
+            <option [value]="l.locationId" [selected]="l.locationId === locationId()">{{ l.locationName }}</option>
+            }
+        </select>
+        }
+        <select class="bg-gray-700 border border-gray-600 rounded-lg px-2 py-1.5 text-sm" (change)="setStation($any($event.target).value)">
+            <option value="*" [selected]="station() === undefined">{{ t('kitchen.allStations') }}</option>
+            <option value="" [selected]="station() === ''">{{ t('kitchen.mainKitchen') }}</option>
+            @for (s of stations(); track s) {
+            <option [value]="s" [selected]="station() === s">{{ s }}</option>
+            }
+        </select>
+        <div class="flex-1"></div>
+        <button type="button" (click)="showServed.set(!showServed())" class="px-3 py-1.5 rounded-lg bg-gray-700 hover:bg-gray-600 text-sm">
+            <i class="fa-solid fa-clock-rotate-left me-1"></i>{{ t('kitchen.served') }} ({{ served().length }})</button>
+        <button type="button" (click)="toggleSound()" class="px-3 py-1.5 rounded-lg bg-gray-700 hover:bg-gray-600" [title]="t('kitchen.sound')">
+            <i class="fa-solid" [class.fa-volume-high]="sound()" [class.fa-volume-xmark]="!sound()"></i></button>
+        <button type="button" (click)="load()" class="px-3 py-1.5 rounded-lg bg-gray-700 hover:bg-gray-600" [title]="t('restaurant.refresh')"><i class="fa-solid fa-rotate"></i></button>
+        <button type="button" (click)="toggleFullScreen()" class="px-3 py-1.5 rounded-lg bg-gray-700 hover:bg-gray-600" [title]="t('kitchen.fullScreen')"><i class="fa-solid fa-expand"></i></button>
+        <app-toolbar-back to="/restaurant-pos" />
+    </div>
+
+    @if (!loaded()) {
+    <div class="p-10 text-center text-gray-500"><i class="fa-solid fa-spinner fa-spin text-3xl"></i></div>
+    } @else {
+    @if (showServed()) {
+    <div class="bg-gray-800 rounded-xl p-2">
+        <div class="flex flex-wrap gap-2">
+            @for (tk of served(); track tk.ticketId) {
+            <button type="button" (click)="setStatus(tk, 3)" [disabled]="busy() === tk.ticketId" class="rounded-lg bg-gray-700 hover:bg-gray-600 px-3 py-2 text-sm text-start" [title]="t('kitchen.recall')">
+                <span class="font-bold">#{{ tk.ticketNo }}</span> {{ where(tk) }} · {{ tk.servedAt | date:'HH:mm' }}
+                <i class="fa-solid fa-rotate-left ms-1 text-orange-300"></i>
+            </button>
+            } @empty {
+            <span class="text-sm text-gray-400">{{ t('kitchen.noServed') }}</span>
+            }
+        </div>
+    </div>
+    }
+
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-2">
+        @for (col of columns(); track col.status) {
+        <section class="bg-gray-800 rounded-xl p-2 min-h-[70vh]">
+            <h2 class="font-bold mb-2 px-1 flex items-center justify-between">
+                <span>{{ t('kitchen.' + col.key) }}</span>
+                <span class="rounded-full bg-gray-700 px-2 text-sm">{{ col.tickets.length }}</span>
+            </h2>
+            <div class="space-y-2">
+                @for (tk of col.tickets; track tk.ticketId) {
+                <article class="rounded-xl overflow-hidden bg-white text-gray-900 shadow" [class.ring-4]="tk.isVoid" [class.ring-red-500]="tk.isVoid">
+                    <header class="px-3 py-2 text-white flex items-center justify-between" [class]="tk.isVoid ? 'bg-red-700' : ageClass(tk)">
+                        <span class="text-lg font-black">#{{ tk.ticketNo }}</span>
+                        <span class="text-sm font-semibold truncate mx-2">{{ where(tk) }}</span>
+                        <span class="text-sm whitespace-nowrap"><i class="fa-regular fa-clock me-1"></i>{{ t('restaurant.minutes', { count: age(tk) }) }}</span>
+                    </header>
+                    <div class="px-3 py-1 text-xs text-gray-500 flex justify-between border-b">
+                        <span>{{ tk.createdAt | date:'HH:mm' }} · {{ tk.createdByName }}</span>
+                        <span>
+                            @if (tk.station) { <i class="fa-solid fa-location-dot me-1"></i>{{ tk.station }} }
+                            @if (tk.guests) { · <i class="fa-solid fa-user-group"></i> {{ tk.guests }} }
+                        </span>
+                    </div>
+                    @if (tk.isVoid) {
+                    <div class="px-3 py-1 bg-red-50 text-red-700 font-bold text-center">{{ t('restaurant.void') }}</div>
+                    }
+                    <ul class="px-3 py-2 space-y-1.5">
+                        @for (l of tk.lines; track l.ticketLineId) {
+                        <li class="flex gap-2" [class.text-red-600]="l.quantity < 0" [class.line-through]="l.quantity < 0">
+                            <span class="text-xl font-black w-10 shrink-0">{{ abs(l.quantity) }}</span>
+                            <div>
+                                <div class="font-bold text-lg leading-tight">{{ l.itemName }}</div>
+                                @if (l.note) { <div class="text-sm text-orange-700 font-semibold">{{ l.note }}</div> }
+                            </div>
+                        </li>
+                        }
+                    </ul>
+                    <footer class="px-2 pb-2 flex gap-2">
+                        @if (col.status > 1) {
+                        <button type="button" (click)="setStatus(tk, col.status - 1)" [disabled]="busy() === tk.ticketId"
+                            class="px-3 py-3 rounded-lg border text-gray-600 hover:bg-gray-100" [title]="t('kitchen.back')"><i class="fa-solid fa-arrow-left flip-rtl"></i></button>
+                        }
+                        <button type="button" (click)="setStatus(tk, tk.isVoid ? 4 : col.status + 1)" [disabled]="busy() === tk.ticketId"
+                            class="flex-1 py-3 rounded-lg text-white font-bold text-lg disabled:opacity-50"
+                            [class]="tk.isVoid ? 'bg-red-600 hover:bg-red-700' : col.status === 3 ? 'bg-gray-700 hover:bg-gray-800' : 'bg-green-600 hover:bg-green-700'">
+                            @if (busy() === tk.ticketId) { <i class="fa-solid fa-spinner fa-spin"></i> }
+                            @else { {{ tk.isVoid ? t('kitchen.acknowledge') : nextLabel(col.status) }} }
+                        </button>
+                    </footer>
+                </article>
+                } @empty {
+                <div class="text-center text-gray-500 text-sm py-8">{{ t('kitchen.empty') }}</div>
+                }
+            </div>
+        </section>
+        }
+    </div>
+    }
+</div>
+</ng-container>

@@ -1,0 +1,229 @@
+<ng-container *transloco="let t">
+<div class="min-h-screen bg-slate-50 py-10 px-4 sm:px-6 lg:px-8">
+    <div class="max-w-5xl mx-auto">
+        <div class="flex flex-wrap items-end justify-between gap-3 mb-6">
+            <div>
+                <h1 class="text-3xl font-black text-slate-900 tracking-tight">{{ t('myAccount.title') }}</h1>
+                @if (account(); as a) {
+                <p class="text-sm text-slate-500" dir="auto">{{ a.customerName }} · <span dir="ltr">{{ a.accountEmail }}</span></p>
+                }
+            </div>
+            <a routerLink="/home" class="text-sm font-semibold text-indigo-600 hover:text-indigo-800">{{ t('checkout.continueShopping') }}</a>
+        </div>
+
+        <!-- Tabs -->
+        <div class="flex gap-2 mb-6 border-b border-slate-200">
+            <button type="button" (click)="show('profile')" class="px-4 py-2 -mb-px text-sm font-semibold border-b-2"
+                [class.border-indigo-600]="tab() === 'profile'" [class.text-indigo-700]="tab() === 'profile'"
+                [class.border-transparent]="tab() !== 'profile'" [class.text-slate-500]="tab() !== 'profile'">
+                <i class="fa-solid fa-user me-1"></i>{{ t('myAccount.tabs.profile') }}</button>
+            <button type="button" (click)="show('orders')" class="px-4 py-2 -mb-px text-sm font-semibold border-b-2"
+                [class.border-indigo-600]="tab() === 'orders'" [class.text-indigo-700]="tab() === 'orders'"
+                [class.border-transparent]="tab() !== 'orders'" [class.text-slate-500]="tab() !== 'orders'">
+                <i class="fa-solid fa-box me-1"></i>{{ t('myAccount.tabs.orders') }}
+                @if (account()?.orderCount) { <span class="ms-1 text-xs bg-slate-100 text-slate-600 rounded-full px-2">{{ account()?.orderCount }}</span> }
+            </button>
+            @if (showMembership()) {
+            <button type="button" (click)="show('membership')" class="px-4 py-2 -mb-px text-sm font-semibold border-b-2"
+                [class.border-indigo-600]="tab() === 'membership'" [class.text-indigo-700]="tab() === 'membership'"
+                [class.border-transparent]="tab() !== 'membership'" [class.text-slate-500]="tab() !== 'membership'">
+                <i class="fa-solid fa-id-card me-1"></i>{{ t('myAccount.tabs.membership') }}</button>
+            }
+        </div>
+
+        @if (loading()) {
+        <div class="py-16 text-center text-slate-400"><span class="inline-block w-6 h-6 border-2 border-slate-300 border-t-transparent rounded-full animate-spin"></span></div>
+        } @else {
+
+        <!-- Profile -->
+        @if (tab() === 'profile') {
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <div class="lg:col-span-2 bg-white rounded-2xl shadow-sm border border-slate-100 p-6 space-y-4">
+                <h2 class="text-lg font-bold text-slate-800">{{ t('myAccount.details') }}</h2>
+                <label class="block">
+                    <span class="block text-sm font-medium text-slate-700 mb-1">{{ t('myAccount.name') }}</span>
+                    <input type="text" maxlength="250" class="w-full px-4 py-3 rounded-xl border border-slate-200 focus:ring-2 focus:ring-indigo-500 outline-none"
+                        [value]="name()" (input)="name.set($any($event.target).value)">
+                </label>
+                <label class="block">
+                    <span class="block text-sm font-medium text-slate-700 mb-1">{{ t('myAccount.email') }}</span>
+                    <input type="email" dir="ltr" class="w-full px-4 py-3 rounded-xl border border-slate-200 bg-slate-50 text-slate-500" [value]="account()?.accountEmail ?? ''" disabled>
+                    <span class="text-xs text-slate-400">{{ t('myAccount.emailHint') }}</span>
+                </label>
+                <label class="block">
+                    <span class="block text-sm font-medium text-slate-700 mb-1">{{ t('myAccount.phone') }}</span>
+                    <input type="tel" dir="ltr" maxlength="20" class="w-full px-4 py-3 rounded-xl border border-slate-200 focus:ring-2 focus:ring-indigo-500 outline-none"
+                        [value]="phone()" (input)="phone.set($any($event.target).value)">
+                </label>
+                <label class="block">
+                    <span class="block text-sm font-medium text-slate-700 mb-1">{{ t('myAccount.address') }}</span>
+                    <textarea rows="2" maxlength="100" class="w-full px-4 py-3 rounded-xl border border-slate-200 focus:ring-2 focus:ring-indigo-500 outline-none"
+                        [value]="address()" (input)="address.set($any($event.target).value)"></textarea>
+                </label>
+                <label class="block">
+                    <span class="block text-sm font-medium text-slate-700 mb-1">{{ t('myAccount.city') }}</span>
+                    <input type="text" maxlength="100" class="w-full px-4 py-3 rounded-xl border border-slate-200 focus:ring-2 focus:ring-indigo-500 outline-none"
+                        [value]="city()" (input)="city.set($any($event.target).value)">
+                </label>
+                @if (message(); as msg) {
+                <div class="p-3 rounded-xl text-sm" [class.bg-emerald-50]="msg.kind === 'ok'" [class.text-emerald-700]="msg.kind === 'ok'"
+                    [class.bg-rose-50]="msg.kind === 'error'" [class.text-rose-700]="msg.kind === 'error'">{{ msg.text }}</div>
+                }
+                <button type="button" (click)="save()" [disabled]="saving()"
+                    class="bg-indigo-600 hover:bg-indigo-700 disabled:bg-slate-300 text-white font-semibold px-6 py-3 rounded-xl shadow-sm">
+                    {{ saving() ? t('checkout.processing') : t('myAccount.save') }}</button>
+            </div>
+            <div class="space-y-4">
+                <div class="bg-white rounded-2xl shadow-sm border border-slate-100 p-6 text-sm space-y-2">
+                    <div class="flex justify-between"><span class="text-slate-500">{{ t('myAccount.customerSince') }}</span>
+                        <span class="font-semibold">{{ account()?.memberSince | date:'dd-MM-yyyy' }}</span></div>
+                    <div class="flex justify-between"><span class="text-slate-500">{{ t('myAccount.tabs.orders') }}</span>
+                        <span class="font-semibold">{{ account()?.orderCount }}</span></div>
+                </div>
+                @if (marketing(); as mk) {
+                <div class="bg-white rounded-2xl shadow-sm border border-slate-100 p-6 text-sm">
+                    <h3 class="font-bold text-slate-800 mb-2"><i class="fa-regular fa-envelope me-1"></i>{{ t('marketing.title') }}</h3>
+                    <label class="flex items-start gap-2 cursor-pointer">
+                        <input type="checkbox" class="mt-1 w-4! h-4! min-h-0! accent-indigo-600" [checked]="mk.consent" [disabled]="marketingSaving()"
+                            (change)="setMarketing($any($event.target).checked)">
+                        <span class="text-slate-700">{{ t('marketing.consent') }}</span>
+                    </label>
+                    <p class="mt-2 text-xs text-slate-500">
+                        @if (mk.consent && mk.consentAt) { {{ t('marketing.givenOn', { date: (mk.consentAt + 'Z' | date:'dd-MM-yyyy HH:mm') }) }} }
+                        @else if (!mk.consent && mk.withdrawnAt) { {{ t('marketing.withdrawnOn', { date: (mk.withdrawnAt + 'Z' | date:'dd-MM-yyyy HH:mm') }) }} }
+                        @else { {{ t('marketing.off') }} }
+                    </p>
+                    @if (marketingError()) { <p class="mt-2 text-xs text-rose-600">{{ t('myAccount.saveFailed') }}</p> }
+                </div>
+                }
+                @if (member(); as m) {
+                <button type="button" (click)="show('membership')" class="w-full text-start rounded-2xl border-2 p-5 bg-white hover:shadow-md transition" [style.border-color]="m.tierColor || '#a5b4fc'">
+                    <div class="flex items-center justify-between mb-2">
+                        <span class="font-bold text-slate-800"><i class="fa-solid fa-id-card me-1"></i>{{ t('shop.loyalty.title') }}</span>
+                        <span class="px-2 py-0.5 rounded-full text-white text-xs font-semibold" [style.background]="m.tierColor || '#6366f1'">{{ m.tierName }}</span>
+                    </div>
+                    <div class="text-3xl font-black text-slate-900">{{ m.pointsBalance | number }} <span class="text-sm font-normal text-slate-500">{{ t('shop.loyalty.points') }}</span></div>
+                    <div class="text-xs text-slate-500">{{ t('shop.loyalty.worth', { amount: (m.balanceValue | price) }) }}</div>
+                </button>
+                }
+            </div>
+        </div>
+        }
+
+        <!-- Orders -->
+        @if (tab() === 'orders') {
+        @if (orders() === null) {
+        <div class="py-16 text-center text-slate-400"><span class="inline-block w-6 h-6 border-2 border-slate-300 border-t-transparent rounded-full animate-spin"></span></div>
+        } @else if (orders()!.length === 0) {
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-100 p-10 text-center space-y-3">
+            <i class="fas fa-box-open text-4xl text-slate-300"></i>
+            <p class="text-slate-500">{{ t('myAccount.noOrders') }}</p>
+            <a routerLink="/home" class="inline-block bg-indigo-600 hover:bg-indigo-700 text-white font-semibold px-6 py-3 rounded-xl">{{ t('checkout.continueShopping') }}</a>
+        </div>
+        } @else {
+        <div class="space-y-3">
+            @for (o of orders(); track o.orderId) {
+            <div class="bg-white rounded-2xl shadow-sm border border-slate-100 overflow-hidden">
+                <button type="button" (click)="toggleOrder(o)" class="w-full flex flex-wrap items-center gap-x-6 gap-y-1 px-5 py-4 text-start hover:bg-slate-50">
+                    <div class="min-w-28">
+                        <div class="font-bold text-slate-900" dir="ltr">#{{ o.orderId }}</div>
+                        <div class="text-xs text-slate-500">{{ o.orderDate | date:'dd-MM-yyyy HH:mm' }}</div>
+                    </div>
+                    <div class="text-sm text-slate-600 flex-1">
+                        <i class="fa-solid me-1" [class.fa-globe]="o.orderTypeId === 2" [class.fa-store]="o.orderTypeId !== 2"></i>
+                        {{ o.orderTypeId === 2 ? t('myAccount.online') : (o.locationName || t('myAccount.inStore')) }}
+                        · {{ t('myAccount.items', { count: (o.itemCount | number:'1.0-3') }) }}
+                    </div>
+                    <span class="text-xs font-semibold px-2.5 py-1 rounded-full" [class]="statusClass(o)">{{ t(statusKey(o)) }}</span>
+                    @if (o.orderTypeId === 2 && o.paymentStatusId !== 2 && o.orderStatusId !== 6) {
+                    <span class="text-xs font-semibold px-2.5 py-1 rounded-full bg-amber-50 text-amber-700">{{ t('myAccount.unpaid') }}</span>
+                    }
+                    <span class="font-black text-slate-900">${{ o.totalAmount | price }}</span>
+                    <i class="fa-solid text-slate-400" [class.fa-chevron-down]="openOrder()?.orderId !== o.orderId" [class.fa-chevron-up]="openOrder()?.orderId === o.orderId"></i>
+                </button>
+                @if (openingId() === o.orderId) {
+                <div class="px-5 pb-4 text-slate-400 text-sm">…</div>
+                }
+                @if (openOrder(); as d) { @if (d.orderId === o.orderId) {
+                <div class="border-t border-slate-100 px-5 py-4 grid grid-cols-1 md:grid-cols-3 gap-6 text-sm">
+                    <ul class="md:col-span-2 divide-y divide-slate-100">
+                        @for (l of d.lines; track $index) {
+                        <li class="flex items-center gap-3 py-2">
+                            @if (l.imageUrl) { <img [src]="imageUrl(l.imageUrl)" alt="" class="w-12 h-12 rounded-lg object-cover border border-slate-100"> }
+                            @else { <div class="w-12 h-12 rounded-lg bg-slate-100 flex items-center justify-center text-slate-300"><i class="fa-solid fa-image"></i></div> }
+                            <div class="flex-1">
+                                <div class="font-medium text-slate-800">{{ l.productName }}</div>
+                                <div class="text-xs text-slate-500">{{ l.quantity | number:'1.0-3' }} × ${{ l.unitPrice | price }}
+                                    @if (l.discountAmount > 0) { <span class="text-rose-600"> −${{ l.discountAmount | price }}</span> }</div>
+                            </div>
+                            <div class="font-semibold">${{ l.lineTotal | price }}</div>
+                        </li>
+                        }
+                    </ul>
+                    <div class="space-y-1.5">
+                        <div class="flex justify-between text-slate-600"><span>{{ t('common.subtotal') }}</span><span>${{ d.subTotal | price }}</span></div>
+                        @if (d.discountAmount > 0) { <div class="flex justify-between text-rose-600"><span>{{ t('myAccount.discount') }}</span><span>−${{ d.discountAmount | price }}</span></div> }
+                        @if (d.shippingFee > 0) { <div class="flex justify-between text-slate-600"><span>{{ t('checkout.shippingDelivery') }}</span><span>${{ d.shippingFee | price }}</span></div> }
+                        @if (d.taxAmount > 0) { <div class="flex justify-between text-slate-600"><span>{{ d.taxIncluded === false ? t('myAccount.tax') : t('myAccount.taxIncluded') }}</span><span>${{ d.taxAmount | price }}</span></div> }
+                        <div class="flex justify-between font-bold text-slate-900 border-t pt-1.5"><span>{{ t('checkout.finalTotal') }}</span><span>${{ d.totalAmount | price }}</span></div>
+                        @for (p of d.payments; track $index) {
+                        <div class="flex justify-between text-xs text-slate-500"><span>@if (p.isLoyalty) { <i class="fa-solid fa-star text-amber-500 me-1"></i> }{{ p.methodName }}</span><span>${{ p.amount | price }}</span></div>
+                        }
+                        @if (d.orderTypeId === 2 && d.shippingAddress) {
+                        <div class="pt-2 text-xs text-slate-500"><i class="fa-solid fa-location-dot me-1"></i>{{ d.shippingAddress }}{{ d.city ? ', ' + d.city : '' }}</div>
+                        }
+                    </div>
+                </div>
+                } }
+            </div>
+            }
+        </div>
+        }
+        }
+
+        <!-- Membership -->
+        @if (tab() === 'membership') {
+        @if (member(); as m) {
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <div class="rounded-2xl border-2 p-6 bg-white space-y-3" [style.border-color]="m.tierColor || '#a5b4fc'">
+                <div class="flex items-center justify-between">
+                    <span class="font-bold text-slate-800">{{ t('shop.loyalty.title') }}</span>
+                    <span class="px-3 py-1 rounded-full text-white text-sm font-semibold" [style.background]="m.tierColor || '#6366f1'">{{ m.tierName }}</span>
+                </div>
+                <div class="text-xs text-slate-500">{{ t('shop.loyalty.card') }}</div>
+                <div class="font-mono text-xl tracking-widest text-slate-900" dir="ltr">{{ m.cardNo }}</div>
+                <div class="pt-2">
+                    <div class="text-4xl font-black text-slate-900">{{ m.pointsBalance | number }}</div>
+                    <div class="text-sm text-slate-500">{{ t('shop.loyalty.points') }} · {{ t('shop.loyalty.worth', { amount: (m.balanceValue | price) }) }}</div>
+                </div>
+                @if (m.expiringSoon > 0) { <p class="text-sm text-amber-700 font-semibold">{{ t('shop.loyalty.expiringSoon', { points: m.expiringSoon }) }}</p> }
+                @if (m.discountPercent > 0) { <p class="text-sm text-slate-600">{{ t('shop.loyalty.discount', { percent: m.discountPercent }) }}</p> }
+                @if (!m.canUse) { <p class="text-sm text-rose-600">{{ t('shop.loyalty.inactive') }}</p> }
+                <p class="text-xs text-slate-400">{{ t('myAccount.pointsHint', { rate: m.earnRate }) }}</p>
+            </div>
+            <div class="lg:col-span-2 bg-white rounded-2xl shadow-sm border border-slate-100 overflow-hidden">
+                <h2 class="px-5 py-3 font-bold text-slate-800 border-b border-slate-100">{{ t('myAccount.pointsHistory') }}</h2>
+                <ul class="divide-y divide-slate-100 text-sm">
+                    @for (x of points(); track x.transId) {
+                    <li class="flex items-center gap-3 px-5 py-3" [class.text-slate-400]="x.isReversal">
+                        <div class="w-24 text-xs text-slate-500">{{ x.transDate | date:'dd-MM-yyyy' }}</div>
+                        <div class="flex-1">
+                            {{ t('myAccount.points.' + x.transType) }}
+                            @if (x.orderId) { <span class="text-slate-400" dir="ltr"> #{{ x.orderId }}</span> }
+                            @if (x.documentCode) { <span class="text-slate-400" dir="ltr"> {{ x.documentCode }}</span> }
+                            @if (x.isReversal) { <span> ({{ t('myAccount.undone') }})</span> }
+                        </div>
+                        <div class="font-bold" [class.text-emerald-600]="x.points > 0" [class.text-rose-600]="x.points < 0" dir="ltr">{{ x.points > 0 ? '+' : '' }}{{ x.points | number }}</div>
+                    </li>
+                    } @empty {
+                    <li class="px-5 py-8 text-center text-slate-400">{{ t('myAccount.noPoints') }}</li>
+                    }
+                </ul>
+            </div>
+        </div>
+        }
+        }
+        }
+    </div>
+</div>
+</ng-container>

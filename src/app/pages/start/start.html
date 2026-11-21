@@ -1,0 +1,223 @@
+<ng-container *transloco="let t">
+<!-- Shortcuts: one row of small icons right under the navbar (scrolls sideways when there are many); the user
+     chooses them (Customize) -->
+@if (allowedPages().length > 0) {
+<div class="-mx-2 -mt-2 bg-white border-b border-gray-200 shadow-sm">
+    <div class="flex items-stretch gap-1 overflow-x-auto px-2 py-1.5">
+        @for (s of shortcuts(); track s.route) {
+        <a [routerLink]="s.route" [title]="t(s.label)"
+            class="shrink-0 min-w-20 px-2 py-1 rounded-lg flex flex-col items-center gap-1 text-center text-gray-600 hover:bg-green-50 hover:text-green-700 transition-colors">
+            <i class="fa-solid text-base text-green-600" [class]="s.icon"></i>
+            <span class="text-[11px] leading-tight whitespace-nowrap">{{ t(s.label) }}</span>
+        </a>
+        }
+        <button type="button" (click)="customize()" [title]="t('start.shortcuts.customize')"
+            class="shrink-0 min-w-20 px-2 py-1 rounded-lg flex flex-col items-center gap-1 text-center text-gray-400 hover:bg-gray-50 hover:text-green-700 border border-dashed border-gray-300 transition-colors">
+            <i class="fa-solid fa-pen-to-square text-base"></i>
+            <span class="text-[11px] leading-tight whitespace-nowrap">{{ t('start.shortcuts.customize') }}</span>
+        </button>
+    </div>
+</div>
+}
+
+<!-- Customize the shortcuts: the ones on the home page (in order) and the pages to add -->
+@if (editing() !== null) {
+<div class="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4" (click)="editing.set(null)">
+    <div class="bg-white rounded-xl shadow-xl w-full max-w-4xl p-4 space-y-3 text-sm max-h-[92vh] flex flex-col" (click)="$event.stopPropagation()">
+        <div class="flex items-center justify-between">
+            <h2 class="text-lg font-bold text-gray-800"><i class="fa-solid fa-pen-to-square text-green-600 me-2"></i>{{ t('start.shortcuts.title') }}</h2>
+            <button type="button" (click)="editing.set(null)" class="text-gray-400 hover:text-gray-700" [title]="t('common.close')"><i class="fa-solid fa-xmark text-lg"></i></button>
+        </div>
+        <p class="text-xs text-gray-500">{{ t('start.shortcuts.hint') }}</p>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-3 flex-1 min-h-0">
+            <!-- On the home page, in order -->
+            <div class="border rounded-lg flex flex-col min-h-0">
+                <div class="px-3 py-2 bg-gray-50 border-b font-semibold text-gray-700">{{ t('start.shortcuts.chosen', { n: editingPages().length }) }}</div>
+                <ul class="overflow-y-auto flex-1 min-h-0">
+                    @for (p of editingPages(); track p.route; let i = $index; let last = $last) {
+                    <li class="flex items-center gap-2 px-3 py-1.5 border-b last:border-none">
+                        <i class="fa-solid w-5 text-center text-green-600" [class]="p.icon"></i>
+                        <span class="flex-1">{{ t(p.label) }} <span class="text-[11px] text-gray-400">· {{ t(p.group) }}</span></span>
+                        <button type="button" (click)="moveShortcut(i, -1)" [disabled]="i === 0" class="text-gray-400 hover:text-gray-700 disabled:opacity-30 px-1" [title]="t('start.shortcuts.moveUp')"><i class="fa-solid fa-arrow-up"></i></button>
+                        <button type="button" (click)="moveShortcut(i, 1)" [disabled]="last" class="text-gray-400 hover:text-gray-700 disabled:opacity-30 px-1" [title]="t('start.shortcuts.moveDown')"><i class="fa-solid fa-arrow-down"></i></button>
+                        <button type="button" (click)="removeShortcut(p.route)" class="text-gray-400 hover:text-red-600 px-1" [title]="t('start.shortcuts.remove')"><i class="fa-solid fa-xmark"></i></button>
+                    </li>
+                    } @empty {
+                    <li class="px-3 py-6 text-center text-gray-400">{{ t('start.shortcuts.none') }}</li>
+                    }
+                </ul>
+            </div>
+            <!-- The pages to add -->
+            <div class="border rounded-lg flex flex-col min-h-0">
+                <div class="px-3 py-2 bg-gray-50 border-b">
+                    <input type="search" class="w-full h-9 border rounded-lg !px-3" [placeholder]="t('start.shortcuts.search')"
+                        [value]="pageSearch()" (input)="pageSearch.set($any($event.target).value)">
+                </div>
+                <div class="overflow-y-auto flex-1 min-h-0">
+                    @for (g of pagesToAdd(); track g.group) {
+                    <div class="px-3 pt-2 pb-1 text-[11px] font-semibold uppercase text-gray-400">{{ t(g.group) }}</div>
+                    @for (p of g.pages; track p.route) {
+                    <button type="button" (click)="addShortcut(p.route)" class="w-full flex items-center gap-2 px-3 py-1.5 text-start hover:bg-green-50">
+                        <i class="fa-solid w-5 text-center text-gray-500" [class]="p.icon"></i>
+                        <span class="flex-1">{{ t(p.label) }}</span>
+                        <i class="fa-solid fa-plus text-green-600"></i>
+                    </button>
+                    }
+                    } @empty {
+                    <div class="px-3 py-6 text-center text-gray-400">{{ t('common.noResults') }}</div>
+                    }
+                </div>
+            </div>
+        </div>
+        <div class="flex flex-wrap justify-between gap-2 pt-1">
+            <button type="button" (click)="resetShortcuts()" [disabled]="savingShortcuts()" class="px-4 py-2 rounded-lg border hover:bg-gray-50"><i class="fa-solid fa-rotate-left me-1"></i>{{ t('start.shortcuts.reset') }}</button>
+            <div class="flex gap-2">
+                <button type="button" (click)="editing.set(null)" class="px-4 py-2 rounded-lg border hover:bg-gray-50">{{ t('common.cancel') }}</button>
+                <button type="button" (click)="saveShortcuts()" [disabled]="savingShortcuts()" class="px-4 py-2 rounded-lg bg-green-600 text-white font-semibold hover:bg-green-700 disabled:bg-gray-400"><i class="fa-solid fa-check me-1"></i>{{ t('common.save') }}</button>
+            </div>
+        </div>
+    </div>
+</div>
+}
+
+<div class="pt-3 px-1 space-y-3">
+    <div class="flex flex-wrap items-end justify-between gap-2">
+        <div>
+            <h1 class="text-xl font-bold text-gray-800">
+                {{ t('start.welcome', { name: userState.currentUser()?.fullName || userState.currentUser()?.username || '' }) }}
+            </h1>
+            <p class="text-xs text-gray-500">{{ company.name() }}</p>
+        </div>
+        <button type="button" (click)="load()" class="text-sm text-gray-500 hover:text-green-700" [title]="t('start.refresh')">
+            <i class="fa-solid fa-rotate" [class.fa-spin]="loading()"></i>
+        </button>
+    </div>
+
+    @if (dashboard(); as d) {
+    <!-- Figures -->
+    <div class="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-2">
+        @if (d.sales; as s) {
+        <a routerLink="/orders" class="bg-white rounded-xl border border-gray-200 shadow-sm p-3 hover:border-green-400">
+            <div class="text-xs text-gray-500 flex items-center gap-1"><i class="fa-solid fa-sun text-amber-500"></i>{{ t('start.todaySales') }}</div>
+            <div class="text-xl font-bold text-gray-800 font-mono mt-1">{{ s.today | price }}</div>
+            <div class="text-[11px] text-gray-500 mt-0.5">
+                {{ t('start.salesCount', { n: s.todayCount }) }}
+                @if (change(s.today, s.yesterday); as c) {
+                · <span [class.text-green-600]="c >= 0" [class.text-red-600]="c < 0">{{ c > 0 ? '+' : '' }}{{ c }}% {{ t('start.vsYesterday') }}</span>
+                }
+            </div>
+        </a>
+        <div class="bg-white rounded-xl border border-gray-200 shadow-sm p-3">
+            <div class="text-xs text-gray-500 flex items-center gap-1"><i class="fa-solid fa-calendar text-blue-500"></i>{{ t('start.monthSales') }}</div>
+            <div class="text-xl font-bold text-gray-800 font-mono mt-1">{{ s.month | price }}</div>
+            <div class="text-[11px] text-gray-500 mt-0.5">
+                {{ t('start.salesCount', { n: s.monthCount }) }}
+                @if (change(s.month, s.lastMonth); as c) {
+                · <span [class.text-green-600]="c >= 0" [class.text-red-600]="c < 0">{{ c > 0 ? '+' : '' }}{{ c }}% {{ t('start.vsLastMonth') }}</span>
+                }
+            </div>
+        </div>
+        <a routerLink="/salesreturns" class="bg-white rounded-xl border border-gray-200 shadow-sm p-3 hover:border-green-400">
+            <div class="text-xs text-gray-500 flex items-center gap-1"><i class="fa-solid fa-rotate-left text-red-500"></i>{{ t('start.returns') }}</div>
+            <div class="text-xl font-bold text-gray-800 font-mono mt-1">{{ s.monthReturns | price }}</div>
+            <div class="text-[11px] text-gray-500 mt-0.5">{{ t('start.today') }}: {{ s.todayReturns | price }}</div>
+        </a>
+        }
+        @if (d.pendingOnlineOrders !== null) {
+        <a routerLink="/orders" class="bg-white rounded-xl border border-gray-200 shadow-sm p-3 hover:border-green-400">
+            <div class="text-xs text-gray-500 flex items-center gap-1"><i class="fa-solid fa-truck-fast text-purple-500"></i>{{ t('start.onlineOrders') }}</div>
+            <div class="text-xl font-bold mt-1" [class.text-purple-700]="d.pendingOnlineOrders > 0" [class.text-gray-800]="!d.pendingOnlineOrders">{{ d.pendingOnlineOrders }}</div>
+            <div class="text-[11px] text-gray-500 mt-0.5">{{ t('start.toDeliver') }}</div>
+        </a>
+        }
+        @if (d.receivables; as r) {
+        <a routerLink="/customerreceipts" class="bg-white rounded-xl border border-gray-200 shadow-sm p-3 hover:border-green-400">
+            <div class="text-xs text-gray-500 flex items-center gap-1"><i class="fa-solid fa-hand-holding-dollar text-teal-600"></i>{{ t('start.receivables') }}</div>
+            <div class="text-xl font-bold text-gray-800 font-mono mt-1">{{ r.outstanding | price }}</div>
+            <div class="text-[11px] mt-0.5" [class.text-red-600]="r.overdueCount > 0" [class.text-gray-500]="!r.overdueCount">
+                {{ t('start.overdue', { n: r.overdueCount }) }}: {{ r.overdue | price }}
+            </div>
+        </a>
+        }
+        @if (d.stock; as st) {
+        <a routerLink="/stock" class="bg-white rounded-xl border border-gray-200 shadow-sm p-3 hover:border-green-400">
+            <div class="text-xs text-gray-500 flex items-center gap-1"><i class="fa-solid fa-boxes-stacked text-green-600"></i>{{ t('start.stockValue') }}</div>
+            <div class="text-xl font-bold text-gray-800 font-mono mt-1">{{ st.value | price:'cost' }}</div>
+            <div class="text-[11px] mt-0.5">
+                <span [class.text-amber-600]="st.lowStock > 0" [class.text-gray-500]="!st.lowStock">{{ t('start.lowStock', { n: st.lowStock }) }}</span>
+                · <span [class.text-red-600]="st.outOfStock > 0" [class.text-gray-500]="!st.outOfStock">{{ t('start.outOfStock', { n: st.outOfStock }) }}</span>
+            </div>
+        </a>
+        }
+        @if (d.openPurchaseOrders !== null) {
+        <a routerLink="/purchaseorders" class="bg-white rounded-xl border border-gray-200 shadow-sm p-3 hover:border-green-400">
+            <div class="text-xs text-gray-500 flex items-center gap-1"><i class="fa-solid fa-file-signature text-indigo-500"></i>{{ t('start.openPurchaseOrders') }}</div>
+            <div class="text-xl font-bold text-gray-800 mt-1">{{ d.openPurchaseOrders }}</div>
+            <div class="text-[11px] text-gray-500 mt-0.5">{{ t('start.toReceive') }}</div>
+        </a>
+        }
+    </div>
+
+    @if (d.sales; as s) {
+    <div class="grid grid-cols-1 xl:grid-cols-3 gap-3">
+        <!-- The last 14 days -->
+        <div class="xl:col-span-2 bg-white rounded-xl border border-gray-200 shadow-sm p-3">
+            <h2 class="text-sm font-bold text-gray-700 mb-3">{{ t('start.last14Days') }}</h2>
+            <div class="flex items-end gap-1 h-44" dir="ltr">
+                @for (day of s.days; track day.date) {
+                <div class="flex-1 min-w-0 h-full flex flex-col justify-end items-center gap-1 group" [title]="dayLabel(day.date, true) + ': ' + (day.amount | price) + ' (' + day.sales + ')'">
+                    <span class="text-[9px] text-gray-500 opacity-0 group-hover:opacity-100 font-mono whitespace-nowrap">{{ day.amount | price }}</span>
+                    <div class="w-full rounded-t transition-all" [style.height.%]="day.amount / maxDay() * 85 + (day.amount ? 2 : 0)"
+                        [class.bg-green-500]="isToday(day.date)" [class.bg-emerald-200]="!isToday(day.date)" [class.group-hover:bg-green-400]="!isToday(day.date)"></div>
+                    <span class="text-[9px] text-gray-400 font-mono">{{ dayLabel(day.date) }}</span>
+                </div>
+                }
+            </div>
+        </div>
+
+        <!-- Best sellers this month -->
+        <div class="bg-white rounded-xl border border-gray-200 shadow-sm p-3">
+            <h2 class="text-sm font-bold text-gray-700 mb-2">{{ t('start.topProducts') }}</h2>
+            <ol class="space-y-1.5 text-sm">
+                @for (p of s.topProducts; track p.productId; let i = $index) {
+                <li class="flex items-center gap-2">
+                    <span class="w-5 h-5 shrink-0 rounded-full bg-green-50 text-green-700 text-[11px] font-bold flex items-center justify-center">{{ i + 1 }}</span>
+                    <span class="flex-1 min-w-0 truncate" [title]="p.productName ?? ''">{{ p.productName }}</span>
+                    <span class="font-mono text-gray-700">{{ p.amount | price }}</span>
+                </li>
+                } @empty {
+                <li class="text-gray-400 text-center py-4">{{ t('start.noSales') }}</li>
+                }
+            </ol>
+        </div>
+    </div>
+
+    <!-- This month per location -->
+    @if (s.locations.length > 1) {
+    <div class="bg-white rounded-xl border border-gray-200 shadow-sm p-3">
+        <h2 class="text-sm font-bold text-gray-700 mb-2">{{ t('start.byLocation') }}</h2>
+        <div class="space-y-1.5 text-sm">
+            @for (l of s.locations; track l.locationId) {
+            <div class="flex items-center gap-2">
+                <span class="w-40 shrink-0 truncate">{{ l.locationName }}</span>
+                <div class="flex-1 h-3 bg-gray-100 rounded-full overflow-hidden">
+                    <div class="h-full bg-green-400 rounded-full" [style.width.%]="l.amount / maxLocation() * 100"></div>
+                </div>
+                <span class="w-28 text-end font-mono">{{ l.amount | price }}</span>
+            </div>
+            }
+        </div>
+    </div>
+    }
+    }
+
+    @if (!hasAnything()) {
+    <div class="bg-white rounded-xl border border-gray-200 p-6 text-center text-gray-500 text-sm">
+        {{ shortcuts().length ? t('start.noDashboard') : t('start.noPages') }}
+    </div>
+    }
+    } @else if (loading()) {
+    <div class="p-10 text-center text-gray-400"><i class="fa-solid fa-spinner fa-spin text-2xl"></i></div>
+    }
+</div>
+</ng-container>

@@ -1,0 +1,73 @@
+<ng-container *transloco="let t">
+<div class="min-h-screen bg-gray-50 p-2 space-y-2">
+    <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-3">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+            <div>
+                <h1 class="text-2xl font-bold text-gray-800">{{ t('assets.runs.title') }}</h1>
+                <p class="text-xs text-gray-500 max-w-3xl">{{ t('assets.runs.subtitle') }}</p>
+            </div>
+            <!-- A new run -->
+            <div class="flex items-end gap-2 text-sm">
+                <label class="flex flex-col gap-1"><span class="font-semibold text-gray-700">{{ t('assets.month') }}</span>
+                    <app-month-input inputClass="border rounded-lg px-2 py-1.5 w-28" [value]="newMonth()" (valueChange)="newMonth.set($event)" /></label>
+                <button type="button" (click)="create()" [disabled]="busy()" class="bg-green-600 text-white px-4 py-1.5 rounded-lg font-semibold hover:bg-green-700">
+                    <i class="fas me-1" [class.fa-calculator]="!busy()" [class.fa-spinner]="busy()" [class.fa-spin]="busy()"></i>{{ t('assets.runs.create') }}</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
+        <form class="p-3 border-b flex flex-wrap items-end gap-2 text-sm" (submit)="$event.preventDefault(); search()">
+            <label class="flex flex-col gap-1"><span class="text-gray-600">{{ t('assets.runs.year') }}</span>
+                <select class="border rounded-lg px-2 py-1.5" (change)="year.set(+$any($event.target).value || null)">
+                    <option value="">{{ t('common.all') }}</option>
+                    @for (y of years; track y) { <option [value]="y" [selected]="y === year()">{{ y }}</option> }
+                </select></label>
+            <label class="flex flex-col gap-1"><span class="text-gray-600">{{ t('common.status') }}</span>
+                <select class="border rounded-lg px-2 py-1.5" (change)="statusId.set(+$any($event.target).value || null)">
+                    <option value="">{{ t('common.all') }}</option>
+                    @for (s of [1, 2, 3]; track s) { <option [value]="s">{{ t('assets.runStatus.' + s) }}</option> }
+                </select></label>
+            <button type="submit" class="bg-blue-600 text-white px-4 py-1.5 rounded-lg font-semibold hover:bg-blue-700"><i class="fa-solid fa-magnifying-glass me-1"></i>{{ t('common.search') }}</button>
+        </form>
+        <div class="overflow-x-auto">
+            <table class="w-full text-sm text-start">
+                <thead class="text-xs font-semibold text-gray-600 uppercase bg-gray-50">
+                    <tr class="border-b">
+                        <th class="px-3 py-2">{{ t('common.code') }}</th>
+                        <th class="px-3 py-2">{{ t('assets.month') }}</th>
+                        <th class="px-3 py-2">{{ t('assets.runs.postingDate') }}</th>
+                        <th class="px-3 py-2 text-end">{{ t('assets.runs.assets') }}</th>
+                        <th class="px-3 py-2 text-end">{{ t('assets.depreciation') }}</th>
+                        <th class="px-3 py-2">{{ t('common.status') }}</th>
+                        <th class="px-3 py-2">{{ t('assets.voucher') }}</th>
+                        <th class="px-3 py-2">{{ t('assets.runs.postedBy') }}</th>
+                        <th class="px-3 py-2 text-center w-16">{{ t('common.actions') }}</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @for (r of rows(); track r.runId) {
+                    <tr class="border-b border-gray-100 hover:bg-gray-50" [class.text-gray-400]="r.statusId === 3">
+                        <td class="px-3 py-2 font-mono" dir="ltr"><a [routerLink]="['/assetdepreciation', r.runId]" class="hover:underline hover:text-green-700">{{ r.runCode }}</a></td>
+                        <td class="px-3 py-2">{{ r.periodMonth | date:'MM-yyyy' }}</td>
+                        <td class="px-3 py-2">{{ r.postingDate | date:'dd-MM-yyyy' }}</td>
+                        <td class="px-3 py-2 text-end font-mono">{{ r.assets }}</td>
+                        <td class="px-3 py-2 text-end font-mono font-semibold">{{ r.totalAmount | price }}</td>
+                        <td class="px-3 py-2"><span class="text-xs font-semibold rounded px-2 py-0.5" [class]="statusClass(r.statusId)">{{ t('assets.runStatus.' + r.statusId) }}</span></td>
+                        <td class="px-3 py-2 font-mono text-xs" dir="ltr">{{ r.voucherCode || '' }}</td>
+                        <td class="px-3 py-2 text-xs">{{ r.postedByName || '' }}@if (r.postedAt) { <div class="text-gray-400">{{ r.postedAt | date:'dd-MM-yyyy HH:mm' }}</div> }</td>
+                        <td class="px-3 py-2 text-center">
+                            <a [routerLink]="['/assetdepreciation', r.runId]" class="text-blue-700 hover:text-blue-900" [title]="r.statusId === 1 ? t('common.edit') : t('common.view')">
+                                <i class="fa" [class.fa-edit]="r.statusId === 1" [class.fa-eye]="r.statusId !== 1"></i></a>
+                        </td>
+                    </tr>
+                    } @empty {
+                    <tr><td colspan="9" class="px-3 py-6 text-center text-gray-400">{{ loading() ? t('common.loading') : t('assets.runs.none') }}</td></tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+        <app-pager [total]="runs().length" [(page)]="page" [(pageSize)]="pageSize" />
+    </div>
+</div>
+</ng-container>

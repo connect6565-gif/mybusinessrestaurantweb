@@ -1,0 +1,229 @@
+<ng-container *transloco="let t">
+@let p = pos();
+<aside class="h-full min-h-0 flex flex-col bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
+
+    <!-- Till, date and the held orders of the location -->
+    <div class="relative shrink-0 px-3 py-2 border-b bg-gray-50 flex items-center gap-2 text-sm">
+        @if (p.terminal(); as tm) {
+        <span class="inline-flex items-center gap-1.5 min-w-0" [title]="t('posTerminals.terminal')">
+            <i class="fa-solid fa-cash-register text-gray-400"></i>
+            <span class="font-mono font-bold" dir="ltr">{{ tm.code }}</span>
+            <span class="text-gray-500 truncate"><i class="fa-solid fa-store text-gray-400 mx-1"></i>{{ tm.locationName }}</span>
+        </span>
+        }
+        <span class="ms-auto shrink-0 text-xs text-gray-500"><i class="fa-regular fa-calendar me-1"></i>{{ p.currentDate() }}</span>
+        <button type="button" (click)="showHeld.set(!showHeld())" [title]="t('pos.heldOrders')"
+            class="relative shrink-0 inline-flex items-center gap-1.5 rounded-lg border px-2! py-1! min-h-0! text-xs! font-semibold transition-colors"
+            [class]="p.heldOrders().length ? 'border-orange-300 bg-orange-50 text-orange-700 hover:bg-orange-100' : 'border-gray-200 bg-white text-gray-500 hover:bg-gray-100'">
+            <i class="fa-solid fa-pause"></i><span class="hidden 2xl:inline">{{ t('pos.heldOrders') }}</span>
+            <span class="min-w-5 h-5 px-1 rounded-full text-[11px] flex items-center justify-center"
+                [class]="p.heldOrders().length ? 'bg-orange-500 text-white' : 'bg-gray-200 text-gray-600'">{{ p.heldOrders().length }}</span>
+        </button>
+
+        @if (showHeld()) {
+        <div class="absolute z-40 top-full inset-x-2 mt-1 bg-white border rounded-xl shadow-xl">
+            <div class="px-3 py-2 border-b flex items-center justify-between text-sm font-bold text-orange-700">
+                <span><i class="fa-solid fa-pause me-1"></i>{{ t('pos.heldOrders') }}</span>
+                <button type="button" (click)="showHeld.set(false)" class="text-gray-400 hover:text-gray-700" [title]="t('common.close')"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <ul class="divide-y text-sm max-h-80 overflow-y-auto">
+                @for (held of p.heldOrders(); track held.heldOrderId) {
+                <li class="px-3 py-2 flex items-center gap-2">
+                    <div class="flex-1 min-w-0">
+                        <div class="font-semibold truncate">{{ held.note || held.customerName || ('#' + held.heldOrderId) }}</div>
+                        <div class="text-xs text-gray-500">
+                            {{ held.createdAt | date:'dd-MM-yyyy HH:mm' }} · {{ t('pos.itemsCount', { count: held.itemCount }) }} ·
+                            <span class="font-semibold text-gray-700">{{ held.totalAmount | price }}</span>
+                            @if (held.createdByName) { · {{ held.createdByName }} }
+                        </div>
+                    </div>
+                    <button type="button" (click)="p.resumeHeldOrder(held); showHeld.set(false)" [title]="t('pos.resume')"
+                        class="touch-big shrink-0 bg-green-600 text-white text-xs! font-semibold px-2.5! py-1.5! rounded-lg hover:bg-green-700">
+                        <i class="fa-solid fa-play me-1"></i>{{ t('pos.resume') }}
+                    </button>
+                    <button type="button" (click)="p.discardHeldOrder(held)" [title]="t('pos.discardHeld')"
+                        class="touch-big shrink-0 p-0! w-8 h-8 rounded-lg text-gray-400 hover:text-red-600 hover:bg-red-50"><i class="fa-solid fa-trash"></i></button>
+                </li>
+                } @empty {
+                <li class="px-3 py-6 text-center text-gray-400">{{ t('pos.noHeldOrders') }}</li>
+                }
+            </ul>
+        </div>
+        }
+    </div>
+
+    <!-- Customer -->
+    <div class="shrink-0 p-3 border-b space-y-2">
+        <div class="relative">
+            <span class="absolute inset-y-0 start-0 flex items-center ps-3 pointer-events-none text-gray-400" aria-hidden="true">
+                <i class="fa-solid fa-user text-xs"></i>
+            </span>
+            <input type="text" id="txtCustomer" appTouch="text" [formControl]="p.customerSearchControl" (keydown)="p.handleCustomerKeyDown($event)"
+                [placeholder]="t('pos.searchCustomer') + '  (F4)'"
+                class="w-full ps-9! pe-3! h-10! text-sm! border rounded-lg focus:ring-2 focus:ring-green-500 outline-none">
+            @if (p.customerSearchResults().length > 0) {
+            <ul class="absolute z-50 w-full bg-white border rounded-lg mt-1 shadow-xl max-h-56 overflow-y-auto text-sm">
+                @for (customer of p.customerSearchResults(); track customer.customerId; let i = $index) {
+                <li (click)="p.selectCustomer(customer)" [class.bg-emerald-50]="i === p.selectedCustomerIndex()"
+                    class="px-3 py-2 cursor-pointer hover:bg-gray-50 border-b last:border-none">
+                    <div class="font-semibold">{{ customer.customerName }}</div>
+                    <div class="text-xs text-gray-500" dir="ltr">{{ customer.phone }}</div>
+                </li>
+                }
+            </ul>
+            }
+        </div>
+        @if (p.selectedCustomer(); as customer) {
+        <div class="flex items-center gap-2 text-sm">
+            <span class="w-8 h-8 shrink-0 rounded-full flex items-center justify-center"
+                [class]="customer.customerId === 0 ? 'bg-gray-100 text-gray-400' : 'bg-emerald-100 text-emerald-700'">
+                <i class="fa-solid" [class.fa-user]="customer.customerId !== 0" [class.fa-person-walking]="customer.customerId === 0"></i>
+            </span>
+            <div class="flex-1 min-w-0 leading-tight">
+                <div class="font-semibold truncate">{{ customer.customerId === 0 ? t('pos.walkInCustomer') : customer.customerName }}</div>
+                @if (customer.phone) { <div class="text-xs text-gray-500" dir="ltr">{{ customer.phone }}</div> }
+            </div>
+            @if (customer.customerId !== 0) {
+            <button type="button" (click)="p.showCustomerAccount.set(true)" [title]="t('posCustomer.title')"
+                class="touch-big p-0! w-8 h-8 rounded-lg border text-green-700 hover:bg-green-50"><i class="fa-solid fa-user-gear"></i></button>
+            <button type="button" (click)="p.selectWalkInCustomer()" [title]="t('pos.switchToWalkIn')"
+                class="touch-big p-0! w-8 h-8 rounded-lg border text-gray-400 hover:text-red-600 hover:bg-red-50"><i class="fa-solid fa-xmark"></i></button>
+            }
+        </div>
+        }
+        <!-- A loyalty member: card, tier, points, pay with points -->
+        <app-pos-member [member]="p.member()" [points]="p.pointsForRest()" [canPay]="p.canPayWithPoints()" (pay)="p.payWithPoints()" />
+    </div>
+
+    <!-- The sale just saved: the change to give back, print and WhatsApp -->
+    @if (p.lastSale(); as sale) {
+    @if (p.cartItems().length === 0) {
+    <div class="shrink-0 m-3 mb-0 rounded-xl border border-emerald-200 bg-emerald-50 p-3">
+        <div class="flex items-center gap-2 text-sm font-semibold text-green-800">
+            <i class="fa-solid fa-circle-check"></i>{{ t('pos.savedOrder', { id: sale.id }) }}
+            <span class="ms-auto font-mono">{{ sale.total | price }}</span>
+        </div>
+        @if (sale.change > 0) {
+        <div class="mt-2 flex items-baseline justify-between">
+            <span class="text-sm text-green-800">{{ t('pos.change') }}</span>
+            <span class="text-3xl font-black font-mono text-green-700">{{ sale.change | price }}</span>
+        </div>
+        }
+        <div class="mt-2 grid grid-cols-2 gap-2">
+            <button type="button" (click)="p.printReceipt(sale.id)" [disabled]="p.isPrinting()"
+                class="touch-big inline-flex items-center justify-center gap-1.5 rounded-lg bg-white border border-green-300 text-green-800 text-sm! font-semibold py-1.5! hover:bg-green-100 disabled:opacity-50">
+                <i class="fa-solid" [class.fa-print]="!p.isPrinting()" [class.fa-spinner]="p.isPrinting()" [class.fa-spin]="p.isPrinting()"></i>{{ t('pos.printReceipt') }}</button>
+            <button type="button" (click)="sendWhatsApp(sale.id)" [title]="t('whatsapp.title')"
+                class="touch-big inline-flex items-center justify-center gap-1.5 rounded-lg bg-green-600 text-white text-sm! font-semibold py-1.5! hover:bg-green-700">
+                <i class="fa-brands fa-whatsapp"></i>{{ t('whatsapp.short') }}</button>
+        </div>
+    </div>
+    }
+    }
+
+    <!-- The cart, when the design shows it here -->
+    <div class="flex-1 min-h-0 overflow-y-auto">
+        <ng-content />
+    </div>
+
+    <!-- Totals -->
+    <div class="shrink-0 border-t px-3 py-2 space-y-1 text-sm">
+        <div class="flex justify-between text-gray-600">
+            <span>{{ t('common.subtotal') }}</span>
+            <span class="font-semibold font-mono">{{ p.subtotal() | price }}</span>
+        </div>
+        @if (p.offerDiscounts() > 0) {
+        <div class="flex justify-between text-purple-700">
+            <span><i class="fa-solid fa-gift me-1"></i>{{ t('pos.offers') }}</span>
+            <span class="font-semibold font-mono">-{{ p.offerDiscounts() | price }}</span>
+        </div>
+        }
+        @if (p.lineDiscounts() > 0) {
+        <div class="flex justify-between text-red-600">
+            <span>{{ t('pos.itemDiscounts') }}</span>
+            <span class="font-semibold font-mono">-{{ p.lineDiscounts() | price }}</span>
+        </div>
+        }
+        <!-- Discount on the whole order: "10%" or an amount -->
+        <div class="flex items-center gap-2 text-gray-600">
+            <label class="shrink-0" for="txtOrderDiscount">{{ t('pos.orderDiscount') }}</label>
+            <input #orderDiscountInput id="txtOrderDiscount" type="text" appTouch="discount" dir="ltr" inputmode="decimal" [placeholder]="t('pos.discountPlaceholder')"
+                class="w-24 px-2 py-1 text-xs text-center border rounded-md" [disabled]="p.cartItems().length === 0 || !!p.lastOrderId()"
+                [value]="p.discountText(p.orderDiscountPercent(), p.orderDiscountAmount())"
+                (change)="p.setOrderDiscount(orderDiscountInput)" (keyup.enter)="p.setOrderDiscount(orderDiscountInput)">
+            <span class="ms-auto font-semibold font-mono" [class.text-red-600]="p.orderDiscount() > 0">{{ p.orderDiscount() > 0 ? '-' : '' }}{{ p.orderDiscount() | price }}</span>
+        </div>
+        @if (p.maxDiscount() !== null) {
+        <p class="text-xs text-gray-500">{{ t('pos.maxDiscountHint', { max: p.maxDiscount() }) }}</p>
+        }
+        @if (p.hasSpecials()) {
+        <p class="text-xs text-red-600">{{ t('pos.specialNoOrderDiscount') }}</p>
+        }
+        @if (p.taxSettings().enabled) {
+        <div class="flex justify-between" [class.text-gray-500]="!p.taxAdded()">
+            <span>{{ p.taxAdded() ? t('pos.tax') : t('pos.taxIncluded') }}</span>
+            <span class="font-semibold font-mono">{{ p.taxAdded() ? '+' : '' }}{{ p.tax() | price }}</span>
+        </div>
+        }
+    </div>
+
+    <!-- Total payable -->
+    <div class="shrink-0 mx-3 rounded-xl bg-gray-800 text-white px-4 py-2.5">
+        <div class="flex items-center justify-between">
+            <div class="leading-tight">
+                <div class="text-xs uppercase tracking-wide text-gray-300">{{ t('pos.totalPayable') }}</div>
+                <div class="text-xs text-gray-400">{{ t('pos.itemsCount', { count: p.totalItems() }) }}</div>
+            </div>
+            <div class="text-3xl font-black font-mono">{{ p.total() | price }}</div>
+        </div>
+        @if (p.payments().length > 0) {
+        <div class="mt-1.5 pt-1.5 border-t border-gray-600 flex justify-between text-sm">
+            <span class="text-gray-300">{{ t('pos.received') }} <span class="font-mono font-semibold text-white">{{ p.received() | price }}</span></span>
+            <span [class.text-amber-300]="p.remaining() > 0" [class.text-emerald-300]="p.remaining() <= 0">
+                @if (p.remaining() === 0 && p.change() > 0) {
+                {{ t('pos.change') }} <span class="font-mono font-semibold">{{ p.change() | price }}</span>
+                } @else {
+                {{ p.remaining() < 0 ? t('pos.overpaid') : t('pos.remaining') }}
+                <span class="font-mono font-semibold">{{ (p.remaining() < 0 ? -p.remaining() : p.remaining()) | price }}</span>
+                }</span>
+        </div>
+        }
+    </div>
+
+    <!-- Actions: Pay; one touch exact cash; new, hold, print, clear -->
+    <div class="shrink-0 p-3 space-y-2">
+        <div class="flex gap-2">
+            <button type="button" (click)="p.openPayment()" [disabled]="p.cartItems().length === 0 || !p.locationId() || p.isSaving()"
+                class="touch-big flex-1 h-14 rounded-xl bg-green-600 text-white text-lg! font-bold shadow-sm hover:bg-green-700 disabled:bg-gray-300 disabled:shadow-none transition-colors inline-flex items-center justify-center gap-2">
+                <i class="fa-solid" [class.fa-money-bill-wave]="!p.isSaving()" [class.fa-spinner]="p.isSaving()" [class.fa-spin]="p.isSaving()"></i>
+                {{ t('pos.pay') }}
+                <kbd class="ms-1 rounded bg-green-700/60 px-1.5 py-0.5 text-[11px] font-mono font-normal">F9</kbd>
+            </button>
+            @if (p.cashMethodId()) {
+            <button type="button" (click)="p.exactCashAndSave()" [disabled]="p.cartItems().length === 0 || !p.locationId() || p.isSaving() || p.remaining() <= 0"
+                [title]="t('pos.touch.exactAndSave', { amount: (p.remaining() | price) })"
+                class="touch-big w-28 h-14 px-1! rounded-xl border-2 border-green-600 text-green-800 text-xs! font-bold leading-tight hover:bg-green-50 disabled:border-gray-300 disabled:text-gray-400 disabled:hover:bg-transparent transition-colors">
+                <i class="fa-solid fa-bolt block text-base mb-0.5"></i>{{ t('pos.exactCash') }}
+            </button>
+            }
+        </div>
+        <div class="grid grid-cols-4 gap-2">
+            <button type="button" (click)="p.newOrder()" [title]="t('pos.newOrder')" class="pos-action">
+                <i class="fa-regular fa-file"></i><span>{{ t('pos.new') }}</span><kbd>F6</kbd>
+            </button>
+            <button type="button" (click)="p.holdOrder()" [disabled]="p.cartItems().length === 0 || !p.locationId() || !!p.lastOrderId() || p.isHolding()"
+                [title]="t('pos.holdHint')" class="pos-action text-orange-700!">
+                <i class="fa-solid fa-pause"></i><span>{{ t('pos.hold') }}</span><kbd>F8</kbd>
+            </button>
+            <button type="button" (click)="p.printReceipt()" [disabled]="!p.lastSavedOrderId() || p.isPrinting()" [title]="t('pos.printReceipt')" class="pos-action">
+                <i class="fa-solid" [class.fa-print]="!p.isPrinting()" [class.fa-spinner]="p.isPrinting()" [class.fa-spin]="p.isPrinting()"></i><span>{{ t('pos.print') }}</span>
+            </button>
+            <button type="button" (click)="p.clearAll()" [disabled]="p.cartItems().length === 0" [title]="t('product.clearAll')" class="pos-action text-red-600!">
+                <i class="fa-solid fa-trash-can"></i><span>{{ t('pos.clear') }}</span>
+            </button>
+        </div>
+    </div>
+</aside>
+
+@if (p.payOpen()) { <app-pos-payment [pos]="p" /> }
+</ng-container>

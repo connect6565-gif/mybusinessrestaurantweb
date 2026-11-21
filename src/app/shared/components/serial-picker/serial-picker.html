@@ -1,0 +1,69 @@
+<ng-container *transloco="let t">
+<div class="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-3" (click)="closed.emit()">
+    <div class="w-full max-w-md bg-white rounded-xl shadow-2xl overflow-hidden flex flex-col max-h-[90vh]" (click)="$event.stopPropagation()">
+        <div class="flex items-center justify-between px-4 py-3 border-b bg-gray-50">
+            <div>
+                <h3 class="font-bold text-gray-800"><i class="fa-solid fa-hashtag text-indigo-600 me-2"></i>{{ t('serials.title') }}</h3>
+                <p class="text-xs text-gray-500">{{ productName() }}</p>
+            </div>
+            <button type="button" (click)="closed.emit()" class="text-gray-400 hover:text-red-500" [title]="t('common.close')"><i class="fa fa-times text-lg"></i></button>
+        </div>
+
+        <div class="p-4 space-y-3 text-sm overflow-y-auto">
+            @if (mode() === 'in') {
+            <p class="text-xs text-gray-500">{{ t('serials.hint', { units: units() }) }}</p>
+            <textarea rows="10" dir="ltr" spellcheck="false" [disabled]="!editable()" [value]="text()"
+                (input)="setText($any($event.target).value)"
+                class="w-full border border-gray-300 rounded-lg px-3 py-2 font-mono focus:ring-2 focus:ring-indigo-500 outline-none"></textarea>
+            } @else {
+            @if (editable()) {
+            <div class="flex gap-2">
+                <input type="text" dir="ltr" spellcheck="false" [value]="search()" [placeholder]="t('serials.picker.scan')"
+                    (input)="search.set($any($event.target).value)" (keydown.enter)="scan($event)"
+                    class="w-full border border-gray-300 rounded-lg px-3 py-2 font-mono focus:ring-2 focus:ring-indigo-500 outline-none">
+                <button type="button" (click)="chooseOldest()" [disabled]="loading() || chosen().length >= units()"
+                    class="shrink-0 px-3 py-2 rounded-lg border border-indigo-300 text-indigo-700 hover:bg-indigo-50 disabled:opacity-40">
+                    {{ t('serials.picker.oldest') }}
+                </button>
+            </div>
+            }
+
+            @if (unregistered() > 0 && editable()) {
+            <p class="text-xs rounded-lg bg-amber-50 border border-amber-200 text-amber-800 px-3 py-2">
+                {{ t('serials.picker.unregistered', { count: unregistered(), needed: needed() }) }}
+            </p>
+            }
+
+            <div class="border border-gray-200 rounded-lg divide-y max-h-72 overflow-y-auto">
+                @if (loading()) {
+                <div class="px-3 py-4 text-center text-gray-400"><i class="fa fa-spinner fa-spin"></i></div>
+                } @else {
+                @for (s of rows(); track s.serialNo) {
+                <label class="flex items-center gap-3 px-3 py-2 cursor-pointer hover:bg-gray-50" [class.bg-indigo-50]="isChosen(s.serialNo)">
+                    <input type="checkbox" class="w-4 h-4 accent-indigo-600" [checked]="isChosen(s.serialNo)" [disabled]="!editable()"
+                        (change)="toggle(s.serialNo)">
+                    <span class="font-mono flex-1" dir="ltr">{{ s.serialNo }}</span>
+                    @if (s.inSince) { <span class="text-xs text-gray-400">{{ s.inSince | date:'yyyy-MM-dd' }}</span> }
+                </label>
+                } @empty {
+                <div class="px-3 py-4 text-center text-gray-400">{{ t('serials.picker.none') }}</div>
+                }
+                }
+            </div>
+            }
+
+            <div class="font-semibold" [class.text-green-700]="chosen().length >= needed() && chosen().length <= units()"
+                [class.text-red-700]="chosen().length < needed() || chosen().length > units()">
+                {{ t('serials.count', { count: chosen().length, units: units() }) }}
+            </div>
+        </div>
+
+        <div class="flex justify-end gap-2 px-4 py-3 border-t bg-gray-50">
+            <button type="button" (click)="closed.emit()" class="px-4 py-2 rounded-lg border border-gray-300 text-gray-700 hover:bg-gray-100">{{ t('common.cancel') }}</button>
+            @if (editable()) {
+            <button type="button" (click)="done()" class="px-4 py-2 rounded-lg bg-indigo-600 text-white hover:bg-indigo-700 font-medium">{{ t('serials.apply') }}</button>
+            }
+        </div>
+    </div>
+</div>
+</ng-container>

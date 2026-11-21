@@ -1,0 +1,75 @@
+<ng-container *transloco="let t">
+<div class="print-report print-landscape min-h-screen bg-gray-50 p-2 space-y-2">
+
+    <!-- Report header (paper only) -->
+    <app-report-header [title]="t('hr.balances.title')" [printedAt]="printedAt()">
+        <span>{{ t('hr.balances.asOf') }}: <b dir="ltr">{{ asOf() | date:'dd-MM-yyyy' }}</b></span>
+        @if (search().trim()) {
+        <span>{{ t('common.search') }}: <b>{{ search() }}</b></span>
+        }
+        <span>{{ t('hr.balances.employees', { count: employeeRows().length }) }}</span>
+    </app-report-header>
+
+    <div class="no-print bg-white rounded-xl shadow-sm border border-gray-200 p-3 flex flex-wrap items-center justify-between gap-3">
+        <div>
+            <h1 class="text-2xl font-bold text-gray-800">{{ t('hr.balances.title') }}</h1>
+            <p class="text-xs text-gray-500 max-w-3xl">{{ t('hr.balances.subtitle') }}</p>
+        </div>
+        <div class="flex items-center">
+            <button type="button" (click)="print()" class="toolbar-btn" [disabled]="loading() || employeeRows().length === 0" [title]="t('common.print')">
+                <i class="fas fa-print"></i>
+            </button>
+            <app-toolbar-back />
+        </div>
+    </div>
+
+    <div class="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
+        <form class="no-print p-3 border-b flex flex-wrap items-end gap-2 text-sm" (submit)="$event.preventDefault(); load()">
+            <label class="flex flex-col gap-1"><span class="text-gray-600">{{ t('hr.balances.asOf') }}</span>
+                <app-date-input inputClass="border rounded-lg !px-2 py-1.5" [value]="asOf()" (valueChange)="asOf.set($event)" /></label>
+            <button type="submit" class="bg-blue-600 text-white px-4 py-1.5 rounded-lg font-semibold hover:bg-blue-700">
+                <i class="fa-solid fa-rotate me-1"></i>{{ t('hr.balances.show') }}</button>
+            <label class="flex flex-col gap-1 ms-auto"><span class="text-gray-600">{{ t('common.search') }}</span>
+                <input type="text" class="w-64 border rounded-lg !px-2 py-1.5" [value]="search()" (input)="search.set($any($event.target).value); page.set(1)"></label>
+        </form>
+        <div class="overflow-x-auto">
+            <table class="w-full text-sm text-start">
+                <thead class="text-xs font-semibold text-gray-600 uppercase bg-gray-50">
+                    <tr class="border-b">
+                        <th class="px-3 py-2" rowspan="2">{{ t('hr.employee') }}</th>
+                        @for (ty of types(); track ty.id) { <th class="px-3 py-2 text-center border-s" colspan="3">{{ ty.name }}</th> }
+                    </tr>
+                    <tr class="border-b">
+                        @for (ty of types(); track ty.id) {
+                        <th class="px-3 py-1 text-end border-s font-normal">{{ t('hr.balances.entitled') }}</th>
+                        <th class="px-3 py-1 text-end font-normal">{{ t('hr.balances.taken') }}</th>
+                        <th class="px-3 py-1 text-end">{{ t('hr.balances.balance') }}</th>
+                        }
+                    </tr>
+                </thead>
+                <tbody>
+                    @for (r of rows(); track r.employeeId) {
+                    <tr class="border-b border-gray-100 hover:bg-gray-50">
+                        <td class="px-3 py-2 whitespace-nowrap"><a [routerLink]="['/hr/employee', r.employeeId]" class="hover:underline"><span class="font-mono text-xs text-gray-500">{{ r.employeeCode }}</span> {{ r.employeeName }}</a></td>
+                        @for (ty of types(); track ty.id) {
+                        @if (r.byType[ty.id]; as b) {
+                        <td class="px-3 py-2 text-end font-mono border-s text-gray-600">{{ b.entitled | number:'1.0-2' }}</td>
+                        <td class="px-3 py-2 text-end font-mono text-gray-600" [title]="t('hr.balances.pending') + ': ' + (b.pending | number:'1.0-2')">{{ b.taken | number:'1.0-2' }}</td>
+                        <td class="px-3 py-2 text-end font-mono font-semibold" [class.text-red-600]="b.balance < 0">{{ b.balance | number:'1.0-2' }}</td>
+                        } @else {
+                        <td class="border-s"></td><td></td><td></td>
+                        }
+                        }
+                    </tr>
+                    } @empty {
+                    <tr><td [attr.colspan]="1 + types().length * 3" class="px-3 py-6 text-center text-gray-400">{{ loading() ? t('common.loading') : t('common.noResults') }}</td></tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+        <div class="no-print">
+            <app-pager [total]="employeeRows().length" [(page)]="page" [(pageSize)]="pageSize" />
+        </div>
+    </div>
+</div>
+</ng-container>

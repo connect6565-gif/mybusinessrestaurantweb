@@ -1,0 +1,28 @@
+<ng-container *transloco="let t">
+@if (service.request(); as r) {
+<div class="fixed inset-0 z-[60] bg-black/40 flex items-center justify-center p-4" (click)="close()">
+    <div class="bg-white rounded-xl shadow-xl w-full max-w-md p-4 space-y-3 text-sm" (click)="$event.stopPropagation()">
+        <div class="flex items-center justify-between">
+            <h2 class="text-lg font-bold text-gray-800"><i class="fa-brands fa-whatsapp text-green-600 me-2"></i>{{ t('whatsapp.title') }}
+                @if (r.code) { <span class="font-mono text-base text-gray-500" dir="ltr">{{ r.code }}</span> }</h2>
+            <button type="button" (click)="close()" class="text-gray-400 hover:text-gray-700" [title]="t('common.close')"><i class="fa-solid fa-xmark text-lg"></i></button>
+        </div>
+        <label class="flex flex-col gap-1"><span class="font-semibold text-gray-700">{{ t('whatsapp.phone') }}</span>
+            <input type="tel" dir="ltr" maxlength="25" class="border rounded-lg px-3 py-2 font-mono" [placeholder]="t('whatsapp.phoneOnFile')"
+                [value]="phone()" (input)="phone.set($any($event.target).value)" (keydown.enter)="send()">
+            <span class="text-[11px] text-gray-500">{{ t('whatsapp.phoneHint') }}</span></label>
+        <div class="flex items-center gap-2"><span class="font-semibold text-gray-700">{{ t('whatsapp.language') }}</span>
+            <div class="inline-flex rounded-lg border overflow-hidden">
+                <button type="button" class="px-3 py-1" [class]="lang() === 'en' ? 'bg-green-600 text-white' : 'bg-white text-gray-600'" (click)="lang.set('en')">English</button>
+                <button type="button" class="px-3 py-1" [class]="lang() === 'ar' ? 'bg-green-600 text-white' : 'bg-white text-gray-600'" (click)="lang.set('ar')">العربية</button>
+            </div>
+        </div>
+        <div class="flex justify-end gap-2 pt-1">
+            <button type="button" (click)="close()" class="px-4 py-2 rounded-lg border hover:bg-gray-50">{{ t('common.cancel') }}</button>
+            <button type="button" (click)="send()" [disabled]="busy()" class="px-4 py-2 rounded-lg bg-green-600 text-white font-semibold hover:bg-green-700">
+                <i class="me-1" [class]="busy() ? 'fa-solid fa-spinner fa-spin' : 'fa-brands fa-whatsapp'"></i>{{ t('whatsapp.send') }}</button>
+        </div>
+    </div>
+</div>
+}
+</ng-container>

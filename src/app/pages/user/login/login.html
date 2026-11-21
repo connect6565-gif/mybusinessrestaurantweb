@@ -1,0 +1,147 @@
+<ng-container *transloco="let t">
+<div class="min-h-screen grid grid-cols-1 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] bg-white">
+
+    <!-- Brand panel (large screens): the company, what the system does -->
+    <aside class="hidden lg:flex flex-col justify-between bg-green-900 text-green-50 p-10 xl:p-14">
+        <div class="flex items-center gap-3">
+            <ng-container *ngTemplateOutlet="logo; context: { $implicit: 'w-11 h-11 text-lg bg-green-50 text-green-900' }" />
+            <span class="text-lg font-semibold">{{ company.name() || appName }}</span>
+        </div>
+
+        <div class="max-w-md">
+            <h2 class="text-3xl font-semibold leading-tight">{{ t('auth.page.tagline') }}</h2>
+            <p class="mt-3 text-green-200 leading-relaxed">{{ t('auth.page.taglineText') }}</p>
+            <ul class="mt-8 space-y-4 text-green-100">
+                <li class="flex items-center gap-3">
+                    <span class="w-9 h-9 rounded-lg bg-green-800 flex items-center justify-center"><i class="fa-solid fa-cash-register"></i></span>
+                    {{ t('auth.page.feature1') }}
+                </li>
+                <li class="flex items-center gap-3">
+                    <span class="w-9 h-9 rounded-lg bg-green-800 flex items-center justify-center"><i class="fa-solid fa-boxes-stacked"></i></span>
+                    {{ t('auth.page.feature2') }}
+                </li>
+                <li class="flex items-center gap-3">
+                    <span class="w-9 h-9 rounded-lg bg-green-800 flex items-center justify-center"><i class="fa-solid fa-chart-line"></i></span>
+                    {{ t('auth.page.feature3') }}
+                </li>
+            </ul>
+        </div>
+
+        <p class="text-xs text-green-300">© {{ year }} Developx</p>
+    </aside>
+
+    <!-- The form -->
+    <main class="flex flex-col min-h-screen px-5 sm:px-10 py-6">
+        <!-- Language -->
+        <div class="flex justify-end">
+            <label class="relative flex items-center text-gray-500" [title]="t('nav.language')">
+                <i class="fas fa-globe absolute start-3 pointer-events-none text-sm"></i>
+                <select (change)="language.setLanguage($any($event.target).value)" [attr.aria-label]="t('nav.language')"
+                    class="lang-select text-gray-700 hover:border-green-500">
+                    @for (lang of language.languages; track lang.code) {
+                    <option [value]="lang.code" [selected]="lang.code === language.current()">{{ lang.label }}</option>
+                    }
+                </select>
+            </label>
+        </div>
+
+        <div class="flex-1 flex items-center justify-center">
+            <div class="w-full max-w-sm" [class.login-shake]="shake()">
+                <!-- Small screens: the company above the form -->
+                <div class="lg:hidden flex flex-col items-center gap-2 mb-8">
+                    <ng-container *ngTemplateOutlet="logo; context: { $implicit: 'w-14 h-14 text-2xl bg-green-900 text-green-50' }" />
+                    <span class="font-semibold text-gray-800">{{ company.name() || appName }}</span>
+                </div>
+
+                <h1 class="text-2xl font-semibold text-gray-900">{{ t('auth.page.welcome') }}</h1>
+                <p class="mt-1 mb-8 text-sm text-gray-500">{{ t('auth.page.subtitle') }}</p>
+
+                <form [formGroup]="loginForm" (ngSubmit)="submitForm()" novalidate class="space-y-5">
+                    <!-- Email -->
+                    <div>
+                        @let emailControl = loginForm.get('email');
+                        <label for="email" class="block mb-1.5 text-sm font-medium text-gray-700">{{ t('common.email') }}</label>
+                        <!-- The box is left-to-right in both languages (an email), so are its icons -->
+                        <div class="relative" dir="ltr">
+                            <i class="fa-regular fa-envelope absolute start-3.5 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none"></i>
+                            <input #emailInput formControlName="email" type="email" id="email" dir="ltr" autocomplete="username"
+                                class="login-input has-start-icon" [class.is-invalid]="emailControl?.invalid && emailControl?.touched"
+                                placeholder="name@company.com" />
+                        </div>
+                        @if (emailControl?.invalid && emailControl?.touched) {
+                        <p class="mt-1.5 text-xs text-red-600">
+                            {{ emailControl?.getError('required') ? t('customer.messages.emailRequired') : t('customer.messages.emailInvalid') }}
+                        </p>
+                        }
+                    </div>
+
+                    <!-- Password -->
+                    <div>
+                        @let passwordControl = loginForm.get('password');
+                        <label for="password" class="block mb-1.5 text-sm font-medium text-gray-700">{{ t('auth.password') }}</label>
+                        <div class="relative" dir="ltr">
+                            <i class="fa-solid fa-lock absolute start-3.5 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none"></i>
+                            <input formControlName="password" [type]="showPassword() ? 'text' : 'password'" id="password" dir="ltr"
+                                autocomplete="current-password" class="login-input has-start-icon has-end-icon"
+                                [class.is-invalid]="passwordControl?.invalid && passwordControl?.touched"
+                                (keyup)="checkCapsLock($event)" (keydown)="checkCapsLock($event)" (blur)="capsLock.set(false)" />
+                            <button type="button" (click)="showPassword.set(!showPassword())" tabindex="-1"
+                                class="absolute inset-y-0 end-0 flex items-center px-3.5 text-gray-400 hover:text-gray-700"
+                                [title]="showPassword() ? t('auth.hidePassword') : t('auth.showPassword')"
+                                [attr.aria-label]="showPassword() ? t('auth.hidePassword') : t('auth.showPassword')">
+                                <i class="fa-solid" [class.fa-eye]="!showPassword()" [class.fa-eye-slash]="showPassword()"></i>
+                            </button>
+                        </div>
+                        @if (passwordControl?.invalid && passwordControl?.touched) {
+                        <p class="mt-1.5 text-xs text-red-600">{{ t('auth.passwordRequired') }}</p>
+                        } @else if (capsLock()) {
+                        <p class="mt-1.5 text-xs text-amber-700"><i class="fa-solid fa-triangle-exclamation me-1"></i>{{ t('auth.page.capsLock') }}</p>
+                        }
+                    </div>
+
+                    <!-- One message for the sign-in itself -->
+                    @if (msgError()) {
+                    <div class="flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2.5 text-sm text-red-700" role="alert">
+                        <i class="fa-solid fa-circle-exclamation mt-0.5"></i>
+                        <span>{{ msgError() }}</span>
+                    </div>
+                    }
+
+                    <button type="submit" [disabled]="isLoading() || !!isSuccess()"
+                        class="w-full h-11 rounded-lg bg-green-700 text-white font-semibold hover:bg-green-800 disabled:opacity-80 transition-colors flex items-center justify-center gap-2">
+                        @if (isSuccess()) {
+                        <i class="fa-solid fa-check"></i>{{ t('auth.page.signedIn') }}
+                        } @else if (isLoading()) {
+                        <i class="fa-solid fa-spinner fa-spin"></i>{{ t('auth.page.signingIn') }}
+                        } @else {
+                        {{ t('auth.page.signIn') }}
+                        }
+                    </button>
+                </form>
+
+                <p class="mt-6 text-xs text-gray-500 text-center">
+                    <i class="fa-solid fa-key me-1"></i>{{ t('auth.page.forgotHint') }}
+                </p>
+            </div>
+        </div>
+
+        <p class="text-center text-xs text-gray-400">
+            <i class="fa-solid fa-shield-halved me-1"></i>{{ t('auth.page.secure') }}
+            · <a routerLink="/privacy" class="underline hover:text-gray-600">{{ t('privacy.link') }}</a>
+        </p>
+    </main>
+</div>
+
+<!-- The company logo (Company Info), else its first letter -->
+<ng-template #logo let-classes>
+    @if (company.logoUrl(); as url) {
+    @if (url !== failedLogo()) {
+    <img [src]="url" (error)="failedLogo.set(url)" alt="" class="h-11 max-w-40 object-contain bg-white rounded-lg p-1" />
+    } @else {
+    <span class="rounded-xl flex items-center justify-center font-semibold" [class]="classes">{{ initial() }}</span>
+    }
+    } @else {
+    <span class="rounded-xl flex items-center justify-center font-semibold" [class]="classes">{{ initial() }}</span>
+    }
+</ng-template>
+</ng-container>

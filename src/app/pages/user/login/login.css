@@ -1,0 +1,69 @@
+/* The login boxes: taller and softer than the app's compact inputs (component styles win over the global
+   input rule), with room for the icons inside them (logical sides: right-to-left in Arabic). */
+.login-input {
+    display: block;
+    width: 100%;
+    height: 44px;
+    padding: 0 14px;
+    font-size: 14px;
+    color: #111827;
+    background: #fff;
+    border: 1px solid #d1d5db;
+    border-radius: 10px;
+    box-shadow: none;
+    transition: border-color .15s, box-shadow .15s;
+}
+
+.login-input::placeholder {
+    color: #9ca3af;
+}
+
+.login-input:hover {
+    border-color: #9ca3af;
+}
+
+.login-input:focus {
+    outline: none;
+    border-color: #4338ca;
+    box-shadow: 0 0 0 3px rgb(67 56 202 / .15);
+}
+
+.login-input:disabled {
+    background: #f9fafb;
+    color: #6b7280;
+}
+
+.login-input.is-invalid {
+    border-color: #dc2626;
+}
+
+.login-input.is-invalid:focus {
+    box-shadow: 0 0 0 3px rgb(220 38 38 / .12);
+}
+
+.login-input.has-start-icon {
+    padding-inline-start: 40px;
+}
+
+.login-input.has-end-icon {
+    padding-inline-end: 44px;
+}
+
+/* A failed sign-in: a short shake of the form */
+.login-shake {
+    animation: login-shake .45s ease-in-out;
+}
+
+@keyframes login-shake {
+    0%, 100% { transform: translateX(0); }
+    20% { transform: translateX(-8px); }
+    40% { transform: translateX(7px); }
+    60% { transform: translateX(-5px); }
+    80% { transform: translateX(3px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .login-shake {
+        animation: none;
+    }
+}

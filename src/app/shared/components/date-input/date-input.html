@@ -1,0 +1,17 @@
+<!-- Always left-to-right (dd-MM-yyyy reads that way in Arabic too): the calendar button sits on the right,
+     after the year, and the box keeps room for it (inline style: the global input padding cannot override it) -->
+<!-- Without a width from the page, the box is a compact w-36 and the wrapper fits it, so the button stays at its end -->
+<div class="relative max-w-full" [class.inline-block]="compact()" [class.align-middle]="compact()" dir="ltr">
+    <input type="text" dir="ltr" inputmode="numeric" autocomplete="off" maxlength="10"
+        [class]="inputClass()" [class.w-36]="compact()" [class.max-w-full]="compact()" [class.!border-red-500]="invalid()" style="padding-right: 1.9rem; text-align: left"
+        [placeholder]="placeholder()" [value]="text()" [disabled]="isDisabled()"
+        (blur)="blurred($any($event.target).value)"
+        (keydown.enter)="$event.preventDefault(); commit($any($event.target).value)">
+    <button type="button" (click)="openPicker()" [disabled]="isDisabled()" tabindex="-1"
+        class="absolute inset-y-0 right-0 flex items-center px-2 text-gray-400 hover:text-blue-600 disabled:opacity-40">
+        <i class="fa-regular fa-calendar"></i>
+    </button>
+    <!-- The browser's date picker, opened by the button -->
+    <input #picker type="date" tabindex="-1" aria-hidden="true" (change)="picked($any($event.target).value)"
+        class="absolute bottom-0 right-0 w-px h-px opacity-0 pointer-events-none" style="padding: 0; border: 0">
+</div>

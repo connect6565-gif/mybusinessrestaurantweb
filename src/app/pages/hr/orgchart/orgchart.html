@@ -1,0 +1,102 @@
+<ng-container *transloco="let t">
+<div class="min-h-screen bg-gray-50 p-2 space-y-2">
+
+    <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-3 no-print">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+            <div>
+                <h1 class="text-2xl font-bold text-gray-800">{{ t('hr.org.title') }}</h1>
+                <p class="text-xs text-gray-500 max-w-3xl">{{ t('hr.org.subtitle') }}</p>
+            </div>
+            <div class="flex items-center">
+                <button type="button" (click)="print()" class="toolbar-btn" [title]="t('common.print')"><i class="fas fa-print"></i></button>
+                <button type="button" (click)="load()" class="toolbar-btn" [title]="t('hr.org.refresh')"><i class="fas fa-rotate"></i></button>
+                <app-toolbar-back />
+            </div>
+        </div>
+        <div class="mt-3 flex flex-wrap items-center gap-2 text-sm">
+            <div class="inline-flex rounded-lg border border-gray-300 overflow-hidden">
+                <button type="button" (click)="setView('departments')" class="px-3 py-1.5 font-semibold"
+                    [class.bg-indigo-600]="view() === 'departments'" [class.text-white]="view() === 'departments'"><i class="fa-solid fa-sitemap me-1"></i>{{ t('hr.org.byDepartment') }}</button>
+                <button type="button" (click)="setView('people')" class="px-3 py-1.5 font-semibold border-s border-gray-300"
+                    [class.bg-indigo-600]="view() === 'people'" [class.text-white]="view() === 'people'"><i class="fa-solid fa-people-arrows me-1"></i>{{ t('hr.org.byManager') }}</button>
+            </div>
+            <button type="button" (click)="expandAll()" class="px-3 py-1.5 rounded-lg border border-gray-300 hover:bg-gray-50">{{ t('hr.org.expandAll') }}</button>
+            <button type="button" (click)="collapseAll()" class="px-3 py-1.5 rounded-lg border border-gray-300 hover:bg-gray-50">{{ t('hr.org.collapseAll') }}</button>
+            <div class="inline-flex items-center gap-1">
+                <button type="button" (click)="setZoom(-0.1)" class="w-8 h-8 rounded-lg border border-gray-300 hover:bg-gray-50" [title]="t('hr.org.zoomOut')"><i class="fas fa-minus"></i></button>
+                <span class="w-12 text-center text-gray-600" dir="ltr">{{ zoom() * 100 | number:'1.0-0' }}%</span>
+                <button type="button" (click)="setZoom(0.1)" class="w-8 h-8 rounded-lg border border-gray-300 hover:bg-gray-50" [title]="t('hr.org.zoomIn')"><i class="fas fa-plus"></i></button>
+            </div>
+            @if (view() === 'departments') {
+            <label class="flex items-center gap-2 cursor-pointer"><input type="checkbox" class="w-4 h-4! min-h-0!" [checked]="showInactive()" (change)="showInactive.set($any($event.target).checked)">
+                {{ t('hr.org.showInactive') }}</label>
+            }
+            <span class="text-xs text-gray-500 ms-auto">{{ view() === 'departments' ? (canPlace() ? t('hr.org.clickDepartment') : '') : (canOpenEmployee() ? t('hr.org.clickEmployee') : '') }}</span>
+        </div>
+    </div>
+
+    @if (editing(); as d) {
+    <div class="bg-white rounded-xl shadow-sm border border-indigo-200 p-4 text-sm no-print">
+        <div class="flex flex-wrap items-end gap-3">
+            <div class="font-bold text-gray-700 me-2"><i class="fa-solid fa-sitemap text-indigo-600 me-1"></i>{{ language.isRtl() ? (d.nameAr || d.nameEn) : (d.nameEn || d.nameAr) }}</div>
+            <label class="flex flex-col gap-1 min-w-56"><span class="font-semibold text-gray-700">{{ t('hr.org.parent') }}</span>
+                <select class="border rounded-lg px-2 py-2" (change)="parentId.set(+$any($event.target).value || null)">
+                    <option value="0">{{ t('hr.org.topLevel') }}</option>
+                    @for (o of parentOptions(); track o.id) { <option [value]="o.id" [selected]="o.id === parentId()">{{ o.name }}</option> }
+                </select></label>
+            <label class="flex flex-col gap-1 min-w-64"><span class="font-semibold text-gray-700">{{ t('hr.org.head') }}</span>
+                <select class="border rounded-lg px-2 py-2" (change)="headId.set(+$any($event.target).value || null)">
+                    <option value="0">—</option>
+                    @for (o of headOptions(); track o.id) { <option [value]="o.id" [selected]="o.id === headId()">{{ o.name }}</option> }
+                </select></label>
+            <div class="flex gap-2 ms-auto">
+                <button type="button" (click)="editing.set(null)" class="px-4 py-2 rounded-lg border border-gray-300 text-gray-700 hover:bg-gray-50">{{ t('common.cancel') }}</button>
+                <button type="button" (click)="savePlace()" [disabled]="busy()" class="px-4 py-2 rounded-lg bg-indigo-600 text-white font-semibold hover:bg-indigo-700 disabled:opacity-50">{{ t('common.save') }}</button>
+            </div>
+        </div>
+    </div>
+    }
+
+    <div #scroller class="bg-white rounded-xl shadow-sm border border-gray-200 p-4 overflow-auto print-area">
+        @if (roots().length) {
+        <!-- the tree is drawn left to right in both languages (the lines are drawn that way); the cards follow the language -->
+        <div class="org-zoom" dir="ltr" [style.zoom]="zoom()">
+            <ul class="org">
+                @for (n of roots(); track n.key) {
+                <ng-container [ngTemplateOutlet]="nodeTpl" [ngTemplateOutletContext]="{ $implicit: n }" />
+                }
+            </ul>
+        </div>
+        } @else {
+        <p class="p-6 text-center text-gray-400 text-sm">{{ chart() ? t(view() === 'departments' ? 'hr.org.noDepartments' : 'hr.org.noEmployees') : '' }}</p>
+        }
+    </div>
+
+    <ng-template #nodeTpl let-n>
+        <li>
+            <div class="org-card" [class.org-dept]="view() === 'departments'" [class.org-inactive]="n.inactive"
+                [class.org-clickable]="view() === 'departments' ? canPlace() : canOpenEmployee()" [class.org-editing]="editing()?.departmentId === n.id && view() === 'departments'"
+                [attr.dir]="language.isRtl() ? 'rtl' : 'ltr'" (click)="open(n)">
+                <div class="org-title">{{ n.title }}</div>
+                @if (n.subtitle) { <div class="org-sub">@if (view() === 'departments') { <i class="fa-solid fa-user-tie me-1"></i> }{{ n.subtitle }}</div> }
+                @else if (view() === 'departments') { <div class="org-sub org-muted">{{ t('hr.org.noHead') }}</div> }
+                @if (n.note) { <div class="org-note">{{ n.note }}</div> }
+                <div class="org-foot">
+                    @if (n.count !== null) { <span><i class="fa-solid fa-users me-1"></i>{{ n.count }}</span> }
+                    @if (n.children.length) {
+                    <button type="button" class="org-toggle" (click)="toggle(n, $event)" [title]="isCollapsed(n) ? t('hr.org.expand') : t('hr.org.collapse')">
+                        {{ isCollapsed(n) ? '+' + n.children.length : '−' }}</button>
+                    }
+                </div>
+            </div>
+            @if (n.children.length && !isCollapsed(n)) {
+            <ul>
+                @for (c of n.children; track c.key) {
+                <ng-container [ngTemplateOutlet]="nodeTpl" [ngTemplateOutletContext]="{ $implicit: c }" />
+                }
+            </ul>
+            }
+        </li>
+    </ng-template>
+</div>
+</ng-container>

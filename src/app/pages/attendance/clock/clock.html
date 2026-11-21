@@ -1,0 +1,66 @@
+<ng-container *transloco="let t">
+<div class="min-h-screen bg-gray-50 p-2 flex justify-center">
+    <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-6 w-full max-w-md space-y-5 text-center h-fit mt-6">
+        <h1 class="text-2xl font-bold text-gray-800">{{ t('attendance.clock.title') }}</h1>
+        <div class="text-5xl font-black font-mono text-gray-800" dir="ltr">{{ now() | date:'HH:mm:ss' }}</div>
+        <div class="text-gray-500">{{ now() | date:'dd-MM-yyyy' }}</div>
+
+        @if (loading()) {
+        <i class="fa-solid fa-spinner fa-spin text-gray-400"></i>
+        } @else if (clock(); as c) {
+        @if (!c.linked) {
+        <p class="text-amber-800 bg-amber-50 border border-amber-200 rounded-lg p-3 text-sm">{{ t('attendance.clock.notLinked') }}</p>
+        } @else {
+        <div class="text-sm text-gray-600">
+            <div class="font-semibold text-gray-800">{{ c.employeeName }} <span class="font-mono text-xs text-gray-400">{{ c.employeeCode }}</span></div>
+            @if (c.shiftName) { <div>{{ c.shiftName }} <span dir="ltr">{{ c.startTime }} – {{ c.endTime }}</span></div> }
+        </div>
+        <!-- The geofence: where this device is -->
+        @if (fenced()) {
+        <div class="rounded-lg border p-3 text-sm text-start flex items-start gap-2"
+            [class.bg-emerald-50]="inRange()" [class.border-emerald-200]="inRange()" [class.text-emerald-800]="inRange()"
+            [class.bg-amber-50]="!inRange()" [class.border-amber-200]="!inRange()" [class.text-amber-800]="!inRange()">
+            <i class="fa-solid mt-0.5" [class.fa-location-dot]="inRange()" [class.fa-location-crosshairs]="!inRange()"
+                [class.fa-spin]="positionState() === 'locating'"></i>
+            <div>
+                @if (nearest(); as n) {
+                @if (inRange()) {
+                {{ t('attendance.clock.geofence.inside', { location: n.fence.locationName, distance: distanceText(n.distanceM) }) }}
+                } @else {
+                {{ t('attendance.clock.geofence.outOfRange', { location: n.fence.locationName, distance: distanceText(n.distanceM), radius: n.fence.radiusM }) }}
+                }
+                @if (position()?.accuracyM; as acc) { <div class="text-xs opacity-75">{{ t('attendance.clock.geofence.accuracy', { accuracy: acc }) }}</div> }
+                } @else if (positionState() === 'denied') {
+                {{ t('attendance.clock.geofence.denied') }}
+                } @else if (positionState() === 'unavailable') {
+                {{ t('attendance.clock.geofence.unavailable') }}
+                } @else {
+                {{ t('attendance.clock.geofence.locating') }}
+                }
+            </div>
+        </div>
+        }
+        <div class="grid grid-cols-2 gap-3">
+            <button type="button" (click)="punch('I')" [disabled]="busy() || (fenced() && !!nearest() && !inRange())"
+                class="py-5 rounded-xl text-lg font-bold text-white bg-green-600 hover:bg-green-700 disabled:opacity-50" [class.ring-4]="nextIsIn()" [class.ring-green-200]="nextIsIn()">
+                <i class="fa-solid fa-right-to-bracket me-1 rtl:rotate-180"></i>{{ t('attendance.clock.in') }}</button>
+            <button type="button" (click)="punch('O')" [disabled]="busy() || (fenced() && !!nearest() && !inRange())"
+                class="py-5 rounded-xl text-lg font-bold text-white bg-red-600 hover:bg-red-700 disabled:opacity-50" [class.ring-4]="!nextIsIn()" [class.ring-red-200]="!nextIsIn()">
+                <i class="fa-solid fa-right-from-bracket me-1 rtl:rotate-180"></i>{{ t('attendance.clock.out') }}</button>
+        </div>
+        <div class="text-start">
+            <div class="text-xs font-semibold text-gray-500 uppercase mb-1">{{ t('attendance.clock.recent') }}</div>
+            @for (p of c.punches; track p.punchId) {
+            <div class="flex justify-between border-b border-gray-100 py-1 text-sm">
+                <span class="font-mono">{{ p.punchTime | date:'dd-MM-yyyy HH:mm' }}</span>
+                <span [class.text-green-700]="p.direction === 'I'" [class.text-red-700]="p.direction === 'O'">{{ p.direction ? t('attendance.directions.' + p.direction) : t('attendance.sources.' + p.source) }}</span>
+            </div>
+            } @empty {
+            <div class="text-sm text-gray-400">{{ t('attendance.clock.none') }}</div>
+            }
+        </div>
+        }
+        }
+    </div>
+</div>
+</ng-container>

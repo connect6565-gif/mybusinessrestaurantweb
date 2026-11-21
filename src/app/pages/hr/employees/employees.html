@@ -1,0 +1,118 @@
+<ng-container *transloco="let t">
+<div class="min-h-screen bg-gray-50 p-2 space-y-2">
+
+    <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-3">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+            <div>
+                <h1 class="text-2xl font-bold text-gray-800">{{ t('hr.employees.title') }}</h1>
+                <p class="text-xs text-gray-500 max-w-3xl">{{ t('hr.employees.subtitle') }}</p>
+            </div>
+            <div class="flex items-center">
+                <a routerLink="/hr/employee" class="toolbar-btn" [title]="t('hr.employees.new')"><i class="fas fa-plus"></i></a>
+                <app-toolbar-back />
+            </div>
+        </div>
+    </div>
+
+    @if (expiring().length > 0) {
+    <div class="bg-amber-50 rounded-xl border border-amber-200 overflow-hidden">
+        <button type="button" (click)="showExpiring.set(!showExpiring())" class="w-full px-4 py-2 flex items-center justify-between text-sm font-semibold text-amber-800">
+            <span><i class="fa-solid fa-triangle-exclamation me-1"></i>{{ t('hr.employees.expiringTitle', { n: expiring().length }) }}</span>
+            <i class="fa-solid" [class.fa-chevron-down]="!showExpiring()" [class.fa-chevron-up]="showExpiring()"></i>
+        </button>
+        @if (showExpiring()) {
+        <table class="w-full text-sm text-start bg-white">
+            <thead class="text-xs font-semibold text-gray-600 uppercase bg-gray-50">
+                <tr class="border-b">
+                    <th class="px-3 py-2">{{ t('hr.employee') }}</th>
+                    <th class="px-3 py-2">{{ t('hr.employees.document') }}</th>
+                    <th class="px-3 py-2">{{ t('hr.employees.documentNumber') }}</th>
+                    <th class="px-3 py-2">{{ t('hr.employees.expiryDate') }}</th>
+                    <th class="px-3 py-2 text-end">{{ t('hr.employees.daysLeft') }}</th>
+                </tr>
+            </thead>
+            <tbody>
+                @for (d of expiring(); track d.documentId) {
+                <tr class="border-b border-gray-100">
+                    <td class="px-3 py-1.5"><a [routerLink]="['/hr/employee', d.employeeId]" class="hover:underline">{{ d.employeeCode }} - {{ d.employeeName }}</a></td>
+                    <td class="px-3 py-1.5">{{ d.typeName || '—' }}</td>
+                    <td class="px-3 py-1.5 font-mono" dir="ltr">{{ d.documentNumber || '—' }}</td>
+                    <td class="px-3 py-1.5">{{ d.expiryDate | date:'dd-MM-yyyy' }}</td>
+                    <td class="px-3 py-1.5 text-end font-semibold" [class.text-red-600]="d.daysLeft < 0" [class.text-amber-700]="d.daysLeft >= 0">
+                        {{ d.daysLeft < 0 ? t('hr.employees.expired') : d.daysLeft }}</td>
+                </tr>
+                }
+            </tbody>
+        </table>
+        }
+    </div>
+    }
+
+    <div class="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
+        <div class="p-3 border-b flex flex-wrap items-end gap-2 text-sm">
+            <label class="flex flex-col gap-1">
+                <span class="text-gray-600">{{ t('common.search') }}</span>
+                <input type="text" class="w-72 border rounded-lg !px-2 py-1.5" [value]="search()" (input)="setFilter(() => search.set($any($event.target).value))"
+                    [placeholder]="t('hr.employees.searchPlaceholder')">
+            </label>
+            <label class="flex flex-col gap-1">
+                <span class="text-gray-600">{{ t('hr.department') }}</span>
+                <select class="border rounded-lg px-2 py-1.5" (change)="setFilter(() => departmentId.set(+$any($event.target).value || null))">
+                    <option value="">{{ t('common.all') }}</option>
+                    @for (d of departments(); track d.id) { <option [value]="d.id">{{ d.name }}</option> }
+                </select>
+            </label>
+            <label class="flex flex-col gap-1">
+                <span class="text-gray-600">{{ t('common.status') }}</span>
+                <select class="border rounded-lg px-2 py-1.5" (change)="setFilter(() => statusId.set(+$any($event.target).value || null))">
+                    <option value="">{{ t('common.all') }}</option>
+                    @for (s of [1, 2, 3]; track s) { <option [value]="s" [selected]="statusId() === s">{{ t('hr.employeeStatus.' + s) }}</option> }
+                </select>
+            </label>
+        </div>
+        <div class="overflow-x-auto">
+            <table class="w-full text-sm text-start">
+                <thead class="text-xs font-semibold text-gray-600 uppercase bg-gray-50">
+                    <tr class="border-b">
+                        <th class="px-3 py-2">{{ t('common.code') }}</th>
+                        <th class="px-3 py-2">{{ t('common.name') }}</th>
+                        <th class="px-3 py-2">{{ t('hr.department') }}</th>
+                        <th class="px-3 py-2">{{ t('hr.job') }}</th>
+                        <th class="px-3 py-2">{{ t('hr.employees.hireDate') }}</th>
+                        <th class="px-3 py-2">{{ t('common.phone') }}</th>
+                        <th class="px-3 py-2 text-end">{{ t('hr.employees.grossSalary') }}</th>
+                        <th class="px-3 py-2">{{ t('common.status') }}</th>
+                        <th class="px-3 py-2 text-center w-28">{{ t('common.actions') }}</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @for (e of rows(); track e.employeeId) {
+                    <tr class="border-b border-gray-100 hover:bg-gray-50">
+                        <td class="px-3 py-2 font-mono" dir="ltr">{{ e.employeeCode }}</td>
+                        <td class="px-3 py-2 font-medium">
+                            <a [routerLink]="['/hr/employee', e.employeeId]" class="hover:underline hover:text-green-700">{{ e.name }}</a>
+                            @if (e.expiringDocuments > 0) { <i class="fa-solid fa-id-card ms-1 text-amber-600" [title]="t('hr.employees.hasExpiring')"></i> }
+                        </td>
+                        <td class="px-3 py-2">{{ e.departmentName || '—' }}</td>
+                        <td class="px-3 py-2">{{ e.jobName || '—' }}</td>
+                        <td class="px-3 py-2">{{ e.hireDate | date:'dd-MM-yyyy' }}</td>
+                        <td class="px-3 py-2" dir="ltr">{{ e.phone || '' }}</td>
+                        <td class="px-3 py-2 text-end font-mono">{{ e.grossSalary | price }}</td>
+                        <td class="px-3 py-2"><span class="text-xs font-semibold rounded px-2 py-0.5" [class]="statusClass(e.statusId)">{{ t('hr.employeeStatus.' + e.statusId) }}</span></td>
+                        <td class="px-3 py-2">
+                            <div class="flex items-center justify-center gap-3 whitespace-nowrap">
+                                <a [routerLink]="['/hr/employee', e.employeeId]" class="text-blue-700 hover:text-blue-900" [title]="t('common.edit')"><i class="fa fa-edit"></i></a>
+                                <button type="button" (click)="remove(e)" class="text-gray-500 hover:text-red-600" [title]="t('common.delete')"><i class="fa fa-trash"></i></button>
+                            </div>
+                        </td>
+                    </tr>
+                    } @empty {
+                    <tr><td colspan="9" class="px-3 py-6 text-center text-gray-400">{{ loading() ? t('common.loading') : t('common.noResults') }}</td></tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+        <app-pager [total]="filtered().length" [(page)]="page" [(pageSize)]="pageSize" />
+    </div>
+</div>
+</ng-container>

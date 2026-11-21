@@ -1,0 +1,179 @@
+<ng-container *transloco="let t">
+<div class="min-h-screen bg-gray-50 p-2 space-y-2">
+
+    <!-- Title, toolbar and the run -->
+    <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-3 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+            <div>
+                <h1 class="text-2xl font-bold text-gray-800">{{ t('hr.payroll.runTitle') }}
+                    @if (run(); as r) {
+                    <span class="ms-2 align-middle font-mono text-base text-gray-600" dir="ltr">{{ r.payrollCode }}</span>
+                    <span class="ms-2 align-middle text-xs font-semibold rounded px-2 py-0.5" [class]="statusClass(r.statusId)">{{ t('hr.payrollStatus.' + r.statusId) }}</span>
+                    } @else {
+                    <span class="ms-2 align-middle text-xs font-semibold text-amber-700 bg-amber-50 border border-amber-200 rounded px-2 py-0.5">{{ t('hr.payroll.new') }}</span>
+                    }
+                    @if (isDirty()) { <span class="ms-2 align-middle text-xs font-semibold text-blue-700 bg-blue-50 border border-blue-200 rounded px-2 py-0.5">{{ t('recipes.unsaved') }}</span> }
+                </h1>
+                <p class="text-xs text-gray-500 max-w-3xl">{{ t('hr.payroll.runSubtitle') }}</p>
+            </div>
+            <div class="flex justify-end">
+                <button type="button" (click)="newRun()" class="toolbar-btn" [title]="t('hr.payroll.new')"><i class="fas fa-plus"></i></button>
+                <button type="button" (click)="save()" class="toolbar-btn" [disabled]="!isDraft() || isBusy()" [title]="isNew() ? t('hr.payroll.createCalculate') : t('common.save')"><i class="fas fa-save"></i></button>
+                <button type="button" (click)="printPayslips()" class="toolbar-btn" [disabled]="isNew() || lines().length === 0" [title]="t('hr.payroll.payslips')"><i class="fas fa-print"></i></button>
+                <button type="button" (click)="approve()" class="toolbar-btn" [disabled]="isNew() || !isDraft() || isBusy() || lines().length === 0" [title]="t('common.approve')"><i class="fas fa-check-circle"></i></button>
+                <button type="button" (click)="cancel()" class="toolbar-btn" [disabled]="isNew() || !isDraft() || isBusy()" [title]="t('common.cancel')"><i class="fas fa-ban"></i></button>
+                <button type="button" (click)="calculate()" class="toolbar-btn" [disabled]="isNew() || !isDraft() || isBusy()" [title]="t('hr.payroll.calculate')"><i class="fa-solid fa-calculator"></i></button>
+                <button type="button" (click)="backToList()" class="toolbar-btn" [title]="t('common.back')"><i class="fa-solid fa-arrow-right-to-bracket flip-rtl"></i></button>
+            </div>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-2 text-sm">
+            <div class="flex items-center gap-2">
+                <span class="w-32 shrink-0 font-semibold text-gray-700">{{ t('hr.salaryCycle') }}</span>
+                @if (run(); as r) {
+                <span class="w-full px-3 py-2 border border-gray-200 rounded-lg bg-gray-50">{{ r.cycleName }}</span>
+                } @else {
+                <select class="w-full border rounded-lg px-2 py-2" (change)="chooseCycle(+$any($event.target).value || null)">
+                    @for (c of activeCycles(); track c.id) { <option [value]="c.id" [selected]="c.id === cycleId()">{{ c.name }}</option> }
+                </select>
+                }
+            </div>
+            <div class="flex items-center gap-2">
+                <span class="w-32 shrink-0 font-semibold text-gray-700">{{ t('hr.payroll.period') }}</span>
+                @if (run(); as r) {
+                <span class="w-full px-3 py-2 border border-gray-200 rounded-lg bg-gray-50">{{ r.periodFrom | date:'dd-MM-yyyy' }} – {{ r.periodTo | date:'dd-MM-yyyy' }}</span>
+                } @else if (cycle()?.frequency === 'MONTHLY') {
+                <app-month-input class="w-full" inputClass="w-full border rounded-lg !px-3 py-2" [value]="month()" (valueChange)="setMonth($event)" />
+                } @else {
+                <app-date-input class="w-full" inputClass="border rounded-lg !px-3 py-2" [value]="periodFrom()" (valueChange)="setPeriodFrom($event)" />
+                }
+            </div>
+            <div class="flex items-center gap-2">
+                <span class="w-32 shrink-0 font-semibold text-gray-700">{{ t('hr.payroll.payDate') }}</span>
+                <app-date-input class="w-full" inputClass="border rounded-lg !px-3 py-2" [disabled]="!isDraft()" [value]="payDate()" (valueChange)="payDate.set($event)" />
+            </div>
+            @if (isNew() && newPeriod(); as p) {
+            <p class="md:col-span-3 text-xs text-gray-500">{{ t('hr.payroll.newPeriodInfo', { from: p.from.substring(8, 10) + '-' + p.from.substring(5, 7) + '-' + p.from.substring(0, 4), to: p.to.substring(8, 10) + '-' + p.to.substring(5, 7) + '-' + p.to.substring(0, 4) }) }}</p>
+            }
+            <div class="flex items-center gap-2 md:col-span-3">
+                <span class="w-32 shrink-0 font-semibold text-gray-700">{{ t('common.note') }}</span>
+                <input type="text" maxlength="500" class="w-full border rounded-lg !px-3 py-2" [disabled]="!isDraft()" [value]="notes()" (input)="notes.set($any($event.target).value)">
+            </div>
+        </div>
+        @if (run(); as r) {
+        <p class="text-xs text-gray-500">
+            {{ t('production.createdBy', { name: r.createdByName || '—', date: (r.createdAt | date:'dd-MM-yyyy HH:mm') }) }}
+            @if (r.approvedAt) { · {{ t('hr.payroll.approvedBy', { name: r.approvedByName || '—', date: (r.approvedAt | date:'dd-MM-yyyy HH:mm'), voucher: r.voucherCode || '' }) }} }
+        </p>
+        }
+    </div>
+
+    @if (isNew()) {
+    <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-4 text-sm text-gray-600 space-y-1">
+        <p><i class="fa-solid fa-circle-info me-1 text-blue-600"></i>{{ t('hr.payroll.howTitle') }}</p>
+        <ul class="list-disc ps-6 text-xs space-y-0.5">
+            <li>{{ t('hr.payroll.how1') }}</li>
+            <li>{{ t('hr.payroll.how2') }}</li>
+            <li>{{ t('hr.payroll.how3') }}</li>
+            <li>{{ t('hr.payroll.how4') }}</li>
+        </ul>
+    </div>
+    } @else {
+    <!-- Lines -->
+    <div class="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
+        <div class="p-4 border-b border-gray-100 bg-gray-50 flex flex-wrap justify-between items-center gap-2">
+            <h2 class="font-bold text-gray-700 uppercase text-sm tracking-wider">{{ t('hr.payroll.employees') }} ({{ lines().length }})</h2>
+            <input type="text" class="w-64 border rounded-lg !px-2 py-1 text-sm" [placeholder]="t('common.search')" [value]="search()" (input)="search.set($any($event.target).value)">
+        </div>
+        <div class="overflow-x-auto max-h-[65vh] overflow-y-auto">
+            <table class="w-full text-start border-collapse text-sm">
+                <thead>
+                    <tr class="text-xs font-semibold text-gray-600 uppercase">
+                        <th class="sticky top-0 z-10 bg-gray-50 px-3 py-3 border-b min-w-52">{{ t('hr.employee') }}</th>
+                        <th class="sticky top-0 z-10 bg-gray-50 px-3 py-3 border-b text-end">{{ t('hr.payroll.days') }}</th>
+                        <th class="sticky top-0 z-10 bg-gray-50 px-3 py-3 border-b text-end">{{ t('hr.employeePage.basicSalary') }}</th>
+                        <th class="sticky top-0 z-10 bg-gray-50 px-3 py-3 border-b text-end">{{ t('hr.employeePage.allowances') }}</th>
+                        <th class="sticky top-0 z-10 bg-gray-50 px-3 py-3 border-b text-end">{{ t('hr.payroll.overtime') }}</th>
+                        <th class="sticky top-0 z-10 bg-gray-50 px-3 py-3 border-b text-end">{{ t('hr.payroll.absence') }}</th>
+                        <th class="sticky top-0 z-10 bg-gray-50 px-3 py-3 border-b text-end">{{ t('hr.payroll.unpaidLeave') }}</th>
+                        <th class="sticky top-0 z-10 bg-gray-50 px-3 py-3 border-b text-end">{{ t('hr.employeePage.deductions') }}</th>
+                        <th class="sticky top-0 z-10 bg-gray-50 px-3 py-3 border-b text-end w-28">{{ t('hr.payroll.otherAdditions') }}</th>
+                        <th class="sticky top-0 z-10 bg-gray-50 px-3 py-3 border-b text-end w-28">{{ t('hr.payroll.otherDeductions') }}</th>
+                        <th class="sticky top-0 z-10 bg-gray-50 px-3 py-3 border-b text-end">{{ t('hr.payroll.net') }}</th>
+                        <th class="sticky top-0 z-10 bg-gray-50 px-3 py-3 border-b min-w-40">{{ t('common.note') }}</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @for (l of visibleLines(); track l.employeeId) {
+                    <tr class="border-b border-gray-100 hover:bg-gray-50" [class.bg-red-50]="l.netSalary < 0">
+                        <td class="px-3 py-2">
+                            <button type="button" (click)="expanded.set(expanded() === l.employeeId ? null : l.employeeId)" class="text-start">
+                                <i class="fa-solid fa-caret-right me-1 text-gray-400 rtl:rotate-180" [class.rotate-90]="expanded() === l.employeeId"></i>
+                                <span class="font-mono text-xs text-gray-500">{{ l.employeeCode }}</span> {{ l.employeeName }}</button>
+                            @if (expanded() === l.employeeId) {
+                            <div class="mt-1 ps-5 text-xs text-gray-600 space-y-0.5">
+                                <div>{{ l.departmentName || '—' }} · {{ l.jobName || '—' }} · {{ t('hr.payroll.monthly') }} {{ l.monthlySalary | price }}</div>
+                                @for (i of l.items; track i.payItemId) {
+                                <div>{{ i.kind === 'A' ? '+' : '−' }} {{ i.name }}: <span class="font-mono">{{ i.amount | price }}</span></div>
+                                }
+                                @if (l.overtimeHours) { <div>{{ t('hr.payroll.overtime') }}: {{ l.overtimeHours }} h</div> }
+                                @if (l.absenceDays) { <div>{{ t('hr.payroll.absence') }}: {{ l.absenceDays }}</div> }
+                                @if (l.unpaidLeaveDays) { <div>{{ t('hr.payroll.unpaidLeave') }}: {{ l.unpaidLeaveDays }}</div> }
+                            </div>
+                            }
+                        </td>
+                        <td class="px-3 py-2 text-end font-mono">{{ l.daysWorked | number:'1.0-2' }}<span class="text-gray-400">/{{ l.periodDays | number:'1.0-0' }}</span></td>
+                        <td class="px-3 py-2 text-end font-mono">{{ l.basicSalary | price }}</td>
+                        <td class="px-3 py-2 text-end font-mono">{{ l.allowances | price }}</td>
+                        <td class="px-3 py-2 text-end font-mono">{{ l.overtimeAmount | price }}</td>
+                        <td class="px-3 py-2 text-end font-mono" [class.text-red-600]="l.absenceAmount > 0">{{ l.absenceAmount | price }}</td>
+                        <td class="px-3 py-2 text-end font-mono" [class.text-red-600]="l.unpaidLeaveAmount > 0">{{ l.unpaidLeaveAmount | price }}</td>
+                        <td class="px-3 py-2 text-end font-mono">{{ l.deductions | price }}</td>
+                        <td class="px-3 py-2 text-end">
+                            @if (isDraft()) {
+                            <input type="number" min="0" step="0.001" class="w-full border-b !px-1 text-end font-mono" [value]="l.otherAdditions" (input)="setLine(l.employeeId, { otherAdditions: +$any($event.target).value || 0 })">
+                            } @else { <span class="font-mono">{{ l.otherAdditions | price }}</span> }
+                        </td>
+                        <td class="px-3 py-2 text-end">
+                            @if (isDraft()) {
+                            <input type="number" min="0" step="0.001" class="w-full border-b !px-1 text-end font-mono" [value]="l.otherDeductions" (input)="setLine(l.employeeId, { otherDeductions: +$any($event.target).value || 0 })">
+                            } @else { <span class="font-mono">{{ l.otherDeductions | price }}</span> }
+                        </td>
+                        <td class="px-3 py-2 text-end font-mono font-semibold" [class.text-red-600]="l.netSalary < 0">{{ l.netSalary | price }}</td>
+                        <td class="px-3 py-2">
+                            @if (isDraft()) {
+                            <input type="text" maxlength="300" class="w-full border-b !px-1" [value]="l.notes ?? ''" (input)="setLine(l.employeeId, { notes: $any($event.target).value || null })">
+                            } @else { <span class="text-gray-600">{{ l.notes || '' }}</span> }
+                        </td>
+                    </tr>
+                    } @empty {
+                    <tr><td colspan="12" class="px-3 py-6 text-center text-gray-400">{{ loading() ? t('common.loading') : t('hr.payroll.noEmployees') }}</td></tr>
+                    }
+                </tbody>
+                @if (lines().length > 0) {
+                <tfoot>
+                    <tr class="bg-gray-50 font-semibold text-sm">
+                        <td class="px-3 py-2">{{ t('common.total') }}</td>
+                        <td></td>
+                        <td class="px-3 py-2 text-end font-mono">{{ totals().basic | price }}</td>
+                        <td class="px-3 py-2 text-end font-mono">{{ totals().allowances | price }}</td>
+                        <td class="px-3 py-2 text-end font-mono">{{ totals().overtime | price }}</td>
+                        <td class="px-3 py-2 text-end font-mono">{{ totals().absence | price }}</td>
+                        <td class="px-3 py-2 text-end font-mono">{{ totals().unpaid | price }}</td>
+                        <td class="px-3 py-2 text-end font-mono">{{ totals().deductions | price }}</td>
+                        <td class="px-3 py-2 text-end font-mono">{{ totals().otherAdd | price }}</td>
+                        <td class="px-3 py-2 text-end font-mono">{{ totals().otherDed | price }}</td>
+                        <td class="px-3 py-2 text-end font-mono text-green-800">{{ totals().net | price }}</td>
+                        <td></td>
+                    </tr>
+                </tfoot>
+                }
+            </table>
+        </div>
+        @if (isDraft()) {
+        <p class="px-4 py-2 text-xs text-gray-500 border-t">{{ t('hr.payroll.draftHint') }}</p>
+        }
+    </div>
+    }
+</div>
+</ng-container>

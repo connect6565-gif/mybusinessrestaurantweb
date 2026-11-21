@@ -1,0 +1,209 @@
+<ng-container *transloco="let t">
+<app-pos-terminal-gate [locations]="locations()" [locationId]="locationId()" (locationPicked)="onLocationChange($event)" />
+<div class="font-sans text-gray-800" [class.pos-touch]="touch.enabled()">
+    <main class="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_23rem] xl:grid-cols-[minmax(0,1fr)_26rem] gap-2 lg:h-[calc(100dvh-5.5rem)]">
+
+        <!-- ================= Catalog ================= -->
+        <section class="min-h-[30rem] lg:min-h-0 bg-white rounded-xl shadow-sm border border-gray-200 flex flex-col overflow-hidden">
+
+            <!-- Search, barcode, touch mode, the list design -->
+            <div class="shrink-0 p-2 border-b bg-gray-50 flex items-center gap-2">
+                <div class="relative flex-[3] min-w-0">
+                    <span class="absolute inset-y-0 start-0 flex items-center ps-3.5 pointer-events-none text-gray-400" aria-hidden="true">
+                        <i class="fa-solid fa-magnifying-glass text-sm"></i>
+                    </span>
+                    <input type="search" id="txtSearch" appTouch="text" [value]="gridSearch()" (input)="gridSearch.set($any($event.target).value)"
+                        [placeholder]="t('posGrid.searchPlaceholder')"
+                        class="w-full ps-10! pe-12! h-10! text-sm! bg-white border rounded-lg focus:ring-2 focus:ring-green-500 outline-none">
+                    <kbd class="absolute inset-y-0 end-0 my-auto me-2 h-6 px-1.5 rounded border bg-gray-50 text-[11px] font-mono text-gray-400 flex items-center pointer-events-none">F3</kbd>
+                </div>
+                <div class="relative flex-[2] min-w-0">
+                    <span class="absolute inset-y-0 start-0 flex items-center ps-3.5 pointer-events-none text-gray-400" aria-hidden="true">
+                        <i class="fa-solid fa-barcode text-sm"></i>
+                    </span>
+                    <input type="text" appTouch="text" id="txtBarcode" [placeholder]="t('pos.scanBarcode')" [formControl]="barcodeControl" (keyup.enter)="search()"
+                        class="w-full ps-10! pe-12! h-10! text-sm! bg-white border rounded-lg focus:ring-2 focus:ring-green-500 outline-none">
+                    <kbd class="absolute inset-y-0 end-0 my-auto me-2 h-6 px-1.5 rounded border bg-gray-50 text-[11px] font-mono text-gray-400 flex items-center pointer-events-none">F2</kbd>
+                </div>
+                <button type="button" (click)="touch.toggle()" class="pos-icon-btn" [class.on]="touch.enabled()" [title]="t(touch.enabled() ? 'pos.touch.off' : 'pos.touch.on')">
+                    <i class="fa-solid fa-hand-pointer"></i>
+                </button>
+                <button type="button" (click)="switchDesign('/pos')" class="pos-icon-btn" [title]="t('posGrid.listDesign')">
+                    <i class="fa-solid fa-list"></i>
+                </button>
+                <app-toolbar-back />
+            </div>
+
+            <!-- Categories: where we are (breadcrumb), then the categories under it -->
+            <div class="shrink-0 border-b">
+                <div class="px-3 pt-2 flex flex-wrap items-center gap-1 text-sm">
+                    <button type="button" (click)="goTo(-1)" class="px-2! py-0.5! min-h-0! text-sm! rounded-md hover:bg-gray-100"
+                        [class.font-bold]="path().length === 0" [class.text-green-700]="path().length === 0 && pickedId() === null">
+                        <i class="fa-solid fa-house me-1"></i>{{ t('posGrid.allProducts') }}
+                    </button>
+                    @for (c of path(); track c.id; let i = $index) {
+                    <i class="fa-solid fa-chevron-right text-gray-300 text-[10px] rtl:rotate-180"></i>
+                    <button type="button" (click)="goTo(i)" class="px-2! py-0.5! min-h-0! text-sm! rounded-md hover:bg-gray-100"
+                        [class.font-bold]="i === path().length - 1" [class.text-green-700]="i === path().length - 1 && pickedId() === null">{{ c.name }}</button>
+                    }
+                    <span class="ms-auto text-xs text-gray-400">{{ t('posGrid.productsCount', { count: products().length }) }}</span>
+                </div>
+                @if (visibleCategories().length > 0) {
+                <div class="px-2 py-2 flex gap-2 overflow-x-auto [scrollbar-width:thin]">
+                    @for (c of visibleCategories(); track c.id) {
+                    @let on = isPicked(c);
+                    <button type="button" (click)="pickCategory(c)"
+                        class="touch-big shrink-0 inline-flex items-center gap-2 rounded-full border ps-1! pe-3! py-1! text-sm! transition-colors"
+                        [class]="on ? 'border-green-600 bg-green-600 text-white' : 'border-gray-200 bg-white hover:border-green-400 hover:bg-green-50'">
+                        <span class="w-8 h-8 shrink-0 rounded-full overflow-hidden flex items-center justify-center" [class]="on ? 'bg-white/20' : 'bg-gray-100'">
+                            @if (showImage(imageUrl(c.imageUrl))) {
+                            <img [src]="imageUrl(c.imageUrl)" [alt]="c.name" class="w-full h-full object-cover" loading="lazy" (error)="hideImage(imageUrl(c.imageUrl))">
+                            } @else {
+                            <i class="fa-solid fa-layer-group text-xs" [class.text-gray-400]="!on"></i>
+                            }
+                        </span>
+                        <span class="font-semibold whitespace-nowrap">{{ c.name }}</span>
+                        <span class="text-xs rounded-full px-1.5" [class]="on ? 'bg-white/20' : 'bg-gray-100 text-gray-500'">{{ countByCategory().get(c.id) ?? 0 }}</span>
+                        @if (c.children.length > 0) { <i class="fa-solid fa-chevron-right text-[10px] opacity-60 rtl:rotate-180"></i> }
+                    </button>
+                    }
+                </div>
+                }
+            </div>
+
+            <!-- Product tiles -->
+            <div class="flex-1 min-h-0 overflow-y-auto p-2 bg-gray-50/60">
+                @if (!catalogLoaded()) {
+                <div class="p-10 text-center text-gray-400"><i class="fa-solid fa-spinner fa-spin text-2xl"></i></div>
+                } @else {
+                <div class="grid grid-cols-[repeat(auto-fill,minmax(9.5rem,1fr))] gap-2">
+                    @for (item of products(); track item.unitBarcode) {
+                    @let available = availableToAdd(item.productId, item.unitFactor);
+                    @let blocked = stockLoaded() && available < 1;
+                    @let qtyInCart = inCart(item);
+                    <button type="button" (click)="addTile(item)" [disabled]="blocked"
+                        class="group relative p-0! flex flex-col text-start rounded-xl border bg-white overflow-hidden transition-all hover:shadow-md hover:border-green-500 active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:shadow-none disabled:active:scale-100"
+                        [class.border-green-600]="qtyInCart > 0" [class.ring-2]="qtyInCart > 0" [class.ring-green-600]="qtyInCart > 0">
+                        <!-- The picture across the top (or the first letter of the name on the category's colour), with the
+                             price, the badges and the stock on it; the name below -->
+                        <div class="relative h-36 shrink-0 overflow-hidden" [style.background-color]="tileColor(item)">
+                            @if (showImage(imageUrl(item.imageCover))) {
+                            <!-- the whole picture, never cropped; a blurred, enlarged copy of it fills the rest of the frame -->
+                            <img [src]="imageUrl(item.imageCover)" alt="" aria-hidden="true" loading="lazy"
+                                class="absolute inset-0 w-full h-full object-cover scale-125 blur-xl opacity-70 pointer-events-none">
+                            <img [src]="imageUrl(item.imageCover)" [alt]="productName(item)" class="relative w-full h-full object-contain" loading="lazy"
+                                (error)="hideImage(imageUrl(item.imageCover))">
+                            } @else {
+                            <span class="w-full h-full flex items-center justify-center text-4xl font-extrabold text-black/25">{{ initialOf(item) }}</span>
+                            }
+                            <div class="absolute top-1.5 start-1.5 end-10 flex flex-wrap items-start gap-1">
+                                @if (offerFor(item.productId, item.unitFactor, item.isWeighed, item.priceSource); as offer) {
+                                <span class="max-w-full truncate rounded-full bg-purple-600 text-white text-[11px] font-semibold px-2 py-0.5 shadow"
+                                    [title]="offerRule(offer)"><i class="fa-solid fa-gift me-1"></i>{{ offerLabel(offer) }}</span>
+                                }
+                                @if (multiUnit().has(item.productId) || item.unitFactor !== 1) {
+                                <span class="max-w-full truncate rounded-full bg-black/60 text-white text-[11px] font-semibold px-2 py-0.5">{{ unitName(item) }}@if (item.unitFactor !== 1) { × {{ item.unitFactor | number:'1.0-3' }} }</span>
+                                }
+                            </div>
+                            @if (qtyInCart > 0) {
+                            <span class="absolute top-1.5 end-1.5 min-w-7 h-7 px-1.5 rounded-full bg-green-600 text-white text-sm font-bold flex items-center justify-center shadow">{{ qtyInCart }}</span>
+                            }
+                            @if (stockLoaded()) {
+                            <span class="absolute bottom-1.5 start-1.5 text-[10px] font-semibold rounded-full px-1.5 py-0.5 shadow" [class]="available > 0 ? 'bg-emerald-50 text-emerald-700' : 'bg-red-50 text-red-600'">
+                                {{ available > 0 ? (available | number:'1.0-0') : t('posGrid.outOfStock') }}
+                            </span>
+                            }
+                            <span class="absolute bottom-1.5 end-1.5 rounded-full px-2 py-0.5 font-mono leading-tight shadow text-end"
+                                [class]="item.priceSource === 'S' ? 'bg-red-600 text-white' : 'bg-white text-gray-900'">
+                                @if (item.regularPrice != null && item.regularPrice > item.unitSell) {
+                                <span class="block text-[10px] line-through opacity-70">{{ item.regularPrice | price }}</span>
+                                }
+                                <span class="font-extrabold">{{ item.unitSell | price }}</span>
+                            </span>
+                        </div>
+                        <div class="h-11 shrink-0 px-2 flex items-center">
+                            <div class="text-sm font-semibold leading-tight line-clamp-2">{{ productName(item) }}</div>
+                        </div>
+                    </button>
+                    } @empty {
+                    <div class="col-span-full p-10 text-center text-gray-400 text-sm">
+                        <i class="fa-solid fa-box-open text-4xl text-gray-200 mb-2 block"></i>{{ t('posGrid.noProducts') }}
+                    </div>
+                    }
+                </div>
+                }
+            </div>
+        </section>
+
+        <!-- ================= Order: the cart in the order panel ================= -->
+        <app-pos-checkout [pos]="this" class="block min-h-0 lg:h-full">
+            <div class="sticky top-0 z-10 px-3 py-2 bg-white border-b flex items-center gap-2">
+                <h2 class="font-bold">{{ t('pos.orderDetails') }}</h2>
+                <span class="text-xs font-semibold text-green-700 bg-green-50 px-2 py-0.5 rounded-full">{{ t('pos.itemsCount', { count: totalItems() }) }}</span>
+            </div>
+            <ul class="divide-y divide-gray-100">
+                @for (item of cartItems(); track lineKey(item)) {
+                <li class="px-3 py-2 text-sm">
+                    <div class="flex items-start gap-2">
+                        <div class="flex-1 min-w-0">
+                            <div class="font-semibold leading-tight">{{ item.name }}</div>
+                            <div class="text-xs text-gray-500">
+                                @if (priceBefore(item); as before) { <span class="line-through text-gray-400 font-mono">{{ before | price }}</span> }
+                                <span class="font-mono" [class.text-red-600]="isSpecial(item)" [class.font-semibold]="isSpecial(item)">{{ item.price | price }}</span>
+                                @if (isSpecial(item)) { <span class="text-red-600">({{ t('pos.specialPrice') }})</span> }
+                                · {{ t('pos.stock') }}
+                                <span [class.text-red-500]="item.qty > onHandInUnit(item)">{{ onHandInUnit(item) | number:'1.0-0' }}</span>
+                            </div>
+                            @if (offerName(item); as offer) {
+                            <div class="text-xs text-purple-700"><i class="fa-solid fa-gift me-1"></i>{{ offer }}</div>
+                            }
+                        </div>
+                        <div class="text-end whitespace-nowrap">
+                            @if (lineDiscount(item) > 0 || offerDiscount(item) > 0) {
+                            <div class="text-xs text-gray-400 line-through font-mono">{{ lineGross(item) | price }}</div>
+                            }
+                            <div class="font-bold font-mono">{{ lineNet(item) | price }}</div>
+                        </div>
+                    </div>
+                    <div class="mt-1.5 flex items-center gap-2">
+                        @if (item.isWeighed) {
+                        <span class="font-semibold font-mono" dir="ltr">{{ item.qty | number:'1.3-3' }} {{ t('pos.kg') }}</span>
+                        <button type="button" (click)="changeWeight(item)" [disabled]="!!lastOrderId()" [title]="t('pos.changeWeight')"
+                            class="touch-big p-0! w-8 h-8 rounded-lg border hover:bg-gray-100 text-gray-500 disabled:opacity-30"><i class="fa-solid fa-scale-balanced"></i></button>
+                        } @else {
+                        <div class="flex items-stretch rounded-lg border overflow-hidden bg-white">
+                            <button type="button" (click)="updateQuantity(item, -1)" [disabled]="item.qty <= 1 || !!lastOrderId()"
+                                class="touch-big p-0! w-8 h-8 hover:bg-gray-100 text-gray-600 disabled:opacity-30"><i class="fa-solid fa-minus text-xs"></i></button>
+                            <button type="button" (click)="editQuantity(item)" [disabled]="!!lastOrderId()" [title]="t('pos.touch.typeQuantity')"
+                                class="touch-big min-w-10 px-1! border-x font-bold text-sm! hover:bg-green-50">{{ item.qty }}</button>
+                            <button type="button" (click)="updateQuantity(item, 1)" [disabled]="!canAddOne(item.id, item.factor) || !!lastOrderId()"
+                                class="touch-big p-0! w-8 h-8 hover:bg-gray-100 text-gray-600 disabled:opacity-30"><i class="fa-solid fa-plus text-xs"></i></button>
+                        </div>
+                        }
+                        <input type="text" appTouch="discount" dir="ltr" inputmode="decimal" [placeholder]="t('pos.discountPlaceholder')"
+                            class="w-20 px-2 py-1 text-center text-xs border rounded-md" [disabled]="!!lastOrderId() || isSpecial(item)"
+                            [title]="isSpecial(item) ? t('pos.specialNoDiscountHint') : t('pos.discount')"
+                            [value]="discountText(item.discountPercent, item.discountAmount)"
+                            (change)="setLineDiscount(item, $any($event.target).value)">
+                        @if (lineDiscount(item) > 0) {
+                        <span class="text-xs text-red-600 font-mono">-{{ lineDiscount(item) | price }}</span>
+                        }
+                        <button type="button" (click)="removeItem(item)" [title]="t('common.remove')" [disabled]="!!lastOrderId()"
+                            class="touch-big p-0! ms-auto w-8 h-8 rounded-lg text-gray-400 hover:text-red-600 hover:bg-red-50 disabled:opacity-30"><i class="fa-solid fa-trash-can"></i></button>
+                    </div>
+                </li>
+                } @empty {
+                <li class="px-3 py-10 text-center text-gray-400 text-sm">
+                    <i class="fa-solid fa-hand-pointer text-3xl text-gray-200 mb-2 block"></i>{{ t('posGrid.emptyCart') }}
+                </li>
+                }
+            </ul>
+        </app-pos-checkout>
+    </main>
+</div>
+<app-touch-pad />
+
+@if (showCustomerAccount() && selectedCustomer(); as c) {
+@if (c.customerId) { <app-pos-customer-account [customerId]="c.customerId" (closed)="showCustomerAccount.set(false)" /> }
+}
+</ng-container>

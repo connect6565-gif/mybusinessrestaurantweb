@@ -1,0 +1,19 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "backoffice",
+      "runtimeExecutable": "npx",
+      "runtimeArgs": ["ng", "serve", "mybusinessrestaurantweb", "--port", "4210"],
+      "port": 4210,
+      "autoPort": false
+    },
+    {
+      "name": "shop",
+      "runtimeExecutable": "npx",
+      "runtimeArgs": ["ng", "serve", "shop", "--port", "4310"],
+      "port": 4310,
+      "autoPort": false
+    }
+  ]
+}

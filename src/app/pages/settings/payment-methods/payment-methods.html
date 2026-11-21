@@ -1,0 +1,68 @@
+<ng-container *transloco="let t">
+<div class="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
+    <div class="px-4 py-3 bg-gray-50 border-b border-gray-200 flex items-start justify-between gap-2">
+        <div>
+            <h2 class="font-bold text-gray-700">
+                <i class="fa-solid fa-credit-card text-green-600 me-2"></i>{{ t('settings.paymentMethods.title') }}
+            </h2>
+            <p class="text-xs text-gray-500 mt-1">{{ t('settings.paymentMethods.hint') }}</p>
+        </div>
+        <div class="flex items-center">
+            <button type="button" (click)="add()" class="toolbar-btn" [title]="t('settings.paymentMethods.add')"><i class="fas fa-plus"></i></button>
+            <button type="button" (click)="save()" class="toolbar-btn" [disabled]="isSaving()" [title]="t('common.save')">
+                <i class="fas" [class.fa-save]="!isSaving()" [class.fa-spinner]="isSaving()" [class.fa-spin]="isSaving()"></i>
+            </button>
+        </div>
+    </div>
+    <div class="p-4 overflow-x-auto">
+        <table class="w-full text-sm text-start">
+            <thead class="text-xs text-gray-500 bg-gray-50">
+                <tr>
+                    <th class="p-2 min-w-44 text-start">{{ t('settings.paymentMethods.nameEn') }}</th>
+                    <th class="p-2 min-w-44 text-start">{{ t('settings.paymentMethods.nameAr') }}</th>
+                    <th class="p-2 text-center">{{ t('settings.paymentMethods.atPos') }}</th>
+                    <th class="p-2 w-24">{{ t('settings.paymentMethods.order') }}</th>
+                    <th class="p-2 text-end">{{ t('settings.paymentMethods.used') }}</th>
+                    <th class="p-2 w-10"></th>
+                </tr>
+            </thead>
+            <tbody class="divide-y">
+                @for (m of methods(); track m.paymentMethodId) {
+                <tr [class.text-gray-400]="!m.isPosEnabled">
+                    <td class="p-2">
+                        @if (m.isSystem) {
+                        <span class="font-semibold">{{ m.nameEn }}</span> <span class="text-[10px] rounded px-1.5 bg-gray-100 text-gray-500">{{ t('settings.paymentMethods.builtIn') }}</span>
+                        } @else {
+                        <input type="text" dir="ltr" maxlength="100" class="w-full border rounded-lg px-2 py-1.5" [value]="m.nameEn ?? ''"
+                            [placeholder]="t('settings.paymentMethods.namePlaceholder')" (input)="set(m.paymentMethodId, 'nameEn', $any($event.target).value)">
+                        }
+                    </td>
+                    <td class="p-2">
+                        <input type="text" dir="rtl" maxlength="100" class="w-full border rounded-lg px-2 py-1.5" [value]="m.nameAr ?? ''"
+                            (input)="set(m.paymentMethodId, 'nameAr', $any($event.target).value)">
+                    </td>
+                    <td class="p-2 text-center">
+                        <input type="checkbox" class="w-4 h-4 cursor-pointer" [checked]="m.isPosEnabled" [disabled]="isCod(m)"
+                            [title]="isCod(m) ? t('settings.paymentMethods.codHint') : ''"
+                            (change)="set(m.paymentMethodId, 'isPosEnabled', $any($event.target).checked)">
+                    </td>
+                    <td class="p-2">
+                        <input type="number" dir="ltr" class="w-full border rounded-lg px-2 py-1.5" [value]="m.posSortOrder"
+                            (input)="set(m.paymentMethodId, 'posSortOrder', +$any($event.target).value || 0)">
+                    </td>
+                    <td class="p-2 text-end" dir="ltr">{{ m.paymentMethodId > 0 ? m.used : '' }}</td>
+                    <td class="p-2 text-end">
+                        @if (!m.isSystem && !m.used) {
+                        <button type="button" (click)="remove(m)" class="text-gray-400 hover:text-red-700" [title]="t('common.delete')"><i class="fas fa-trash"></i></button>
+                        }
+                    </td>
+                </tr>
+                } @empty {
+                <tr><td colspan="6" class="p-4 text-center text-gray-400">{{ t('settings.voucherMethods.empty') }}</td></tr>
+                }
+            </tbody>
+        </table>
+        <p class="text-xs text-gray-500 mt-3">{{ t('settings.paymentMethods.rules') }}</p>
+    </div>
+</div>
+</ng-container>

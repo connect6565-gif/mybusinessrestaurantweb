@@ -1,0 +1,7 @@
+<div [dir]="language.dir()">
+  <router-outlet></router-outlet>
+  <!-- The back office's messages (NoticeService) -->
+  <app-notice-host />
+  <!-- Send on WhatsApp (WhatsAppService) -->
+  <app-whatsapp-host />
+</div>

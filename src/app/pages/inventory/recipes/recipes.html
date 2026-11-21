@@ -1,0 +1,76 @@
+<ng-container *transloco="let t">
+<div class="min-h-screen bg-gray-50 p-2 space-y-2">
+
+    <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-3">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+            <div>
+                <h1 class="text-2xl font-bold text-gray-800">{{ t('recipes.title') }}</h1>
+                <p class="text-xs text-gray-500 max-w-3xl">{{ t('recipes.subtitle') }}</p>
+            </div>
+            <div class="flex items-center">
+                <a routerLink="/recipe" class="toolbar-btn" [title]="t('recipes.newRecipe')">
+                    <i class="fas fa-plus"></i>
+                </a>
+                <app-toolbar-back />
+            </div>
+        </div>
+    </div>
+
+    <div class="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
+        <div class="p-3 border-b flex flex-wrap items-center justify-between gap-2">
+            <h2 class="font-bold text-gray-700">{{ t('recipes.list') }}</h2>
+            <div class="relative w-full sm:w-80">
+                <i class="fa-solid fa-magnifying-glass absolute start-3 top-1/2 -translate-y-1/2 text-gray-400 text-xs"></i>
+                <input type="text" [formControl]="listSearch" class="w-full !ps-8 !pe-3 py-1.5 border rounded-lg text-sm" [placeholder]="t('recipes.listSearch')">
+            </div>
+        </div>
+        <div class="overflow-x-auto">
+            <table class="w-full text-sm text-start">
+                <thead class="text-xs font-semibold text-gray-600 uppercase bg-gray-50">
+                    <tr class="border-b">
+                        <th class="px-3 py-2 w-20">{{ t('common.id') }}</th>
+                        <th class="px-3 py-2">{{ t('recipes.finishedProduct') }}</th>
+                        <th class="px-3 py-2">{{ t('lines.unit') }}</th>
+                        <th class="px-3 py-2 text-end">{{ t('recipes.materials') }}</th>
+                        <th class="px-3 py-2 text-end">{{ t('recipes.costPerUnit') }}</th>
+                        <th class="px-3 py-2">{{ t('common.note') }}</th>
+                        <th class="px-3 py-2">{{ t('recipes.changed') }}</th>
+                        <th class="px-3 py-2 text-center w-32">{{ t('common.actions') }}</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @for (r of rows(); track r.productId) {
+                    <tr class="border-b border-gray-100 hover:bg-gray-50" [class.text-gray-400]="!r.isActive">
+                        <td class="px-3 py-2 font-mono">{{ r.productId }}</td>
+                        <td class="px-3 py-2 font-medium">
+                            <a [routerLink]="['/recipe', r.productId]" class="hover:underline hover:text-green-700">{{ r.productName }}</a>
+                            @if (!r.isActive) { <span class="ms-1 text-xs text-gray-400">({{ t('recipes.inactive') }})</span> }
+                        </td>
+                        <td class="px-3 py-2">{{ r.unitName || '—' }}</td>
+                        <td class="px-3 py-2 text-end">{{ r.materials }}</td>
+                        <td class="px-3 py-2 text-end font-mono">{{ r.estimatedCost | price:'cost' }}</td>
+                        <td class="px-3 py-2 text-gray-600">{{ r.recipeNote || '' }}</td>
+                        <td class="px-3 py-2 text-xs text-gray-500 whitespace-nowrap">{{ r.changedAt | date:'dd-MM-yyyy HH:mm' }} {{ r.changedByName || '' }}</td>
+                        <td class="px-3 py-2">
+                            <div class="flex items-center justify-center gap-3 whitespace-nowrap">
+                                <a [routerLink]="['/recipe', r.productId]" class="text-blue-700 hover:text-blue-900" [title]="t('common.edit')">
+                                    <i class="fa fa-edit"></i></a>
+                                @if (r.isActive) {
+                                <a routerLink="/production/new" [queryParams]="{ productId: r.productId }" class="text-gray-500 hover:text-green-700" [title]="t('recipes.produce')">
+                                    <i class="fa-solid fa-industry"></i></a>
+                                }
+                                <button type="button" (click)="remove(r)" class="text-gray-500 hover:text-red-600" [title]="t('common.delete')">
+                                    <i class="fa fa-trash"></i></button>
+                            </div>
+                        </td>
+                    </tr>
+                    } @empty {
+                    <tr><td colspan="8" class="px-3 py-6 text-center text-gray-400">{{ listLoading() ? t('common.loading') : (listSearch.value ? t('common.noResults') : t('recipes.none')) }}</td></tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+        <app-pager [total]="recipes().length" [(page)]="page" [(pageSize)]="pageSize" />
+    </div>
+</div>
+</ng-container>

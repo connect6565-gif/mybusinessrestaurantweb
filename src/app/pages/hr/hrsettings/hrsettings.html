@@ -1,0 +1,48 @@
+<ng-container *transloco="let t">
+<div class="min-h-screen bg-gray-50 p-2 space-y-2">
+    <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-3">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+            <div>
+                <h1 class="text-2xl font-bold text-gray-800">{{ t('hr.settings.title') }}</h1>
+                <p class="text-xs text-gray-500 max-w-3xl">{{ t('hr.settings.subtitle') }}</p>
+            </div>
+            <div class="flex items-center">
+                <button type="button" (click)="save()" class="toolbar-btn" [disabled]="!settings() || isSaving()" [title]="t('common.save')"><i class="fas fa-save"></i></button>
+                <app-toolbar-back />
+            </div>
+        </div>
+    </div>
+
+    @if (settings(); as s) {
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-2 max-w-6xl">
+        <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-4 space-y-3 text-sm">
+            <h2 class="font-bold text-gray-700 uppercase text-sm tracking-wider">{{ t('hr.settings.rules') }}</h2>
+            <label class="flex items-center gap-2"><span class="w-56 shrink-0 font-semibold text-gray-700">{{ t('hr.settings.daysPerMonth') }}</span>
+                <input type="number" min="20" max="31" step="1" class="w-28 border rounded-lg !px-3 py-2 text-end font-mono" [value]="s.daysPerMonth" (input)="patch({ daysPerMonth: +$any($event.target).value })"></label>
+            <p class="text-xs text-gray-500">{{ t('hr.settings.daysPerMonthHint') }}</p>
+            <label class="flex items-center gap-2"><span class="w-56 shrink-0 font-semibold text-gray-700">{{ t('hr.settings.hoursPerDay') }}</span>
+                <input type="number" min="1" max="24" step="0.5" class="w-28 border rounded-lg !px-3 py-2 text-end font-mono" [value]="s.hoursPerDay" (input)="patch({ hoursPerDay: +$any($event.target).value })"></label>
+            <label class="flex items-center gap-2"><span class="w-56 shrink-0 font-semibold text-gray-700">{{ t('hr.settings.overtimeRate') }}</span>
+                <input type="number" min="1" max="5" step="0.05" class="w-28 border rounded-lg !px-3 py-2 text-end font-mono" [value]="s.overtimeRate" (input)="patch({ overtimeRate: +$any($event.target).value })"></label>
+            <p class="text-xs text-gray-500">{{ t('hr.settings.overtimeHint') }}</p>
+        </div>
+
+        <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-4 space-y-3 text-sm">
+            <h2 class="font-bold text-gray-700 uppercase text-sm tracking-wider">{{ t('hr.settings.accounts') }}</h2>
+            @for (key of accountKeys; track key) {
+            <div class="flex items-center gap-2">
+                <span class="w-56 shrink-0 font-semibold text-gray-700">{{ t('hr.settings.' + key) }}</span>
+                <app-search-select class="block w-full" [selected]="$any(s)[key]" (picked)="setAccount(key, $event)"
+                    [options]="accounts() | codeSearchOptions:'accountId':'accountCode':'accountNameEn':'accountNameAr'"
+                    [noneLabel]="'—'" [placeholder]="t('common.select')" [noResultsText]="t('common.noResults')" />
+            </div>
+            }
+            <p class="text-xs text-gray-500">{{ t('hr.settings.accountsHint') }}</p>
+        </div>
+    </div>
+
+    <!-- What an employee is owed at the end of the service (Kuwait Labor Law unless changed) -->
+    <app-hr-eos-plan />
+    }
+</div>
+</ng-container>

@@ -1,0 +1,147 @@
+<ng-container *transloco="let t">
+<div class="min-h-screen bg-gray-50 p-2 space-y-2">
+
+    <!-- Filters -->
+    <form class="bg-white rounded-xl shadow-sm border border-gray-200 p-3" (submit)="$event.preventDefault(); load()">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+            <div>
+                <h1 class="text-2xl font-bold text-gray-800">{{ t('acctPost.title') }}</h1>
+                <p class="text-xs text-gray-500">{{ t('acctPost.subtitle') }}</p>
+            </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-5 gap-3 items-end text-sm">
+            <label class="flex flex-col gap-1">
+                <span class="font-semibold text-gray-700">{{ t('common.dateFrom') }}</span>
+                <app-date-input [value]="dateFrom()" (valueChange)="dateFrom.set($event)" inputClass="w-full px-3" />
+            </label>
+            <label class="flex flex-col gap-1">
+                <span class="font-semibold text-gray-700">{{ t('common.dateTo') }}</span>
+                <app-date-input [value]="dateTo()" (valueChange)="dateTo.set($event)" inputClass="w-full px-3" />
+            </label>
+            <label class="flex flex-col gap-1">
+                <span class="font-semibold text-gray-700">{{ t('common.location') }}</span>
+                <app-search-select class="block min-w-48" [selected]="locationId()" (picked)="locationId.set($event)" [options]="locations() | searchOptions:'locationId':'locationName'" [noneLabel]="t('reports.allLocations')" [placeholder]="t('reports.allLocations')" [noResultsText]="t('common.noResults')" />
+            </label>
+            <div class="flex flex-col gap-1">
+                <span class="font-semibold text-gray-700">{{ t('acctPost.transactionTypes') }}</span>
+                <app-multi-select [options]="typeOptions" labelPrefix="acctPost.types." [selected]="typeList()" (selectedChange)="setTypes($event)"
+                    [allLabel]="t('acctPost.allTypes')" [placeholder]="t('acctPost.noTypes')" />
+            </div>
+            <button type="submit" [disabled]="isLoading()"
+                class="bg-green-600 text-white px-4 py-2 rounded-lg font-semibold hover:bg-green-700 disabled:bg-gray-400">
+                <i class="fas me-1" [class.fa-search]="!isLoading()" [class.fa-spinner]="isLoading()" [class.fa-spin]="isLoading()"></i>
+                {{ t('acctPost.load') }}
+            </button>
+        </div>
+
+    </form>
+
+    @if (loaded()) {
+    <!-- Summary and post -->
+    <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-3 flex flex-wrap items-center justify-between gap-3 text-sm">
+        <div class="flex flex-wrap gap-x-5 gap-y-1">
+            <span>{{ t('acctPost.found', { count: items().length }) }}</span>
+            <span class="font-semibold">{{ t('acctPost.selectedSummary', { count: selectedItems().length, total: (selectedTotal() | number:'1.3-3') }) }}</span>
+            @if (problemCount() > 0) {
+            <span class="text-amber-700">{{ t('acctPost.problemCount', { count: problemCount() }) }}</span>
+            }
+            @if (postedCount() > 0) {
+            <span class="text-green-700">{{ t('acctPost.postedCount', { count: postedCount() }) }}</span>
+            }
+            @if (failedCount() > 0) {
+            <span class="text-red-600">{{ t('acctPost.failedCount', { count: failedCount() }) }}</span>
+            }
+        </div>
+        <button type="button" (click)="post()" [disabled]="selectedItems().length === 0 || isPosting()"
+            class="bg-blue-600 text-white px-4 py-2 rounded-lg font-semibold hover:bg-blue-700 disabled:bg-gray-400">
+            <i class="fas me-1" [class.fa-file-invoice-dollar]="!isPosting()" [class.fa-spinner]="isPosting()" [class.fa-spin]="isPosting()"></i>
+            {{ t('acctPost.post') }}
+        </button>
+    </div>
+
+    <!-- Pending transactions -->
+    <div class="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
+        <div class="overflow-x-auto">
+            <table class="w-full text-sm text-start">
+                <thead class="text-xs font-semibold text-gray-600 uppercase bg-gray-50">
+                    <tr class="border-b border-gray-200">
+                        <th class="px-3 py-2 w-8">
+                            <input type="checkbox" class="w-4" [checked]="allReadySelected()" [disabled]="readyItems().length === 0"
+                                (change)="toggleAll($any($event.target).checked)" [title]="t('acctPost.selectAll')">
+                        </th>
+                        <th class="px-3 py-2">{{ t('acctPost.type') }}</th>
+                        <th class="px-3 py-2">{{ t('acctPost.document') }}</th>
+                        <th class="px-3 py-2">{{ t('common.date') }}</th>
+                        <th class="px-3 py-2">{{ t('common.location') }}</th>
+                        <th class="px-3 py-2 text-end">{{ t('acctPost.amount') }}</th>
+                        <th class="px-3 py-2">{{ t('acctPost.status') }}</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @for (item of items(); track key(item)) {
+                    <tr class="border-b border-gray-100" [class.bg-amber-50]="!!item.problem && !result(item)">
+                        <td class="px-3 py-2">
+                            <input type="checkbox" class="w-4" [checked]="selected().has(key(item))" [disabled]="!canSelect(item)"
+                                (change)="toggle(item, $any($event.target).checked)">
+                        </td>
+                        <td class="px-3 py-2 whitespace-nowrap">
+                            {{ t('acctPost.types.' + item.transactionType) }}
+                            @if (item.kind === 'REVERSE') {
+                            <span class="ms-1 text-2xs bg-red-50 text-red-700 border border-red-200 rounded px-1.5 py-0.5">{{ t('acctPost.reversal') }}</span>
+                            }
+                        </td>
+                        <td class="px-3 py-2 font-medium" dir="ltr">{{ item.code || ('#' + item.transactionId) }}</td>
+                        <td class="px-3 py-2 whitespace-nowrap">{{ item.docDate | date:'dd-MM-yyyy' }}</td>
+                        <td class="px-3 py-2">
+                            {{ item.locationName || '—' }}
+                            @if (item.location2Name) { <span class="text-gray-400">→</span> {{ item.location2Name }} }
+                        </td>
+                        <td class="px-3 py-2 text-end font-mono">{{ item.amount | number:'1.3-3' }}</td>
+                        <td class="px-3 py-2 text-xs">
+                            @if (result(item); as r) {
+                                @if (r.success) {
+                                <span class="text-green-700 font-semibold">
+                                    <i class="fas fa-check me-1"></i>
+                                    @if (r.voucherCode) { {{ t('acctPost.postedAs', { code: r.voucherCode }) }} } @else { {{ t('acctPost.nothingToBook') }} }
+                                </span>
+                                } @else {
+                                <span class="text-red-600"><i class="fas fa-times me-1"></i>{{ r.message }}</span>
+                                }
+                            } @else if (item.problem) {
+                                <div class="text-amber-800">
+                                    @if (item.missingAccounts.length > 0) {
+                                    {{ t('acctPost.missingAccounts') }}
+                                    <ul class="list-disc ms-4">
+                                        @for (m of item.missingAccounts; track $index) {
+                                        <li>{{ t('accountingRoles.' + m.roleKey) }} — {{ m.locationName || '—' }}</li>
+                                        }
+                                    </ul>
+                                    @if (canEditLocations()) {
+                                    <a routerLink="/locations" class="text-blue-600 underline">{{ t('acctPost.setAccounts') }}</a>
+                                    }
+                                    } @else {
+                                    {{ item.problem }}
+                                    }
+                                </div>
+                            } @else {
+                                <span class="text-gray-500">{{ t('acctPost.ready') }}</span>
+                            }
+                        </td>
+                    </tr>
+                    } @empty {
+                    <tr>
+                        <td colspan="7" class="px-3 py-10 text-center text-gray-400">{{ t('acctPost.nothingPending') }}</td>
+                    </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+    } @else {
+    <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-10 text-center text-gray-400 text-sm">
+        {{ t('acctPost.pressLoad') }}
+    </div>
+    }
+</div>
+</ng-container>

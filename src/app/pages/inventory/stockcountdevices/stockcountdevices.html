@@ -1,0 +1,94 @@
+<ng-container *transloco="let t">
+<div class="min-h-screen bg-gray-50 p-2 space-y-2">
+    <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-3 flex flex-wrap items-center justify-between gap-3">
+        <div>
+            <h1 class="text-2xl font-bold text-gray-800">{{ t('nav.stockCountDevices') }}</h1>
+            <p class="text-xs text-gray-500">{{ t('stockCount.devices.subtitle') }}</p>
+        </div>
+        <div class="flex gap-2">
+            <button type="button" (click)="openAdd()" class="px-4 py-2 rounded-lg bg-green-600 text-white hover:bg-green-700 text-sm font-semibold"><i class="fa-solid fa-plus me-1"></i>{{ t('stockCount.devices.add') }}</button>
+            <button type="button" (click)="load()" class="px-4 py-2 rounded-lg border hover:bg-gray-50 text-sm"><i class="fa-solid fa-rotate me-1"></i>{{ t('stockCount.refresh') }}</button>
+        </div>
+    </div>
+
+    @if (waiting() > 0) {
+    <div class="bg-amber-50 border border-amber-200 text-amber-800 rounded-lg p-2 text-sm">
+        <i class="fa-solid fa-circle-info me-1"></i>{{ t('stockCount.devices.waiting', { n: waiting() }) }}
+    </div>
+    }
+
+    <div class="bg-white rounded-xl shadow-sm border border-gray-200 overflow-x-auto">
+        <table class="w-full text-sm text-start">
+            <thead class="text-xs font-semibold text-gray-600 uppercase bg-gray-50">
+                <tr class="border-b">
+                    <th class="px-3 py-2 w-14">{{ t('common.id') }}</th>
+                    <th class="px-3 py-2">{{ t('stockCount.devices.name') }}</th>
+                    <th class="px-3 py-2">{{ t('stockCount.devices.key') }}</th>
+                    <th class="px-3 py-2">{{ t('stockCount.devices.model') }}</th>
+                    <th class="px-3 py-2">{{ t('common.location') }}</th>
+                    <th class="px-3 py-2 text-center">{{ t('stockCount.devices.approved') }}</th>
+                    <th class="px-3 py-2">{{ t('common.note') }}</th>
+                    <th class="px-3 py-2">{{ t('stockCount.devices.lastSync') }}</th>
+                    <th class="px-3 py-2 w-20"></th>
+                </tr>
+            </thead>
+            <tbody>
+                @for (d of devices(); track d.deviceId) {
+                <tr class="border-b border-gray-100" [class.bg-amber-50]="!d.isActive && !d.approvedAt">
+                    <td class="px-3 py-2 font-mono text-gray-500">{{ d.deviceId }}</td>
+                    <td class="px-3 py-2"><input type="text" maxlength="100" class="w-40 border-b !px-1" [value]="d.deviceName ?? ''" (input)="setField(d.deviceId, 'deviceName', $any($event.target).value)"></td>
+                    <td class="px-3 py-2 font-mono text-xs" dir="ltr">{{ d.deviceKey }}</td>
+                    <td class="px-3 py-2 text-xs">{{ d.model || '—' }} @if (d.appVersion) { <span class="text-gray-500">· v{{ d.appVersion }}</span> }</td>
+                    <td class="px-3 py-2">
+                        <app-search-select class="block min-w-48" [selected]="d.locationId" (picked)="setField(d.deviceId, 'locationId', $event)" [options]="locations() | searchOptions:'locationId':'locationName'" [noneLabel]="t('stockCount.devices.anyLocation')" [placeholder]="t('stockCount.devices.anyLocation')" [noResultsText]="t('common.noResults')" />
+                    </td>
+                    <td class="px-3 py-2 text-center whitespace-nowrap">
+                        <input type="checkbox" class="w-4 align-middle" [checked]="d.isActive" (change)="setField(d.deviceId, 'isActive', $any($event.target).checked)">
+                        @if (!d.isActive && !d.approvedAt) {
+                        <button type="button" (click)="approve(d)" class="ms-2 align-middle text-xs font-semibold rounded-full bg-green-600 text-white px-2.5 py-0.5 hover:bg-green-700">{{ t('stockCount.devices.approve') }}</button>
+                        } @else if (!d.isActive) {
+                        <span class="ms-1 align-middle text-[11px] text-red-600">{{ t('stockCount.devices.blocked') }}</span>
+                        }
+                    </td>
+                    <td class="px-3 py-2"><input type="text" maxlength="300" class="w-40 border-b !px-1" [value]="d.notes ?? ''" (input)="setField(d.deviceId, 'notes', $any($event.target).value)"></td>
+                    <td class="px-3 py-2 text-xs">{{ d.lastSyncAt ? (d.lastSyncAt | date:'dd-MM-yyyy HH:mm') : '—' }} @if (d.lastUserName) { <span class="text-gray-500">· {{ d.lastUserName }}</span> }</td>
+                    <td class="px-3 py-2 whitespace-nowrap">
+                        <button type="button" (click)="save(d)" class="text-gray-500 hover:text-green-700 px-1" [title]="t('common.save')"><i class="fas fa-save"></i></button>
+                        <button type="button" (click)="remove(d)" class="text-gray-500 hover:text-red-600 px-1" [title]="t('common.delete')"><i class="fas fa-trash"></i></button>
+                    </td>
+                </tr>
+                } @empty {
+                <tr><td colspan="9" class="px-3 py-4 text-center text-gray-400">{{ loading() ? t('common.loading') : t('stockCount.devices.none') }}</td></tr>
+                }
+            </tbody>
+        </table>
+    </div>
+    <p class="text-xs text-gray-500 px-1">{{ t('stockCount.devices.howTo') }}</p>
+</div>
+
+<!-- Add a PDA by its device id -->
+@if (form(); as f) {
+<div class="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4" (click)="form.set(null)">
+    <div class="bg-white rounded-xl shadow-xl w-full max-w-lg p-4 space-y-3 text-sm" (click)="$event.stopPropagation()">
+        <div class="flex items-center justify-between">
+            <h2 class="text-lg font-bold text-gray-800"><i class="fa-solid fa-mobile-screen me-2 text-gray-500"></i>{{ t('stockCount.devices.add') }}</h2>
+            <button type="button" (click)="form.set(null)" class="text-gray-400 hover:text-gray-700" [title]="t('common.close')"><i class="fa-solid fa-xmark text-lg"></i></button>
+        </div>
+        <label class="flex flex-col gap-1"><span class="font-semibold text-gray-700">{{ t('stockCount.devices.key') }}</span>
+            <input type="text" dir="ltr" maxlength="100" class="border rounded-lg px-3 py-2 font-mono" placeholder="PDA-xxxxxxxx-xxxx-..." [value]="f.deviceKey" (input)="patchForm({ deviceKey: $any($event.target).value })">
+            <span class="text-[11px] text-gray-500">{{ t('stockCount.devices.keyHint') }}</span></label>
+        <label class="flex flex-col gap-1"><span class="font-semibold text-gray-700">{{ t('stockCount.devices.name') }}</span>
+            <input type="text" maxlength="100" class="border rounded-lg px-3 py-2" [placeholder]="t('stockCount.devices.nameHint')" [value]="f.deviceName ?? ''" (input)="patchForm({ deviceName: $any($event.target).value })"></label>
+        <label class="flex flex-col gap-1"><span class="font-semibold text-gray-700">{{ t('common.location') }}</span>
+            <app-search-select class="block" [selected]="f.locationId" (picked)="patchForm({ locationId: $event })" [options]="locations() | searchOptions:'locationId':'locationName'" [noneLabel]="t('stockCount.devices.anyLocation')" [placeholder]="t('stockCount.devices.anyLocation')" [noResultsText]="t('common.noResults')" /></label>
+        <label class="flex flex-col gap-1"><span class="font-semibold text-gray-700">{{ t('common.note') }}</span>
+            <input type="text" maxlength="300" class="border rounded-lg px-3 py-2" [value]="f.notes ?? ''" (input)="patchForm({ notes: $any($event.target).value })"></label>
+        <label class="flex items-center gap-2"><input type="checkbox" class="w-4" [checked]="f.isActive" (change)="patchForm({ isActive: $any($event.target).checked })">{{ t('stockCount.devices.approvedNow') }}</label>
+        <div class="flex justify-end gap-2 pt-1">
+            <button type="button" (click)="form.set(null)" class="px-4 py-2 rounded-lg border hover:bg-gray-50">{{ t('common.cancel') }}</button>
+            <button type="button" (click)="add()" [disabled]="busy()" class="px-4 py-2 rounded-lg bg-green-600 text-white font-semibold hover:bg-green-700"><i class="fas fa-plus me-1"></i>{{ t('common.add') }}</button>
+        </div>
+    </div>
+</div>
+}
+</ng-container>

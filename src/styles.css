@@ -1,0 +1,453 @@
+/* You can add global styles to this file, and also import other style files */
+
+@import "tailwindcss";
+@import "flowbite/src/themes/default";
+@plugin "flowbite/plugin";
+@source "../node_modules/flowbite";
+@import 'ngx-toastr/toastr';
+
+/* DevelopX brand colours (the same as developx.io): indigo with a cyan accent. Tailwind's green (the old MyBusiness brand)
+   and blue scales are the indigo scale here, so every green-* / blue-* class and Flowbite's brand colours take the
+   DevelopX indigo. Green that means success (posted, active, paid) uses emerald. */
+@theme {
+    --color-blue-50: #eef2ff;
+    --color-blue-100: #e0e7ff;
+    --color-blue-200: #c7d2fe;
+    --color-blue-300: #a5b4fc;
+    --color-blue-400: #818cf8;
+    --color-blue-500: #6366f1;
+    --color-blue-600: #4f46e5;
+    --color-blue-700: #4338ca;
+    --color-blue-800: #3730a3;
+    --color-blue-900: #312e81;
+    --color-blue-950: #1e1b4b;
+    --color-green-50: #eef2ff;
+    --color-green-100: #e0e7ff;
+    --color-green-200: #c7d2fe;
+    --color-green-300: #a5b4fc;
+    --color-green-400: #818cf8;
+    --color-green-500: #6366f1;
+    --color-green-600: #4f46e5;
+    --color-green-700: #4338ca;
+    --color-green-800: #3730a3;
+    --color-green-900: #312e81;
+    --color-green-950: #1e1b4b;
+}
+
+/* Arabic UI: a font with proper Arabic glyphs (the Latin text keeps Roboto's look via fallback) */
+html[lang="ar"] body {
+    font-family: 'Cairo', 'Roboto', ui-sans-serif, system-ui, sans-serif;
+}
+
+/* Icons that point "forward/back" (arrows, chevrons) are mirrored in RTL. Add .flip-rtl to them. */
+[dir="rtl"] .flip-rtl {
+    transform: scaleX(-1);
+}
+
+.btn-main {
+    @apply px-4 py-2 bg-green-600 text-white rounded-md hover:bg-indigo-700;
+}
+
+.toolbar-btn {
+    display: inline-flex;
+    /* ensures text is centered */
+    align-items: center;
+    /* vertical centering */
+    justify-content: center;
+    /* horizontal centering */
+    width: 50px;
+    /* fixed width */
+    height: 40px;
+    /* fixed height */
+    padding: 0;
+    /* remove default padding */
+    margin: 0 4px;
+    /* spacing between buttons */
+    font-size: 14px;
+    text-decoration: none;
+    /* remove underline for <a> */
+    color: white;
+    background-color: #4f46e5;
+    border: none;
+    border-radius: 4px;
+    cursor: pointer;
+    box-sizing: border-box;
+    /* ensures width/height include borders */
+}
+
+.toolbar-btn:hover {
+    background-color: #4338ca;
+}
+
+.toolbar-btn:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+}
+
+.toolbar-btn:disabled:hover {
+    background-color: #4f46e5;
+}
+
+.cart-icon {
+    position: relative;
+    display: inline-block;
+    font-size: 24px;
+}
+
+.cart-count {
+    position: absolute;
+    top: -8px;
+    right: -10px;
+
+    background: red;
+    color: white;
+
+    border-radius: 50%;
+    min-width: 18px;
+    height: 18px;
+
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    font-size: 12px;
+    font-weight: bold;
+
+    padding: 2px;
+}
+
+input {
+    border: 1px solid #b5b5b5;
+    border-radius: 6px;
+    background: #fff;
+
+    box-shadow:
+        inset 0 1px 3px rgba(0, 0, 0, .12),
+        0 2px 4px rgba(255, 255, 255, .9);
+
+    transition: .15s;
+}
+
+
+
+input:focus {
+    border-color: #6366f1;
+
+    box-shadow:
+        inset 0 1px 3px rgba(0, 0, 0, .15),
+        0 0 0 3px rgba(74, 144, 226, .15);
+}
+
+select {
+
+    width: 100%;
+    padding: 10px 15px;
+    border: 1px solid #ccc;
+    border-radius: 8px;
+    background: linear-gradient(to bottom, #ffffff, #f3f3f3);
+
+    box-shadow:
+        0 3px 6px rgba(0, 0, 0, 0.15),
+        inset 0 1px 0 rgba(255, 255, 255, 0.9);
+
+    transition: all 0.2s ease;
+
+    appearance: none;
+    -webkit-appearance: none;
+    -moz-appearance: none;
+
+    background-image:
+        linear-gradient(45deg, transparent 50%, #666 50%),
+        linear-gradient(135deg, #666 50%, transparent 50%);
+    background-position:
+        calc(100% - 20px) calc(50% - 3px),
+        calc(100% - 15px) calc(50% - 3px);
+    background-size: 5px 5px;
+    background-repeat: no-repeat;
+}
+
+/* RTL: the dropdown arrow moves to the left, where the text ends */
+[dir="rtl"] select {
+    background-position:
+        10px calc(50% - 3px),
+        15px calc(50% - 3px);
+}
+
+select:focus {
+    outline: none;
+    border-color: #a5b4fc;
+
+    box-shadow:
+        0 5px 12px rgba(0, 0, 0, 0.2),
+        inset 0 1px 0 rgba(255, 255, 255, 0.9);
+
+    transform: translateY(-1px);
+}
+
+label {
+    font-size: 12px;
+    font-weight: 500;
+    margin-bottom: 2px;
+}
+
+/* Number boxes line up with the language: right in Arabic, left in English. Their own dir="ltr" (which keeps
+   the digits, the decimal point and the minus sign in order) or a text-end class would otherwise put them on the
+   same side in both languages. Unlayered, so it wins over the Tailwind utilities. */
+html[dir="rtl"] input[type="number"] {
+    text-align: right;
+}
+
+html[dir="ltr"] input[type="number"] {
+    text-align: left;
+}
+
+/* Inputs, Selects, Textareas */
+input,
+select,
+textarea {
+    font-size: 12px;
+    height: 30px;
+    padding: 3px 8px;
+}
+
+button,
+.btn {
+    font-size: 12px;
+    padding: 4px 10px;
+    min-height: 30px;
+}
+
+/* Navbar menu buttons (Products, Purchasing ...). A class, because the button rule above wins over Tailwind's px-*.
+   The menus show from xl (1280px); up to 2xl they sit closer together so all of them fit beside the icons. */
+.nav-menu-btn {
+    padding-inline: 10px;
+}
+
+@media (max-width: 1535.98px) {
+    .nav-menu-btn {
+        padding-inline: 5px;
+    }
+}
+
+/* Navbar language picker: compact pill instead of the full-width form select */
+select.lang-select {
+    width: auto;
+    height: 32px;
+    padding-block: 0;
+    padding-inline: 2rem 1.75rem;
+    border-radius: 9999px;
+    font-size: 13px;
+    font-weight: 600;
+    box-shadow: none;
+    cursor: pointer;
+}
+
+/* Tables */
+table {
+    font-size: 12px;
+}
+
+table th,
+table td {
+    padding: 4px 6px;
+}
+/* ---- Printing report pages (Stock on Hand, Product Ledger) ----
+   .no-print   : on screen only (filters, buttons)
+   .print-only : on paper only (report header) */
+.print-only {
+    display: none;
+}
+
+@media print {
+    @page {
+        size: A4;
+        margin: 12mm;
+    }
+    /* A wide report (many columns) prints across the page: <div class="print-report print-landscape"> */
+    @page landscape {
+        size: A4 landscape;
+        margin: 10mm;
+    }
+
+    .print-landscape {
+        page: landscape;
+    }
+
+    app-navbar,
+    app-footer,
+    .no-print {
+        display: none !important;
+    }
+
+    .print-only {
+        display: block !important;
+    }
+
+    html,
+    body {
+        background: #fff !important;
+    }
+
+    /* Flatten the screen styling so everything fits on the page */
+    .print-report,
+    .print-report * {
+        box-shadow: none !important;
+        position: static !important;
+        overflow: visible !important;
+        max-height: none !important;
+        min-height: 0 !important;
+    }
+
+    .print-report {
+        background: #fff !important;
+        padding: 0 !important;
+        font-size: 11px;
+    }
+
+    .print-report table {
+        font-size: 10px;
+    }
+
+    .print-report thead {
+        display: table-header-group; /* repeat column headers on every page */
+    }
+
+    .print-report tr,
+    .print-report .print-keep {
+        break-inside: avoid;
+    }
+
+    .print-report a {
+        color: inherit !important;
+        text-decoration: none !important;
+    }
+}
+
+/* Messages of NoticeService (shared/components/notice-host) */
+@keyframes notice-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes notice-pop { from { opacity: 0; transform: translateY(8px) scale(.97); } to { opacity: 1; transform: none; } }
+.notice-fade { animation: notice-fade .12s ease-out; }
+.notice-pop { animation: notice-pop .16s ease-out; }
+
+/* ---- POS touch mode (shared/components/touch): the on-screen pad and bigger targets ---- */
+.touch-key {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 0.6rem;
+    background-color: #f9fafb;
+    color: #111827;
+    box-shadow: 0 1px 0 rgba(0, 0, 0, 0.25);
+    touch-action: manipulation;
+    transition: background-color 0.1s;
+}
+.touch-key:active { background-color: #e0e7ff; }
+.pos-touch button, .pos-touch input, .pos-touch select { touch-action: manipulation; }
+.pos-touch input:not([type=checkbox]):not([type=radio]), .pos-touch select { min-height: 2.75rem; font-size: 1rem; }
+.pos-touch .touch-big { min-height: 3rem; min-width: 3rem; font-size: 1.15rem; }
+/* POS (both designs): the small actions under Pay, the square icon buttons of the toolbars, the key hints.
+   Unlayered like the button / input rules above, which they override. */
+.pos-action {
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.125rem;
+    padding: 0.4rem 0.25rem; border: 1px solid #e5e7eb; border-radius: 0.6rem; background: #fff;
+    font-size: 0.75rem; font-weight: 600; color: #374151; transition: background-color 0.15s;
+}
+.pos-action:hover:not(:disabled) { background: #f3f4f6; }
+.pos-action:disabled { opacity: 0.4; cursor: not-allowed; }
+.pos-action i { font-size: 1rem; }
+.pos-action kbd { font-family: ui-monospace, monospace; font-size: 10px; font-weight: 400; color: #9ca3af; line-height: 1; }
+.pos-icon-btn {
+    display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;
+    width: 2.5rem; height: 2.5rem; border: 1px solid #e5e7eb; border-radius: 0.6rem; background: #fff; color: #4b5563;
+    transition: background-color 0.15s, color 0.15s;
+}
+.pos-icon-btn:hover { background: #f3f4f6; color: #111827; }
+.pos-icon-btn.on { background: #4f46e5; border-color: #4f46e5; color: #fff; }
+.pos-touch .pos-icon-btn { width: 3rem; height: 3rem; }
+.pos-kbd {
+    display: inline-block; min-width: 1.5rem; padding: 0.05rem 0.3rem; border: 1px solid #e5e7eb; border-bottom-width: 2px;
+    border-radius: 0.3rem; background: #fff; font-family: ui-monospace, monospace; font-size: 10px; color: #6b7280; text-align: center;
+}
+
+/* ---- Phones and small tablets (below md): every page fits the screen width ----
+   Unlayered, so these win over the Tailwind utilities on the pages. */
+
+/* At any window width: the toolbar row, and the header row holding the title and the toolbar, wrap onto
+   a second line when there is not enough room, instead of running off the screen */
+:is(div, form, header, section):has(> .toolbar-btn, > app-toolbar-back, > * > .toolbar-btn, > * > app-toolbar-back) {
+    flex-wrap: wrap;
+    row-gap: 0.5rem;
+}
+
+@media (max-width: 767.98px) {
+
+    /* A field never pushes its row wider than the screen (fixed w-64/w-72 boxes shrink to fit) */
+    input:not([type=checkbox]):not([type=radio]),
+    select,
+    textarea {
+        max-width: 100%;
+        min-width: 0;
+    }
+
+    /* Toolbar: smaller buttons that wrap onto a second line instead of running off the screen */
+    .toolbar-btn {
+        width: 40px;
+        height: 36px;
+        margin: 2px;
+    }
+
+    /* Page titles: a size that leaves room for the toolbar */
+    h1.text-2xl, h2.text-2xl, h1.text-3xl, h2.text-3xl {
+        font-size: 1.25rem;
+        line-height: 1.75rem;
+    }
+
+    h2.text-2xl.mb-6 {
+        margin-bottom: 0.5rem;
+    }
+
+    /* "Label | field" rows: a narrower label column so the field keeps most of the width */
+    .flex > label:is(.w-32, .w-36, .w-40, .w-44, .w-48) {
+        width: 7rem;
+    }
+
+    /* Roomy page and card padding is reduced */
+    :is(div, form, section).p-6,
+    :is(div, form, section).p-8 {
+        padding: 0.75rem;
+    }
+
+    /* A table that is not already in a scroll box scrolls on its own instead of widening the page */
+    :not(.overflow-x-auto):not(.overflow-auto):not(.overflow-x-scroll):not(.overflow-scroll) > table {
+        display: block;
+        max-width: 100%;
+        overflow-x: auto;
+    }
+
+    /* A scroll box never grows to its content's width (a wide table would stretch its card past the screen) */
+    .overflow-x-auto, .overflow-auto, .overflow-x-scroll, .overflow-scroll {
+        max-width: 100%;
+    }
+
+    /* Images and media never overflow their box */
+    img, video, canvas, iframe {
+        max-width: 100%;
+    }
+}
+
+/* One-column form grids: a span written for the desktop grid (col-span-2 …) would add phantom columns */
+@media (max-width: 639.98px) {
+    .grid-cols-1 > [class*="col-span-"] {
+        grid-column: 1 / -1;
+    }
+}
+
+@media (min-width: 640px) and (max-width: 767.98px) {
+    .grid-cols-1:not([class*="sm:grid-cols-"]) > [class*="col-span-"] {
+        grid-column: 1 / -1;
+    }
+}
+
+/* A row that scrolls sideways without showing its scrollbar (the shop's category bar) */
+.no-scrollbar { scrollbar-width: none; }
+.no-scrollbar::-webkit-scrollbar { display: none; }

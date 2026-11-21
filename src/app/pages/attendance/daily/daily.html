@@ -1,0 +1,157 @@
+<ng-container *transloco="let t">
+<div class="min-h-screen bg-gray-50 p-2 space-y-2">
+
+    <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-3 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+            <div>
+                <h1 class="text-2xl font-bold text-gray-800">{{ t('attendance.daily.title') }}
+                    @if (isDirty()) { <span class="ms-2 align-middle text-xs font-semibold text-blue-700 bg-blue-50 border border-blue-200 rounded px-2 py-0.5">{{ t('recipes.unsaved') }}</span> }
+                </h1>
+                <p class="text-xs text-gray-500 max-w-3xl">{{ t('attendance.daily.subtitle') }}</p>
+            </div>
+            @if (tab() === 'sheet') {
+            <div class="flex justify-end">
+                <button type="button" (click)="save()" class="toolbar-btn" [disabled]="isSaving() || !isDirty()" [title]="t('common.save')"><i class="fas fa-save"></i></button>
+                <button type="button" (click)="allPresent()" class="toolbar-btn" [title]="t('hr.attendance.allPresent')"><i class="fa-solid fa-user-check"></i></button>
+                <button type="button" (click)="processDay()" class="toolbar-btn" [disabled]="isSaving() || isFuture()" [title]="t('attendance.daily.processDay')"><i class="fa-solid fa-gears"></i></button>
+                <a routerLink="/attendance/process" class="toolbar-btn" [title]="t('attendance.process.title')"><i class="fa-solid fa-calendar-check"></i></a>
+                <app-toolbar-back />
+            </div>
+            }
+        </div>
+        <nav class="flex gap-2">
+            <button type="button" (click)="tab.set('sheet')" class="px-3 py-1.5 rounded-lg border text-sm font-semibold"
+                [class.bg-green-600]="tab() === 'sheet'" [class.text-white]="tab() === 'sheet'">{{ t('hr.attendance.sheet') }}</button>
+            <button type="button" (click)="tab.set('summary'); loadSummary()" class="px-3 py-1.5 rounded-lg border text-sm font-semibold"
+                [class.bg-green-600]="tab() === 'summary'" [class.text-white]="tab() === 'summary'">{{ t('hr.attendance.summary') }}</button>
+        </nav>
+    </div>
+
+    @if (tab() === 'sheet') {
+    <div class="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
+        <div class="p-3 border-b flex flex-wrap items-end gap-3 text-sm">
+            <div class="flex flex-col gap-1">
+                <span class="text-gray-600">{{ t('common.date') }}</span>
+                <div class="flex items-center gap-1">
+                    <button type="button" (click)="shiftDay(-1)" class="px-2 py-1.5 border rounded-lg hover:bg-gray-50" [title]="t('hr.attendance.previousDay')"><i class="fa-solid fa-chevron-left rtl:rotate-180"></i></button>
+                    <app-date-input inputClass="border rounded-lg !px-2 py-1.5" [value]="workDate()" (valueChange)="change(() => workDate.set($event))" />
+                    <button type="button" (click)="shiftDay(1)" class="px-2 py-1.5 border rounded-lg hover:bg-gray-50" [title]="t('hr.attendance.nextDay')"><i class="fa-solid fa-chevron-right rtl:rotate-180"></i></button>
+                </div>
+            </div>
+            <label class="flex flex-col gap-1"><span class="text-gray-600">{{ t('hr.department') }}</span>
+                <select class="border rounded-lg px-2 py-1.5" (change)="change(() => departmentId.set(+$any($event.target).value || null))">
+                    <option value="">{{ t('common.all') }}</option>
+                    @for (d of departments(); track d.id) { <option [value]="d.id" [selected]="d.id === departmentId()">{{ d.name }}</option> }
+                </select></label>
+            <label class="flex flex-col gap-1"><span class="text-gray-600">{{ t('common.location') }}</span>
+                <app-search-select class="block min-w-48" [selected]="locationId()" (picked)="change(() => locationId.set($event))"
+                    [options]="locations() | searchOptions:'locationId':'locationName'" [noneLabel]="t('common.all')" [placeholder]="t('common.all')" [noResultsText]="t('common.noResults')" /></label>
+            <div class="ms-auto flex flex-wrap gap-2 text-xs">
+                @for (s of statuses; track s) {
+                <span class="rounded px-2 py-1 border" [class]="statusClass(s, true)">{{ t('hr.attendanceStatus.' + s) }}: {{ counts()[s] }}</span>
+                }
+            </div>
+        </div>
+        @if (isFuture()) { <p class="px-3 py-2 text-sm text-amber-700 bg-amber-50 border-b">{{ t('hr.attendance.futureDay') }}</p> }
+        @if (holiday()) { <p class="px-3 py-2 text-sm text-blue-800 bg-blue-50 border-b"><i class="fa-solid fa-umbrella-beach me-1"></i>{{ t('attendance.daily.holiday', { name: holiday() }) }}</p> }
+        <div class="overflow-x-auto">
+            <table class="w-full text-sm text-start">
+                <thead class="text-xs font-semibold text-gray-600 uppercase bg-gray-50">
+                    <tr class="border-b">
+                        <th class="px-3 py-2">{{ t('hr.employee') }}</th>
+                        <th class="px-3 py-2">{{ t('hr.department') }}</th>
+                        <th class="px-3 py-2">{{ t('attendance.shift') }}</th>
+                        <th class="px-3 py-2">{{ t('common.status') }}</th>
+                        <th class="px-3 py-2 w-28">{{ t('hr.attendance.checkIn') }}</th>
+                        <th class="px-3 py-2 w-28">{{ t('hr.attendance.checkOut') }}</th>
+                        <th class="px-3 py-2 w-24 text-end">{{ t('hr.attendance.lateMinutes') }}</th>
+                        <th class="px-3 py-2 w-20 text-end">{{ t('attendance.earlyLeave') }}</th>
+                        <th class="px-3 py-2 w-20 text-end">{{ t('attendance.worked') }}</th>
+                        <th class="px-3 py-2 w-24 text-end">{{ t('hr.attendance.overtime') }}</th>
+                        <th class="px-3 py-2 w-16 text-center">{{ t('attendance.punchesShort') }}</th>
+                        <th class="px-3 py-2">{{ t('common.note') }}</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @for (r of rows(); track r.employeeId) {
+                    <tr class="border-b border-gray-100" [class.opacity-60]="r.isLocked">
+                        <td class="px-3 py-1.5"><span class="font-mono text-xs text-gray-500">{{ r.employeeCode }}</span> {{ r.employeeName }}
+                            @if (r.leaveName) { <span class="ms-1 text-xs font-semibold text-blue-700 bg-blue-50 rounded px-1.5 py-0.5">{{ r.leaveName }}</span> }
+                            @if (r.isLocked) { <i class="fa-solid fa-lock ms-1 text-gray-400" [title]="t('hr.attendance.locked')"></i> }
+                            @if (r.isManual && r.statusId) { <i class="fa-solid fa-pen ms-1 text-xs text-gray-400" [title]="t('attendance.daily.manual')"></i> }
+                            @if (r.missingPunch) { <span class="ms-1 text-xs font-semibold text-red-700 bg-red-50 rounded px-1.5 py-0.5" [title]="t('attendance.daily.missingPunchHint')">{{ t('attendance.missingPunch') }}</span> }
+                        </td>
+                        <td class="px-3 py-1.5 text-gray-600">{{ r.departmentName || '—' }}</td>
+                        <td class="px-3 py-1.5 text-xs whitespace-nowrap">{{ r.shiftName || '—' }}
+                            @if (r.shiftStart) { <div class="text-gray-400" dir="ltr">{{ r.shiftStart }} – {{ r.shiftEnd }}</div> }
+                            @if (r.isDayOff) { <span class="text-gray-500 font-semibold">{{ t('attendance.dayOff') }}</span> }
+                        </td>
+                        <td class="px-3 py-1.5">
+                            <div class="flex gap-1">
+                                @for (s of statuses; track s) {
+                                <button type="button" (click)="setStatus(r, s)" [disabled]="r.isLocked || isFuture()" class="px-2 py-1 rounded border text-xs font-semibold"
+                                    [class]="statusClass(s, r.statusId === s)">{{ t('hr.attendanceStatus.' + s) }}</button>
+                                }
+                            </div>
+                        </td>
+                        <td class="px-3 py-1.5"><input type="time" class="w-24 border-b !px-1" [disabled]="r.isLocked || !r.statusId || r.statusId === 2 || r.statusId === 4"
+                            [value]="r.checkIn ?? ''" (input)="set(r.employeeId, { checkIn: $any($event.target).value || null })"></td>
+                        <td class="px-3 py-1.5"><input type="time" class="w-24 border-b !px-1" [disabled]="r.isLocked || !r.statusId || r.statusId === 2 || r.statusId === 4"
+                            [value]="r.checkOut ?? ''" (input)="set(r.employeeId, { checkOut: $any($event.target).value || null })"></td>
+                        <td class="px-3 py-1.5"><input type="number" min="0" class="w-20 border-b !px-1 text-end font-mono" [disabled]="r.isLocked || r.statusId !== 3"
+                            [value]="r.lateMinutes" (input)="set(r.employeeId, { lateMinutes: +$any($event.target).value || 0 })"></td>
+                        <td class="px-3 py-1.5 text-end font-mono" [class.text-red-600]="(r.earlyLeaveMinutes ?? 0) > 0">{{ r.earlyLeaveMinutes || '' }}</td>
+                        <td class="px-3 py-1.5 text-end font-mono" dir="ltr">{{ hours(r.workedMinutes) }}</td>
+                        <td class="px-3 py-1.5"><input type="number" min="0" max="24" step="0.25" class="w-20 border-b !px-1 text-end font-mono" [disabled]="r.isLocked || !r.statusId"
+                            [value]="r.overtimeHours" (input)="set(r.employeeId, { overtimeHours: +$any($event.target).value || 0 })"></td>
+                        <td class="px-3 py-1.5 text-center">
+                            @if (r.punches) { <a routerLink="/attendance/punches" [queryParams]="{ date: workDate(), employeeId: r.employeeId }" class="text-blue-700 hover:underline font-mono">{{ r.punches }}</a> } @else { <span class="text-gray-300">0</span> }
+                        </td>
+                        <td class="px-3 py-1.5"><input type="text" maxlength="300" class="w-full border-b !px-1" [disabled]="r.isLocked"
+                            [value]="r.notes ?? ''" (input)="set(r.employeeId, { notes: $any($event.target).value || null })"></td>
+                    </tr>
+                    } @empty {
+                    <tr><td colspan="12" class="px-3 py-6 text-center text-gray-400">{{ loading() ? t('common.loading') : t('hr.attendance.noEmployees') }}</td></tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+    } @else {
+    <div class="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
+        <form class="p-3 border-b flex flex-wrap items-end gap-2 text-sm" (submit)="$event.preventDefault(); loadSummary()">
+            <label class="flex flex-col gap-1"><span class="text-gray-600">{{ t('common.dateFrom') }}</span>
+                <app-date-input inputClass="border rounded-lg !px-2 py-1.5" [value]="sumFrom()" (valueChange)="sumFrom.set($event)" /></label>
+            <label class="flex flex-col gap-1"><span class="text-gray-600">{{ t('common.dateTo') }}</span>
+                <app-date-input inputClass="border rounded-lg !px-2 py-1.5" [value]="sumTo()" (valueChange)="sumTo.set($event)" /></label>
+            <button type="submit" class="bg-blue-600 text-white px-4 py-1.5 rounded-lg font-semibold hover:bg-blue-700"><i class="fa-solid fa-magnifying-glass me-1"></i>{{ t('common.search') }}</button>
+        </form>
+        <table class="w-full text-sm text-start">
+            <thead class="text-xs font-semibold text-gray-600 uppercase bg-gray-50">
+                <tr class="border-b">
+                    <th class="px-3 py-2">{{ t('hr.employee') }}</th>
+                    @for (s of statuses; track s) { <th class="px-3 py-2 text-end">{{ t('hr.attendanceStatus.' + s) }}</th> }
+                    <th class="px-3 py-2 text-end">{{ t('hr.attendance.lateMinutes') }}</th>
+                    <th class="px-3 py-2 text-end">{{ t('hr.attendance.overtime') }}</th>
+                </tr>
+            </thead>
+            <tbody>
+                @for (s of summary(); track s.employeeId) {
+                <tr class="border-b border-gray-100">
+                    <td class="px-3 py-1.5"><span class="font-mono text-xs text-gray-500">{{ s.employeeCode }}</span> {{ s.employeeName }}</td>
+                    <td class="px-3 py-1.5 text-end font-mono">{{ s.presentDays }}</td>
+                    <td class="px-3 py-1.5 text-end font-mono" [class.text-red-600]="s.absentDays > 0">{{ s.absentDays }}</td>
+                    <td class="px-3 py-1.5 text-end font-mono">{{ s.lateDays }}</td>
+                    <td class="px-3 py-1.5 text-end font-mono">{{ s.daysOff }}</td>
+                    <td class="px-3 py-1.5 text-end font-mono">{{ s.lateMinutes }}</td>
+                    <td class="px-3 py-1.5 text-end font-mono">{{ s.overtimeHours | number:'1.0-2' }}</td>
+                </tr>
+                } @empty {
+                <tr><td colspan="7" class="px-3 py-6 text-center text-gray-400">{{ t('common.noResults') }}</td></tr>
+                }
+            </tbody>
+        </table>
+    </div>
+    }
+</div>
+</ng-container>

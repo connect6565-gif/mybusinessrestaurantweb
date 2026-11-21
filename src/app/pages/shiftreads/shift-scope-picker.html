@@ -1,0 +1,17 @@
+<ng-container *transloco="let t">
+<label class="flex flex-col gap-1 text-sm">
+    <span class="font-semibold text-gray-700">{{ t('common.location') }}</span>
+    <app-search-select class="block min-w-48" [selected]="scope.locationId()" (picked)="scope.selectLocation($event)" [options]="scope.locations() | searchOptions:'locationId':'locationName'" [noneLabel]="t('common.selectLocation')" [placeholder]="t('common.selectLocation')" [noResultsText]="t('common.noResults')" />
+</label>
+<label class="flex flex-col gap-1 text-sm">
+    <span class="font-semibold text-gray-700">{{ t('shiftRead.user') }}</span>
+    <app-search-select class="block min-w-56" [disabled]="!scope.locationId()" [selected]="scope.cashierId()" (picked)="scope.selectCashier($event)"
+        [options]="cashierOptions()" [noneLabel]="t('shiftRead.allUsers')" [placeholder]="t('shiftRead.allUsers')" [noResultsText]="t('common.noResults')" />
+</label>
+<span class="self-end pb-2 text-xs text-gray-400">{{ t('shiftRead.or') }}</span>
+<label class="flex flex-col gap-1 text-sm">
+    <span class="font-semibold text-gray-700">{{ t('posTerminals.terminal') }}</span>
+    <app-search-select class="block min-w-48" [disabled]="!scope.locationId()" [selected]="scope.terminalId()" (picked)="scope.selectTerminal($event)"
+        [options]="terminalOptions()" [noneLabel]="t('shiftRead.allTerminals')" [placeholder]="t('shiftRead.allTerminals')" [noResultsText]="t('common.noResults')" />
+</label>
+</ng-container>

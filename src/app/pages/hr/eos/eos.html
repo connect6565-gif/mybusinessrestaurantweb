@@ -1,0 +1,101 @@
+<ng-container *transloco="let t">
+<div class="min-h-screen bg-gray-50 p-2 space-y-2">
+
+    <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-3 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+            <div>
+                <h1 class="text-2xl font-bold text-gray-800">{{ t('hr.eos.pageTitle') }}
+                    @if (current(); as c) {
+                    <span class="ms-2 align-middle font-mono text-base text-gray-600" dir="ltr">{{ c.code }}</span>
+                    <span class="ms-2 align-middle text-xs font-semibold rounded px-2 py-0.5" [class]="statusClass(c.statusId)">{{ t('hr.payrollStatus.' + c.statusId) }}</span>
+                    } @else {
+                    <span class="ms-2 align-middle text-xs font-semibold text-amber-700 bg-amber-50 border border-amber-200 rounded px-2 py-0.5">{{ t('hr.eos.new') }}</span>
+                    }
+                    @if (isDirty() && current()) { <span class="ms-2 align-middle text-xs font-semibold text-blue-700 bg-blue-50 border border-blue-200 rounded px-2 py-0.5">{{ t('recipes.unsaved') }}</span> }
+                </h1>
+                <p class="text-xs text-gray-500 max-w-3xl">{{ t('hr.eos.pageSubtitle') }}</p>
+            </div>
+            <div class="flex justify-end">
+                <button type="button" (click)="newEos()" class="toolbar-btn" [title]="t('hr.eos.new')"><i class="fas fa-plus"></i></button>
+                <button type="button" (click)="save()" class="toolbar-btn" [disabled]="!isDraft() || isBusy()" [title]="t('common.save')"><i class="fas fa-save"></i></button>
+                <button type="button" (click)="print()" class="toolbar-btn" [disabled]="isNew()" [title]="t('common.print')"><i class="fas fa-print"></i></button>
+                <button type="button" (click)="approve()" class="toolbar-btn" [disabled]="isNew() || !isDraft() || isBusy()" [title]="t('common.approve')"><i class="fas fa-check-circle"></i></button>
+                <button type="button" (click)="cancel()" class="toolbar-btn" [disabled]="isNew() || !isDraft() || isBusy()" [title]="t('common.cancel')"><i class="fas fa-ban"></i></button>
+                <button type="button" (click)="backToList()" class="toolbar-btn" [title]="t('common.back')"><i class="fa-solid fa-arrow-right-to-bracket flip-rtl"></i></button>
+            </div>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-2 text-sm">
+            <div class="flex items-center gap-2 md:col-span-2">
+                <span class="w-32 shrink-0 font-semibold text-gray-700">{{ t('hr.employee') }}</span>
+                <app-search-select class="block w-full" [selected]="form().employeeId || null" (picked)="patch({ employeeId: $event ?? 0 })" [disabled]="!isDraft()"
+                    [options]="activeEmployees() | searchOptions:'employeeId':'name':'employeeCode'" [noneLabel]="t('common.select')" [placeholder]="t('common.select')" [noResultsText]="t('common.noResults')" />
+            </div>
+            <div class="flex items-center gap-2">
+                <span class="w-32 shrink-0 font-semibold text-gray-700">{{ t('hr.eos.endDate') }}</span>
+                <app-date-input class="w-full" inputClass="border rounded-lg !px-3 py-2" [disabled]="!isDraft()" [value]="form().endDate" (valueChange)="patch({ endDate: $event })" />
+            </div>
+            <div class="flex items-center gap-2 md:col-span-3">
+                <span class="w-32 shrink-0 font-semibold text-gray-700">{{ t('hr.eos.reason') }}</span>
+                <div class="flex flex-wrap gap-4">
+                    @for (r of ['END', 'RESIGN']; track r) {
+                    <label class="flex items-center gap-2 cursor-pointer">
+                        <input type="radio" name="eosReason" [disabled]="!isDraft()" [checked]="form().reason === r" (change)="patch({ reason: $any(r) })">
+                        {{ t('hr.eos.reasons.' + r) }}</label>
+                    }
+                </div>
+            </div>
+            <label class="flex items-center gap-2"><span class="w-32 shrink-0 font-semibold text-gray-700">{{ t('hr.payroll.otherAdditions') }}</span>
+                <input type="number" min="0" step="0.001" class="w-full border rounded-lg !px-3 py-2 text-end font-mono" [disabled]="!isDraft()"
+                    [value]="form().otherAdditions" (input)="patch({ otherAdditions: +$any($event.target).value || 0 })"></label>
+            <label class="flex items-center gap-2"><span class="w-32 shrink-0 font-semibold text-gray-700">{{ t('hr.payroll.otherDeductions') }}</span>
+                <input type="number" min="0" step="0.001" class="w-full border rounded-lg !px-3 py-2 text-end font-mono" [disabled]="!isDraft()"
+                    [value]="form().otherDeductions" (input)="patch({ otherDeductions: +$any($event.target).value || 0 })"></label>
+            <div></div>
+            <label class="flex items-center gap-2 md:col-span-3"><span class="w-32 shrink-0 font-semibold text-gray-700">{{ t('common.note') }}</span>
+                <input type="text" maxlength="500" class="w-full border rounded-lg !px-3 py-2" [disabled]="!isDraft()" [value]="form().notes ?? ''" (input)="patch({ notes: $any($event.target).value })"></label>
+        </div>
+    </div>
+
+    <!-- What is owed -->
+    <div class="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
+        <div class="p-4 border-b border-gray-100 bg-gray-50">
+            <h2 class="font-bold text-gray-700 uppercase text-sm tracking-wider">{{ t('hr.eos.owed') }}</h2>
+        </div>
+        @if (calcError()) {
+        <p class="p-4 text-sm text-red-700">{{ calcError() }}</p>
+        } @else if (figures(); as f) {
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4 p-4 text-sm">
+            <table class="w-full">
+                <tbody>
+                    <tr class="border-b"><td class="py-1.5 text-gray-600">{{ t('hr.employees.hireDate') }}</td><td class="py-1.5 text-end">{{ f.hireDate | date:'dd-MM-yyyy' }}</td></tr>
+                    <tr class="border-b"><td class="py-1.5 text-gray-600">{{ t('hr.eos.service') }}</td><td class="py-1.5 text-end font-mono">{{ f.serviceDays }} {{ t('hr.eos.daysWord') }} ({{ f.serviceYears | number:'1.2-2' }} {{ t('hr.eos.yearsWord') }})</td></tr>
+                    <tr class="border-b"><td class="py-1.5 text-gray-600">{{ t('hr.eos.monthlyWage') }}</td><td class="py-1.5 text-end font-mono">{{ f.monthlyWage | price }}</td></tr>
+                    <tr class="border-b"><td class="py-1.5 text-gray-600">{{ t('hr.eos.dailyWage') }}</td><td class="py-1.5 text-end font-mono">{{ f.dailyWage | price }}</td></tr>
+                </tbody>
+            </table>
+            <table class="w-full">
+                <tbody>
+                    <tr class="border-b"><td class="py-1.5 text-gray-600">{{ t('hr.eos.fullIndemnity') }}</td><td class="py-1.5 text-end font-mono">{{ f.fullIndemnity | price }}</td></tr>
+                    <tr class="border-b"><td class="py-1.5 text-gray-600">{{ t('hr.eos.entitlement') }}</td><td class="py-1.5 text-end font-mono">{{ f.entitlementPercent | number:'1.0-2' }}%</td></tr>
+                    <tr class="border-b"><td class="py-1.5 text-gray-600">{{ t('hr.eos.indemnity') }}</td><td class="py-1.5 text-end font-mono">{{ f.indemnity | price }}</td></tr>
+                    <tr class="border-b"><td class="py-1.5 text-gray-600">{{ t('hr.eos.leavePay') }} ({{ f.leaveDays | number:'1.0-2' }} {{ t('hr.eos.daysWord') }})</td><td class="py-1.5 text-end font-mono">{{ f.leaveAmount | price }}</td></tr>
+                    <tr class="border-b"><td class="py-1.5 text-gray-600">{{ t('hr.payroll.otherAdditions') }}</td><td class="py-1.5 text-end font-mono">{{ form().otherAdditions | price }}</td></tr>
+                    <tr class="border-b"><td class="py-1.5 text-gray-600">{{ t('hr.payroll.otherDeductions') }}</td><td class="py-1.5 text-end font-mono">− {{ form().otherDeductions | price }}</td></tr>
+                    <tr><td class="py-2 font-bold text-gray-800">{{ t('common.total') }}</td><td class="py-2 text-end font-mono font-bold text-lg text-green-800">{{ total() | price }}</td></tr>
+                </tbody>
+            </table>
+        </div>
+        <p class="px-4 pb-4 text-xs text-gray-500">{{ t('hr.eos.lawHint') }}</p>
+        } @else {
+        <p class="p-4 text-sm text-gray-400">{{ t('hr.eos.chooseEmployee') }}</p>
+        }
+    </div>
+    @if (current(); as c) {
+    <p class="text-xs text-gray-500 px-1">
+        {{ t('production.createdBy', { name: c.createdByName || '—', date: (c.createdAt | date:'dd-MM-yyyy HH:mm') }) }}
+        @if (c.approvedAt) { · {{ t('hr.payroll.approvedBy', { name: c.approvedByName || '—', date: (c.approvedAt | date:'dd-MM-yyyy HH:mm'), voucher: c.voucherCode || '' }) }} }
+    </p>
+    }
+</div>
+</ng-container>

@@ -1,0 +1,135 @@
+<ng-container *transloco="let t">
+<div class="flex justify-between items-center mb-2 py-2 mt-2">
+  <h2 class="text-2xl font-bold">{{ t('customer.listTitle') }}</h2>
+  <div class="flex items-center">
+      <a routerLink="/customer/add" class="toolbar-btn" [title]="t('customer.addTitle')">
+        <i class="fa fa-plus"></i>
+      </a>
+      <app-toolbar-back />
+  </div>
+</div>
+
+<div class="search-bar">
+  <input type="text" [placeholder]="t('customer.searchPlaceholder')" [(ngModel)]="searchTerm"
+    (ngModelChange)="onSearchChange()" class="search-input" />
+</div>
+
+<div class="table-container">
+  <table *ngIf="filteredCustomers.length > 0" class="customers-table">
+    <thead>
+      <tr>
+        <th>{{ t('common.id') }}</th>
+        <th>{{ t('common.name') }}</th>
+        <th>{{ t('common.email') }}</th>
+        <th>{{ t('common.phone') }}</th>
+        <th>{{ t('common.address') }}</th>
+        <th>{{ t('customer.city') }}</th>
+        <th>{{ t('common.status') }}</th>
+        <th>{{ t('customer.account.column') }}</th>
+        <th>{{ t('common.actions') }}</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr *ngFor="let customer of filteredCustomers">
+        <td>{{ customer.customerId }}</td>
+        <td>{{ customer.customerName }}</td>
+        <td>{{ customer.email }}</td>
+        <td>{{ customer.phone }}</td>
+        <td>{{ customer.customerAddress }}</td>
+        <td>{{ customer.city }}</td>
+        <td>
+          <span class="status" [class.active]="customer.customerStatusId" [class.inactive]="!customer.customerStatusId">
+            {{ customer.customerStatusId ? t('common.active') : t('common.inactive') }}
+          </span>
+        </td>
+        <td class="text-sm">
+          @let link = linkOf(customer);
+          @if (link?.userId) {
+          <div class="flex items-center gap-2">
+            <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 text-xs font-semibold" dir="ltr">
+              <i class="fa-solid fa-user-check"></i>{{ link?.accountEmail }}
+            </span>
+            <button type="button" (click)="unlink(customer)" class="text-gray-400 hover:text-red-600" [title]="t('customer.account.unlink')">
+              <i class="fa-solid fa-link-slash"></i>
+            </button>
+          </div>
+          } @else if (link?.matchUserId) {
+          <div class="flex flex-col gap-1">
+            <span class="text-xs text-amber-700">{{ t('customer.account.possibleMatch') }} <span dir="ltr">{{ link?.matchEmail }}</span></span>
+            <button type="button" (click)="linkMatch(customer)" class="self-start px-2 py-0.5 rounded bg-amber-500 hover:bg-amber-600 text-white text-xs font-semibold">
+              <i class="fa-solid fa-link me-1"></i>{{ t('customer.account.link') }}
+            </button>
+          </div>
+          } @else {
+          <button type="button" (click)="openLinkDialog(customer)" class="text-gray-400 hover:text-indigo-600 text-xs" [title]="t('customer.account.linkTitle')">
+            <i class="fa-solid fa-link me-1"></i>{{ t('customer.account.linkShort') }}
+          </button>
+          }
+        </td>
+        <td class="px-6 py-4">
+          <div class="flex items-center gap-3 whitespace-nowrap">
+            <a [routerLink]="['/customer/edit', customer.customerId]" class="font-medium text-fg-brand hover:underline" [title]="t('common.edit')">
+              <i class="fa fa-edit"></i>
+            </a>
+            <button type="button" (click)="accountCustomerId.set(customer.customerId)" class="text-gray-500 hover:text-green-700" [title]="t('posCustomer.title')">
+              <i class="fa-solid fa-user-gear"></i>
+            </button>
+            <button type="button" (click)="deleteCustomer(customer.customerId)" class="text-gray-500 hover:text-red-600" [title]="t('common.delete')">
+              <i class="fa fa-trash"></i>
+            </button>
+          </div>
+        </td>
+      </tr>
+    </tbody>
+  </table>
+
+  <div *ngIf="filteredCustomers.length === 0" class="no-data">
+    <p>{{ t('customer.noResults') }}</p>
+  </div>
+</div>
+
+<!-- Link a customer to a shop account by hand -->
+@if (linkingCustomer) {
+<div class="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4" (click)="closeLinkDialog()">
+  <div class="bg-white rounded-xl shadow-xl w-full max-w-lg p-4 space-y-3" (click)="$event.stopPropagation()">
+    <div class="flex items-start justify-between gap-2">
+      <div>
+        <h3 class="font-bold text-gray-800">{{ t('customer.account.linkTitle') }}</h3>
+        <p class="text-sm text-gray-500">{{ linkingCustomer.customerName }}</p>
+      </div>
+      <button type="button" (click)="closeLinkDialog()" class="text-gray-400 hover:text-gray-700" [title]="t('common.close')">
+        <i class="fa-solid fa-xmark"></i>
+      </button>
+    </div>
+    <p class="text-xs text-gray-500">{{ t('customer.account.linkHint') }}</p>
+    <input type="text" [(ngModel)]="accountSearch" (ngModelChange)="onAccountSearchChange()"
+      [placeholder]="t('customer.account.searchPlaceholder')" class="w-full px-3 py-2 border rounded-lg">
+    <ul class="max-h-72 overflow-y-auto divide-y border rounded-lg">
+      @for (a of accounts; track a.userId) {
+      <li class="p-2 flex items-center justify-between gap-2 text-sm">
+        <div>
+          <div class="font-medium" dir="ltr"><span class="block text-start">{{ a.email }}</span></div>
+          <div class="text-xs text-gray-500">
+            {{ a.userFullName }} @if (a.phoneNumber) { · <span dir="ltr">{{ a.phoneNumber }}</span> }
+          </div>
+          @if (a.linkedCustomerId) {
+          <div class="text-xs text-gray-400">{{ t('customer.account.currentRecord', { id: a.linkedCustomerId, name: a.linkedCustomerName }) }}</div>
+          }
+        </div>
+        @if (a.linkedCustomerId !== linkingCustomer.customerId) {
+        <button type="button" (click)="pickAccount(a)" class="shrink-0 px-3 py-1 rounded bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold">
+          {{ t('customer.account.link') }}
+        </button>
+        }
+      </li>
+      } @empty {
+      <li class="p-4 text-center text-sm text-gray-400">{{ t('customer.account.noAccounts') }}</li>
+      }
+    </ul>
+  </div>
+</div>
+}
+@if (accountCustomerId(); as id) {
+<app-pos-customer-account [customerId]="id" (closed)="accountCustomerId.set(null)" />
+}
+</ng-container>

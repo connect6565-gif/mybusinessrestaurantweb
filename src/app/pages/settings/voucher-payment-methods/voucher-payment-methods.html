@@ -1,0 +1,71 @@
+<ng-container *transloco="let t">
+<div class="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
+    <div class="px-4 py-3 bg-gray-50 border-b border-gray-200 flex items-start justify-between gap-2">
+        <div>
+            <h2 class="font-bold text-gray-700">
+                <i class="fa-solid fa-money-check-dollar text-green-600 me-2"></i>{{ t('settings.voucherMethods.title') }}
+            </h2>
+            <p class="text-xs text-gray-500 mt-1">{{ t('settings.voucherMethods.hint') }}</p>
+        </div>
+        <button type="button" (click)="save()" class="toolbar-btn" [disabled]="isSaving()" [title]="t('common.save')">
+            <i class="fas" [class.fa-save]="!isSaving()" [class.fa-spinner]="isSaving()" [class.fa-spin]="isSaving()"></i>
+        </button>
+    </div>
+    <div class="p-4 overflow-x-auto">
+        <table class="w-full text-sm text-start">
+            <thead class="text-xs text-gray-500 bg-gray-50">
+                <tr>
+                    <th class="p-2 min-w-36">{{ t('settings.voucherMethods.method') }}</th>
+                    <th class="p-2 text-center">{{ t('settings.voucherMethods.enabled') }}</th>
+                    <th class="p-2 text-center" [title]="t('settings.voucherMethods.chequeHint')">{{ t('settings.voucherMethods.cheque') }}</th>
+                    <th class="p-2 min-w-44">{{ t('settings.voucherMethods.receiptAccounts') }}</th>
+                    <th class="p-2 min-w-44">{{ t('settings.voucherMethods.paymentAccounts') }}</th>
+                    <th class="p-2 w-24">{{ t('settings.voucherMethods.order') }}</th>
+                    <th class="p-2 text-end">{{ t('settings.voucherMethods.vouchers') }}</th>
+                </tr>
+            </thead>
+            <tbody class="divide-y">
+                @for (m of methods(); track m.paymentMethodId) {
+                <tr [class.text-gray-400]="!m.isVoucherEnabled">
+                    <td class="p-2 font-semibold">{{ name(m) }}</td>
+                    <td class="p-2 text-center">
+                        <input type="checkbox" class="w-4 h-4 cursor-pointer" [checked]="m.isVoucherEnabled"
+                            (change)="set(m.paymentMethodId, 'isVoucherEnabled', $any($event.target).checked)">
+                    </td>
+                    <td class="p-2 text-center">
+                        <input type="checkbox" class="w-4 h-4 cursor-pointer" [checked]="!!m.isCheque" [disabled]="!m.isVoucherEnabled"
+                            (change)="set(m.paymentMethodId, 'isCheque', $any($event.target).checked)">
+                    </td>
+                    <td class="p-2">
+                        <select class="w-full border rounded-lg px-2 py-1.5" [disabled]="!m.isVoucherEnabled"
+                            (change)="set(m.paymentMethodId, 'receiptAccountTypeId', typeValue($any($event.target).value))">
+                            <option value="" [selected]="!m.receiptAccountTypeId">{{ t('settings.voucherMethods.cashAndBank') }}</option>
+                            @for (at of accountTypes(); track at.accountTypeId) {
+                            <option [value]="at.accountTypeId" [selected]="m.receiptAccountTypeId === at.accountTypeId">{{ at.accountTypeName }}</option>
+                            }
+                        </select>
+                    </td>
+                    <td class="p-2">
+                        <select class="w-full border rounded-lg px-2 py-1.5" [disabled]="!m.isVoucherEnabled"
+                            (change)="set(m.paymentMethodId, 'paymentAccountTypeId', typeValue($any($event.target).value))">
+                            <option value="" [selected]="!m.paymentAccountTypeId">{{ t('settings.voucherMethods.cashAndBank') }}</option>
+                            @for (at of accountTypes(); track at.accountTypeId) {
+                            <option [value]="at.accountTypeId" [selected]="m.paymentAccountTypeId === at.accountTypeId">{{ at.accountTypeName }}</option>
+                            }
+                        </select>
+                    </td>
+                    <td class="p-2">
+                        <input type="number" min="0" step="1" dir="ltr" class="w-full border rounded-lg px-2 py-1.5 text-end" [value]="m.voucherSortOrder"
+                            [disabled]="!m.isVoucherEnabled" (change)="set(m.paymentMethodId, 'voucherSortOrder', +$any($event.target).value || 0)">
+                    </td>
+                    <td class="p-2 text-end">{{ m.voucherCount ?? 0 }}</td>
+                </tr>
+                } @empty {
+                <tr><td colspan="7" class="p-4 text-center text-gray-400">{{ t('settings.voucherMethods.empty') }}</td></tr>
+                }
+            </tbody>
+        </table>
+        <p class="text-xs text-gray-500 mt-2">{{ t('settings.voucherMethods.rules') }}</p>
+    </div>
+</div>
+</ng-container>

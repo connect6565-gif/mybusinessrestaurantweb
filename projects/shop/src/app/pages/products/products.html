@@ -1,0 +1,102 @@
+<ng-container *transloco="let t">
+<div class="py-6 space-y-5">
+    <!-- Where we are -->
+    <nav class="text-sm text-slate-500 flex items-center flex-wrap gap-1.5">
+        <a routerLink="/home" class="hover:text-indigo-700">{{ t('nav.home') }}</a>
+        <i class="fa-solid fa-chevron-right text-[10px] flip-rtl"></i>
+        @if (trail().length) {
+        <a routerLink="/products" class="hover:text-indigo-700">{{ t('shop.header.allProducts') }}</a>
+        @for (c of trail(); track c.categoryId; let last = $last) {
+        <i class="fa-solid fa-chevron-right text-[10px] flip-rtl"></i>
+        @if (last) { <span class="text-slate-800 font-medium">{{ c.categoryName }}</span> }
+        @else { <a routerLink="/products" [queryParams]="{ category: c.categoryId }" class="hover:text-indigo-700">{{ c.categoryName }}</a> }
+        }
+        } @else {
+        <span class="text-slate-800 font-medium">{{ t('shop.header.allProducts') }}</span>
+        }
+    </nav>
+
+    <div class="flex flex-wrap items-end justify-between gap-3">
+        <div>
+            <h1 class="text-2xl md:text-3xl font-bold text-slate-900">
+                @if (q()) { {{ t('shop.list.resultsFor', { q: q() }) }} }
+                @else if (offersOnly()) { {{ t('shop.header.offers') }} }
+                @else { {{ category()?.categoryName || t('shop.header.allProducts') }} }
+            </h1>
+            <p class="text-sm text-slate-500 mt-1">{{ t('shop.list.count', { n: results().length }) }}</p>
+        </div>
+        <div class="flex items-center gap-2">
+            <button type="button" (click)="filtersOpen.set(!filtersOpen())" class="lg:hidden h-10 px-4 rounded-xl border border-slate-300 bg-white text-sm font-semibold">
+                <i class="fa-solid fa-sliders me-2"></i>{{ t('shop.list.filters') }}</button>
+            <label class="text-sm text-slate-500 hidden sm:block whitespace-nowrap">{{ t('shop.list.sortBy') }}</label>
+            <select class="h-10! min-w-44 rounded-xl border-slate-300 text-sm" [value]="sort()" (change)="set('sort', $any($event.target).value === 'featured' ? null : $any($event.target).value)">
+                @for (s of sorts; track s) { <option [value]="s" [selected]="s === sort()">{{ t('shop.list.sort.' + s) }}</option> }
+            </select>
+        </div>
+    </div>
+
+    <div class="grid grid-cols-1 lg:grid-cols-[15rem_1fr] gap-6 items-start">
+        <!-- Filters -->
+        <aside class="lg:block bg-white rounded-2xl border border-slate-200/80 p-4 space-y-6 text-sm" [class.hidden]="!filtersOpen()">
+            <div>
+                <h3 class="font-bold text-slate-900 mb-2">{{ t('shop.list.categories') }}</h3>
+                <ul class="space-y-1">
+                    @if (categoryId()) {
+                    <li><a routerLink="." [queryParams]="{ category: category()?.categoryParentId || null }" queryParamsHandling="merge"
+                        class="text-indigo-700 hover:underline"><i class="fa-solid fa-arrow-left me-1 flip-rtl"></i>{{ t('shop.list.back') }}</a></li>
+                    }
+                    @for (c of subCategories(); track c.categoryId) {
+                    <li>
+                        <button type="button" (click)="set('category', c.categoryId)" class="w-full flex items-center justify-between gap-2 py-1 text-start hover:text-indigo-700"
+                            [class.font-semibold]="c.categoryId === categoryId()" [class.text-indigo-700]="c.categoryId === categoryId()">
+                            <span class="truncate">{{ c.categoryName }}</span><span class="text-xs text-slate-400">{{ countIn(c.categoryId) }}</span>
+                        </button>
+                    </li>
+                    }
+                </ul>
+            </div>
+            <div>
+                <h3 class="font-bold text-slate-900 mb-2">{{ t('shop.list.price') }}</h3>
+                <div class="flex items-center gap-2">
+                    <input #min type="number" min="0" class="w-full h-9 rounded-lg border-slate-300 text-sm" [placeholder]="t('shop.list.min')" [value]="minPrice() ?? ''">
+                    <span class="text-slate-400">–</span>
+                    <input #max type="number" min="0" class="w-full h-9 rounded-lg border-slate-300 text-sm" [placeholder]="t('shop.list.max')" [value]="maxPrice() ?? ''">
+                </div>
+                <button type="button" (click)="setPrice(min.value, max.value)" class="mt-2 w-full h-9 rounded-lg bg-slate-900 text-white text-sm font-semibold hover:bg-indigo-700">{{ t('shop.list.apply') }}</button>
+            </div>
+            <label class="flex items-center gap-2 cursor-pointer">
+                <input type="checkbox" class="w-4! h-4! min-h-0! p-0! rounded text-indigo-600" [checked]="offersOnly()" (change)="set('offers', $any($event.target).checked ? 1 : null)">
+                <span class="font-medium text-slate-800">{{ t('shop.list.offersOnly') }}</span>
+            </label>
+            @if (hasFilters()) {
+            <button type="button" (click)="clear()" class="text-rose-600 hover:underline font-semibold"><i class="fa-solid fa-xmark me-1"></i>{{ t('shop.list.clear') }}</button>
+            }
+        </aside>
+
+        <!-- The products -->
+        <section>
+            @if (!catalog.loaded()) {
+            <div class="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 gap-4">
+                @for (i of [1, 2, 3, 4, 5, 6, 7, 8]; track i) { <div class="aspect-[3/4] rounded-2xl bg-slate-200/60 animate-pulse"></div> }
+            </div>
+            } @else if (!results().length) {
+            <div class="bg-white rounded-2xl border border-slate-200/80 py-16 text-center space-y-3">
+                <i class="fa-solid fa-magnifying-glass text-4xl text-slate-300"></i>
+                <p class="text-slate-600 font-medium">{{ t('shop.list.none') }}</p>
+                @if (hasFilters()) { <button type="button" (click)="clear()" class="text-indigo-700 font-semibold hover:underline">{{ t('shop.list.clear') }}</button> }
+            </div>
+            } @else {
+            <div class="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 gap-4">
+                @for (p of page(); track p.productId) { <app-product-card [product]="p" /> }
+            </div>
+            @if (results().length > page().length) {
+            <div class="text-center mt-8 space-y-2">
+                <p class="text-sm text-slate-500">{{ t('shop.list.showing', { n: page().length, total: results().length }) }}</p>
+                <button type="button" (click)="more()" class="h-11 px-8 rounded-xl border-2 border-slate-900 font-semibold hover:bg-slate-900 hover:text-white transition-colors">{{ t('shop.list.more') }}</button>
+            </div>
+            }
+            }
+        </section>
+    </div>
+</div>
+</ng-container>

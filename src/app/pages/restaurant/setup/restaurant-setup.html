@@ -1,0 +1,271 @@
+<ng-container *transloco="let t">
+<div class="min-h-screen bg-gray-50 p-2 space-y-2">
+    <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-3">
+        <div class="flex items-start justify-between gap-2">
+            <div>
+                <h1 class="text-2xl font-bold text-gray-800"><i class="fa-solid fa-utensils text-orange-600 me-2"></i>{{ t('restaurantSetup.title') }}</h1>
+                <p class="text-xs text-gray-500">{{ t('restaurantSetup.subtitle') }}</p>
+            </div>
+            <app-toolbar-back to="/restaurant-pos" />
+        </div>
+        <div class="mt-3 flex flex-wrap gap-1 border-b">
+            @for (k of ['tables', 'modifiers', 'menu', 'settings']; track k) {
+            <button type="button" (click)="tab.set($any(k))" class="px-4 py-2 -mb-px border-b-2 font-semibold text-sm"
+                [class]="tab() === k ? 'border-orange-600 text-orange-700' : 'border-transparent text-gray-500 hover:text-gray-700'">{{ t('restaurantSetup.tabs.' + k) }}</button>
+            }
+        </div>
+    </div>
+
+    <!-- ===================== Tables ===================== -->
+    @if (tab() === 'tables') {
+    <div class="max-w-4xl bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
+        <div class="p-3 flex flex-wrap items-center gap-2 border-b">
+            <label class="text-sm font-semibold">{{ t('common.location') }}</label>
+            <select class="border rounded px-2 py-1 text-sm" (change)="setLocation($any($event.target).value)">
+                @for (l of locations(); track l.locationId) {
+                <option [value]="l.locationId" [selected]="l.locationId === locationId()">{{ l.locationName }}</option>
+                }
+            </select>
+            <div class="flex-1"></div>
+            <button type="button" (click)="addRange()" [disabled]="busy() || !locationId()" class="toolbar-btn" [title]="t('restaurantSetup.addRange')"><i class="fas fa-layer-group"></i></button>
+        </div>
+        <table class="w-full text-sm text-start">
+            <thead class="text-xs font-semibold text-gray-600 uppercase bg-gray-50">
+                <tr class="border-b">
+                    <th class="px-3 py-2">{{ t('restaurantSetup.tableName') }}</th>
+                    <th class="px-3 py-2">{{ t('restaurantSetup.area') }}</th>
+                    <th class="px-3 py-2 w-24">{{ t('restaurantSetup.seats') }}</th>
+                    <th class="px-3 py-2 w-24">{{ t('restaurantSetup.order') }}</th>
+                    <th class="px-3 py-2 w-20 text-center">{{ t('common.active') }}</th>
+                    <th class="px-3 py-2 w-24"></th>
+                </tr>
+            </thead>
+            <tbody>
+                @for (tb of tables(); track tb.tableId) {
+                <tr class="border-b border-gray-100" [class.opacity-60]="!tb.isActive">
+                    <td class="px-3 py-1.5"><input type="text" maxlength="30" class="w-full border-b !px-1" [value]="tb.tableName" (input)="setTable(tb.tableId, 'tableName', $any($event.target).value)"></td>
+                    <td class="px-3 py-1.5"><input type="text" maxlength="50" class="w-full border-b !px-1" [value]="tb.areaName ?? ''" (input)="setTable(tb.tableId, 'areaName', $any($event.target).value)"></td>
+                    <td class="px-3 py-1.5"><input type="number" min="1" max="100" class="w-full border-b !px-1" [value]="tb.seats" (input)="setTable(tb.tableId, 'seats', +$any($event.target).value)"></td>
+                    <td class="px-3 py-1.5"><input type="number" class="w-full border-b !px-1" [value]="tb.sortOrder" (input)="setTable(tb.tableId, 'sortOrder', +$any($event.target).value)"></td>
+                    <td class="px-3 py-1.5 text-center"><input type="checkbox" class="w-4" [checked]="tb.isActive" (change)="setTable(tb.tableId, 'isActive', $any($event.target).checked)"></td>
+                    <td class="px-3 py-1.5 whitespace-nowrap text-end">
+                        <button type="button" (click)="saveTable(tb)" [disabled]="busy()" class="text-gray-500 hover:text-green-700 px-1" [title]="t('common.save')"><i class="fas fa-save"></i></button>
+                        <button type="button" (click)="deleteTable(tb)" [disabled]="busy() || !!tb.isUsed" [title]="tb.isUsed ? t('restaurantSetup.tableUsed') : t('common.delete')"
+                            class="text-gray-500 hover:text-red-600 px-1 disabled:opacity-30 disabled:cursor-not-allowed"><i class="fas fa-trash"></i></button>
+                    </td>
+                </tr>
+                }
+                <tr class="bg-green-50/40">
+                    <td class="px-3 py-1.5"><input type="text" maxlength="30" class="w-full border rounded !px-2 py-1" [placeholder]="t('restaurantSetup.newTable')"
+                        [value]="newTable().tableName" (input)="setNewTable('tableName', $any($event.target).value)" (keyup.enter)="saveTable(newTable())"></td>
+                    <td class="px-3 py-1.5"><input type="text" maxlength="50" class="w-full border rounded !px-2 py-1" [placeholder]="t('restaurantSetup.area')"
+                        [value]="newTable().areaName ?? ''" (input)="setNewTable('areaName', $any($event.target).value)"></td>
+                    <td class="px-3 py-1.5"><input type="number" min="1" max="100" class="w-full border rounded !px-2 py-1" [value]="newTable().seats" (input)="setNewTable('seats', +$any($event.target).value)"></td>
+                    <td class="px-3 py-1.5"><input type="number" class="w-full border rounded !px-2 py-1" [value]="newTable().sortOrder" (input)="setNewTable('sortOrder', +$any($event.target).value)"></td>
+                    <td></td>
+                    <td class="px-3 py-1.5 text-end"><button type="button" (click)="saveTable(newTable())" [disabled]="busy() || !locationId()" class="toolbar-btn" [title]="t('restaurantSetup.addTable')"><i class="fas fa-plus"></i></button></td>
+                </tr>
+            </tbody>
+        </table>
+        <p class="p-3 text-xs text-gray-500 border-t">{{ t('restaurantSetup.tablesHint') }}</p>
+    </div>
+    }
+
+    <!-- ===================== Options (modifier groups) ===================== -->
+    @if (tab() === 'modifiers') {
+    <div class="grid grid-cols-1 lg:grid-cols-[320px_minmax(0,1fr)] gap-2 items-start">
+        <div class="bg-white rounded-xl shadow-sm border">
+            <div class="p-3 border-b flex items-center justify-between">
+                <h2 class="font-bold">{{ t('restaurantSetup.groups') }}</h2>
+                <button type="button" (click)="newGroup()" class="toolbar-btn" [title]="t('restaurantSetup.newGroup')"><i class="fas fa-plus"></i></button>
+            </div>
+            <ul class="divide-y">
+                @for (g of groups(); track g.groupId) {
+                <li class="px-3 py-2 flex items-center gap-2 cursor-pointer hover:bg-gray-50" [class.bg-orange-50]="editing()?.groupId === g.groupId" (click)="editGroup(g)">
+                    <div class="flex-1 min-w-0" [class.opacity-50]="!g.isActive">
+                        <div class="font-semibold truncate">{{ name(g) }}</div>
+                        <div class="text-xs text-gray-500">{{ t('restaurantSetup.groupSummary', { options: g.modifiers.length, products: g.products ?? 0 }) }}</div>
+                    </div>
+                    <button type="button" (click)="deleteGroup(g); $event.stopPropagation()" class="text-gray-400 hover:text-red-600 px-1" [title]="t('common.delete')"><i class="fas fa-trash"></i></button>
+                </li>
+                } @empty {
+                <li class="px-3 py-6 text-center text-sm text-gray-400">{{ t('restaurantSetup.noGroups') }}</li>
+                }
+            </ul>
+        </div>
+
+        @if (editing(); as g) {
+        <div class="bg-white rounded-xl shadow-sm border p-3 space-y-3">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <label class="text-sm">{{ t('restaurantSetup.nameEn') }}
+                    <input type="text" dir="ltr" maxlength="100" class="w-full border rounded px-2 py-1" [value]="g.nameEn ?? ''" (input)="setGroup('nameEn', $any($event.target).value)"></label>
+                <label class="text-sm">{{ t('restaurantSetup.nameAr') }}
+                    <input type="text" dir="rtl" maxlength="100" class="w-full border rounded px-2 py-1" [value]="g.nameAr ?? ''" (input)="setGroup('nameAr', $any($event.target).value)"></label>
+                <label class="text-sm">{{ t('restaurantSetup.minSelect') }}
+                    <input type="number" min="0" class="w-full border rounded px-2 py-1" [value]="g.minSelect" (input)="setGroup('minSelect', +$any($event.target).value)"></label>
+                <label class="text-sm">{{ t('restaurantSetup.maxSelect') }}
+                    <input type="number" min="0" class="w-full border rounded px-2 py-1" [value]="g.maxSelect" (input)="setGroup('maxSelect', +$any($event.target).value)"></label>
+                <label class="text-sm">{{ t('restaurantSetup.order') }}
+                    <input type="number" class="w-full border rounded px-2 py-1" [value]="g.sortOrder" (input)="setGroup('sortOrder', +$any($event.target).value)"></label>
+                <label class="text-sm flex items-center gap-2 mt-5">
+                    <input type="checkbox" class="w-4" [checked]="g.isActive" (change)="setGroup('isActive', $any($event.target).checked)">{{ t('common.active') }}</label>
+            </div>
+            <p class="text-xs text-gray-500">{{ t('restaurantSetup.selectHint') }}</p>
+
+            <table class="w-full text-sm text-start">
+                <thead class="text-xs font-semibold text-gray-600 uppercase bg-gray-50">
+                    <tr class="border-b">
+                        <th class="px-2 py-2">{{ t('restaurantSetup.nameEn') }}</th>
+                        <th class="px-2 py-2">{{ t('restaurantSetup.nameAr') }}</th>
+                        <th class="px-2 py-2 w-28">{{ t('restaurantSetup.price') }}</th>
+                        <th class="px-2 py-2 w-16 text-center">{{ t('common.active') }}</th>
+                        <th class="px-2 py-2 w-24"></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @for (m of g.modifiers; track $index; let i = $index) {
+                    <tr class="border-b border-gray-100">
+                        <td class="px-2 py-1"><input type="text" dir="ltr" maxlength="100" class="w-full border-b !px-1" [value]="m.nameEn ?? ''" (input)="setModifier(i, 'nameEn', $any($event.target).value)"></td>
+                        <td class="px-2 py-1"><input type="text" dir="rtl" maxlength="100" class="w-full border-b !px-1" [value]="m.nameAr ?? ''" (input)="setModifier(i, 'nameAr', $any($event.target).value)"></td>
+                        <td class="px-2 py-1"><input type="number" min="0" step="0.001" dir="ltr" class="w-full border-b !px-1" [value]="m.price" (input)="setModifier(i, 'price', +$any($event.target).value)"></td>
+                        <td class="px-2 py-1 text-center"><input type="checkbox" class="w-4" [checked]="m.isActive" (change)="setModifier(i, 'isActive', $any($event.target).checked)"></td>
+                        <td class="px-2 py-1 whitespace-nowrap text-end">
+                            <button type="button" (click)="moveModifier(i, -1)" [disabled]="i === 0" class="text-gray-400 hover:text-gray-700 px-1 disabled:opacity-30"><i class="fas fa-arrow-up"></i></button>
+                            <button type="button" (click)="moveModifier(i, 1)" [disabled]="i === g.modifiers.length - 1" class="text-gray-400 hover:text-gray-700 px-1 disabled:opacity-30"><i class="fas fa-arrow-down"></i></button>
+                            <button type="button" (click)="removeModifier(i)" class="text-gray-400 hover:text-red-600 px-1" [title]="t('common.remove')"><i class="fas fa-xmark"></i></button>
+                        </td>
+                    </tr>
+                    }
+                </tbody>
+            </table>
+            <div class="flex items-center gap-2">
+                <button type="button" (click)="addModifier()" class="px-3 py-1.5 rounded border text-sm hover:bg-gray-50"><i class="fas fa-plus me-1"></i>{{ t('restaurantSetup.addOption') }}</button>
+                <div class="flex-1"></div>
+                <button type="button" (click)="editing.set(null)" class="px-3 py-1.5 rounded border text-sm">{{ t('common.cancel') }}</button>
+                <button type="button" (click)="saveGroup()" [disabled]="busy()" class="px-4 py-1.5 rounded bg-green-600 text-white text-sm font-bold hover:bg-green-700 disabled:opacity-50">{{ t('common.save') }}</button>
+            </div>
+        </div>
+        } @else {
+        <div class="bg-white rounded-xl shadow-sm border p-6 text-sm text-gray-500">{{ t('restaurantSetup.groupsHint') }}</div>
+        }
+    </div>
+    }
+
+    <!-- ===================== Menu settings per product ===================== -->
+    @if (tab() === 'menu') {
+    <div class="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
+        <div class="p-3 flex flex-wrap items-center gap-3 border-b">
+            <input type="search" class="border rounded-lg px-3 py-1.5 text-sm w-72" [placeholder]="t('restaurantSetup.searchProducts')"
+                [value]="menuSearch()" (input)="menuSearch.set($any($event.target).value)">
+            <label class="text-sm flex items-center gap-1"><input type="checkbox" class="w-4" [checked]="menuOnlyActive()" (change)="menuOnlyActive.set($any($event.target).checked)">{{ t('restaurantSetup.activeOnly') }}</label>
+            <span class="text-xs text-gray-500">{{ t('restaurantSetup.menuHint') }}</span>
+        </div>
+        <datalist id="restaurantStations">
+            @for (s of stations(); track s) { <option [value]="s"></option> }
+        </datalist>
+        <div class="overflow-x-auto">
+        <table class="w-full text-sm text-start">
+            <thead class="text-xs font-semibold text-gray-600 uppercase bg-gray-50">
+                <tr class="border-b">
+                    <th class="px-3 py-2">{{ t('restaurantSetup.product') }}</th>
+                    <th class="px-3 py-2 w-56">{{ t('restaurantSetup.stockMode') }}</th>
+                    <th class="px-3 py-2 w-36">{{ t('restaurantSetup.station') }}</th>
+                    <th class="px-3 py-2 w-20 text-center">{{ t('restaurantSetup.kitchen') }}</th>
+                    <th class="px-3 py-2">{{ t('restaurantSetup.groups') }}</th>
+                    <th class="px-3 py-2 w-12"></th>
+                </tr>
+            </thead>
+            <tbody>
+                @for (m of filteredMenu(); track m.productId) {
+                <tr class="border-b border-gray-100" [class.bg-amber-50]="changed().has(m.productId)">
+                    <td class="px-3 py-1.5">
+                        <div class="font-semibold">{{ m.productName }}</div>
+                        <div class="text-xs text-gray-500">{{ m.productCode }} @if (m.categoryName) { · {{ m.categoryName }} }</div>
+                    </td>
+                    <td class="px-3 py-1.5">
+                        <select class="w-full border rounded px-1 py-1" (change)="setMenu(m.productId, 'stockMode', +$any($event.target).value)">
+                            @for (s of stockModes; track s) {
+                            <option [value]="s" [selected]="m.stockMode === s">{{ t('restaurantSetup.stockModes.' + s) }}</option>
+                            }
+                        </select>
+                        @if (m.stockMode === 1) {
+                        <a [routerLink]="['/recipe', m.productId]" class="text-xs" [class]="m.hasRecipe ? 'text-green-700' : 'text-red-600 font-semibold'">
+                            <i class="fa-solid" [class.fa-check]="m.hasRecipe" [class.fa-triangle-exclamation]="!m.hasRecipe"></i>
+                            {{ m.hasRecipe ? t('restaurantSetup.recipeOk') : t('restaurantSetup.recipeMissing') }}</a>
+                        }
+                    </td>
+                    <td class="px-3 py-1.5"><input type="text" list="restaurantStations" maxlength="50" class="w-full border-b !px-1" [placeholder]="t('kitchen.mainKitchen')"
+                        [value]="m.kitchenStation ?? ''" (input)="setMenu(m.productId, 'kitchenStation', $any($event.target).value)"></td>
+                    <td class="px-3 py-1.5 text-center"><input type="checkbox" class="w-4" [checked]="m.sendToKitchen" (change)="setMenu(m.productId, 'sendToKitchen', $any($event.target).checked)"></td>
+                    <td class="px-3 py-1.5">
+                        <div class="flex flex-wrap gap-1">
+                            @for (g of groups(); track g.groupId) {
+                            <button type="button" (click)="toggleMenuGroup(m.productId, g.groupId)" class="text-xs rounded-full border px-2 py-0.5"
+                                [class]="m.groupIds.includes(g.groupId) ? 'bg-orange-600 border-orange-600 text-white' : 'border-gray-300 text-gray-500 hover:border-gray-500'">{{ name(g) }}</button>
+                            }
+                        </div>
+                    </td>
+                    <td class="px-3 py-1.5 text-end">
+                        <button type="button" (click)="saveMenuItem(m)" [disabled]="busy() || !changed().has(m.productId)" class="text-gray-500 hover:text-green-700 px-1 disabled:opacity-30" [title]="t('common.save')"><i class="fas fa-save"></i></button>
+                    </td>
+                </tr>
+                } @empty {
+                <tr><td colspan="6" class="px-3 py-6 text-center text-gray-400">{{ t('posGrid.noProducts') }}</td></tr>
+                }
+            </tbody>
+        </table>
+        </div>
+    </div>
+    }
+
+    <!-- ===================== Settings ===================== -->
+    @if (tab() === 'settings') {
+    @if (settings(); as s) {
+    <div class="max-w-3xl bg-white rounded-xl shadow-sm border p-4 space-y-4">
+        <section class="space-y-2">
+            <h2 class="font-bold">{{ t('restaurant.serviceChargeTitle') }}</h2>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <label class="text-sm">{{ t('restaurantSetup.percent') }}
+                    <input type="number" min="0" max="100" step="0.5" dir="ltr" class="w-full border rounded px-2 py-1" [value]="s.serviceChargePercent" (input)="setSettings('serviceChargePercent', +$any($event.target).value)"></label>
+                <label class="text-sm">{{ t('restaurantSetup.soldAs') }}
+                    <select class="w-full border rounded px-2 py-1" (change)="setSettings('serviceChargeProductId', +$any($event.target).value || null)">
+                        <option value="">-</option>
+                        @for (p of productOptions(); track p.productId) { <option [value]="p.productId" [selected]="p.productId === s.serviceChargeProductId">{{ p.productName }}</option> }
+                    </select></label>
+            </div>
+            <label class="text-sm flex items-center gap-2"><input type="checkbox" class="w-4" [checked]="s.serviceChargeDineInOnly" (change)="setSettings('serviceChargeDineInOnly', $any($event.target).checked)">{{ t('restaurantSetup.dineInOnly') }}</label>
+        </section>
+        <section class="space-y-2 border-t pt-3">
+            <h2 class="font-bold">{{ t('restaurant.deliveryFee') }}</h2>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <label class="text-sm">{{ t('restaurantSetup.amount') }}
+                    <input type="number" min="0" step="0.001" dir="ltr" class="w-full border rounded px-2 py-1" [value]="s.deliveryFee" (input)="setSettings('deliveryFee', +$any($event.target).value)"></label>
+                <label class="text-sm">{{ t('restaurantSetup.soldAs') }}
+                    <select class="w-full border rounded px-2 py-1" (change)="setSettings('deliveryFeeProductId', +$any($event.target).value || null)">
+                        <option value="">-</option>
+                        @for (p of productOptions(); track p.productId) { <option [value]="p.productId" [selected]="p.productId === s.deliveryFeeProductId">{{ p.productName }}</option> }
+                    </select></label>
+            </div>
+        </section>
+        <section class="space-y-2 border-t pt-3">
+            <h2 class="font-bold">{{ t('restaurant.tip') }}</h2>
+            <label class="text-sm block">{{ t('restaurantSetup.soldAs') }}
+                <select class="w-full sm:w-1/2 border rounded px-2 py-1" (change)="setSettings('tipProductId', +$any($event.target).value || null)">
+                    <option value="">{{ t('restaurantSetup.noTips') }}</option>
+                    @for (p of productOptions(); track p.productId) { <option [value]="p.productId" [selected]="p.productId === s.tipProductId">{{ p.productName }}</option> }
+                </select></label>
+        </section>
+        <section class="space-y-2 border-t pt-3">
+            <h2 class="font-bold">{{ t('restaurant.kitchenTicket') }}</h2>
+            <label class="text-sm flex items-center gap-2"><input type="checkbox" class="w-4" [checked]="s.printKitchenTickets" (change)="setSettings('printKitchenTickets', $any($event.target).checked)">{{ t('restaurantSetup.printKitchen') }}</label>
+        </section>
+        <p class="text-xs text-gray-500 border-t pt-3">{{ t('restaurantSetup.chargesHint') }}</p>
+        <div class="flex justify-end">
+            <button type="button" (click)="saveSettings()" [disabled]="busy()" class="px-5 py-2 rounded bg-green-600 text-white font-bold hover:bg-green-700 disabled:opacity-50">{{ t('common.save') }}</button>
+        </div>
+    </div>
+    }
+    }
+</div>
+<app-touch-pad />
+</ng-container>

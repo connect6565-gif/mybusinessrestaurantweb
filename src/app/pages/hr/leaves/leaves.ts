@@ -1,0 +1,130 @@
+import { Component, computed, inject, OnInit, signal } from '@angular/core';
+import { CommonModule } from '@angular/common';
+import { ActivatedRoute, Router } from '@angular/router';
+import { TranslocoDirective, TranslocoService } from '@jsverse/transloco';
+import { Hrservice } from '../../../core/services/hr/hrservice';
+import { HrEmployeeOption, HrLeave, HrLeaveType } from '../../../shared/interfaces/hr';
+import { DateInput } from '../../../shared/components/date-input/date-input';
+import { Pager } from '../../../shared/components/pager/pager';
+import { SearchSelect } from '../../../shared/components/search-select/search-select';
+import { SearchOptionsPipe } from '../../../shared/components/search-select/search-options.pipe';
+
+import { NoticeService } from '../../../core/services/notice/notice-service';
+import { ToolbarBack } from '../../../shared/components/toolbar-back/toolbar-back';
+
+// Human Resources > Leaves (/hr/leaves) and Sick leaves (/hr/sickleaves, route data sickOnly: only sick leave types):
+// the requests a page at a time, with open / approve / undo the approval / reject / cancel beside each; + and the
+// edit button open the request page (pages/hr/leave).
+@Component({
+  selector: 'app-hr-leaves',
+  imports: [ToolbarBack, Pager, DateInput, SearchSelect, SearchOptionsPipe, CommonModule, TranslocoDirective],
+  templateUrl: './leaves.html',
+})
+export class HrLeaves implements OnInit {
+  protected readonly notice = inject(NoticeService);   // messages (shared/components/notice-host)
+  private readonly service = inject(Hrservice);
+  private readonly transloco = inject(TranslocoService);
+  private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
+
+  readonly sickOnly = !!this.route.snapshot.data['sickOnly'];
+
+  employees = signal<HrEmployeeOption[]>([]);
+  types = signal<HrLeaveType[]>([]);
+
+  // Filters
+  dateFrom = signal(`${new Date().getFullYear()}-01-01`);
+  dateTo = signal(`${new Date().getFullYear()}-12-31`);
+  employeeId = signal<number | null>(null);
+  leaveTypeId = signal<number | null>(null);
+  statusId = signal<number | null>(null);
+
+  leaves = signal<HrLeave[]>([]);
+  loading = signal(false);
+  busyId = signal<number | null>(null);
+  page = signal(1);
+  pageSize = signal(25);
+  readonly rows = computed(() => this.leaves().slice((this.page() - 1) * this.pageSize(), this.page() * this.pageSize()));
+  readonly pendingCount = computed(() => this.leaves().filter(l => l.statusId === 1).length);
+
+  // Reject: the request and the note (null: closed)
+  rejecting = signal<{ leave: HrLeave; note: string } | null>(null);
+
+  ngOnInit(): void {
+    this.service.employeeOptions().subscribe({ next: l => this.employees.set(l ?? []), error: () => {} });
+    this.service.leaveTypes().subscribe({ next: l => this.types.set(l ?? []), error: () => {} });
+    this.search();
+  }
+
+  search(): void {
+    this.loading.set(true);
+    this.service.leaves({
+      dateFrom: this.dateFrom() || null, dateTo: this.dateTo() || null, employeeId: this.employeeId(),
+      leaveTypeId: this.leaveTypeId(), statusId: this.statusId(), sickOnly: this.sickOnly,
+    }).subscribe({
+      next: (list) => { this.leaves.set(list ?? []); this.page.set(1); this.loading.set(false); },
+      error: (err) => { this.loading.set(false); this.showError(err); }
+    });
+  }
+
+  // ---- Row actions ----
+  async decide(l: HrLeave, approve: boolean): Promise<void> {
+    if (!approve) { this.rejecting.set({ leave: l, note: '' }); return; }
+    if (!(await this.notice.ask(this.transloco.translate('hr.leaves.confirmApprove', { name: l.employeeName, days: l.days })))) return;
+    this.run(l, this.service.decideLeave(l.leaveRequestId, true, null));
+  }
+
+  reject(): void {
+    const r = this.rejecting();
+    if (!r) return;
+    this.rejecting.set(null);
+    this.run(r.leave, this.service.decideLeave(r.leave.leaveRequestId, false, r.note.trim() || null));
+  }
+
+  // Undo the approval: the leave is pending again (it can be edited, approved again or cancelled)
+  async unapprove(l: HrLeave): Promise<void> {
+    if (!(await this.notice.ask(this.transloco.translate('hr.leaves.confirmUnapprove', { name: l.employeeName, days: l.days })))) return;
+    this.run(l, this.service.unapproveLeave(l.leaveRequestId));
+  }
+
+  // The request page: a new request (for the employee filtered), or one of the list
+  private readonly pagePath = this.sickOnly ? '/hr/sickleaves' : '/hr/leaves';
+  openNew(): void {
+    this.router.navigate([this.pagePath, 'new'], { queryParams: this.employeeId() ? { employeeId: this.employeeId() } : {} });
+  }
+
+  open(l: HrLeave): void {
+    this.router.navigate([this.pagePath, l.leaveRequestId]);
+  }
+
+  async cancel(l: HrLeave): Promise<void> {
+    if (!(await this.notice.ask(this.transloco.translate('hr.leaves.confirmCancel', { name: l.employeeName }), { danger: true }))) return;
+    this.run(l, this.service.cancelLeave(l.leaveRequestId));
+  }
+
+  private run(l: HrLeave, request: ReturnType<Hrservice['cancelLeave']>): void {
+    this.busyId.set(l.leaveRequestId);
+    request.subscribe({
+      next: (r) => {
+        this.busyId.set(null);
+        this.leaves.update(list => list.map(x => x.leaveRequestId === r.leaveRequestId ? r : x));
+      },
+      error: (err) => { this.busyId.set(null); this.showError(err); }
+    });
+  }
+
+  statusClass(statusId: number): string {
+    return statusId === 2 ? 'bg-emerald-100 text-emerald-800' : statusId === 1 ? 'bg-amber-100 text-amber-800'
+      : statusId === 3 ? 'bg-red-100 text-red-700' : 'bg-gray-200 text-gray-600';
+  }
+
+  private showError(err: any): void {
+    if (err?.status === 403) return;
+    this.notice.say(err?.error?.message || this.transloco.translate('messages.unexpectedError'), 'error');
+  }
+}
+
+function today(): string {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}

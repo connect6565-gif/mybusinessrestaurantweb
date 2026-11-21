@@ -1,0 +1,377 @@
+<ng-container *transloco="let t">
+<div class="min-h-screen bg-gray-50 p-2 space-y-2">
+
+    <!-- Header and toolbar -->
+    <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-3">
+        <div class="flex flex-wrap items-center justify-between gap-3 mb-3">
+            <div class="flex items-center gap-3">
+                <h1 class="text-2xl font-bold text-gray-800">{{ t('landedCost.title') }}</h1>
+                @if (code()) { <span class="font-mono text-gray-500" dir="ltr">{{ code() }}</span> }
+                <span class="text-xs font-semibold rounded-full px-2 py-0.5"
+                    [class.bg-amber-100]="statusId() === Status.Saved" [class.text-amber-800]="statusId() === Status.Saved"
+                    [class.bg-emerald-100]="statusId() === Status.Posted" [class.text-emerald-800]="statusId() === Status.Posted"
+                    [class.bg-red-100]="statusId() === Status.Cancelled" [class.text-red-700]="statusId() === Status.Cancelled">{{ t('landedCost.status.' + statusKey()) }}</span>
+                @if (isPostedToAccounting()) {
+                <span class="text-xs font-semibold rounded-full px-2 py-0.5 bg-indigo-100 text-indigo-800"><i class="fa-solid fa-book me-1"></i>{{ t('landedCost.inAccounting') }}</span>
+                }
+            </div>
+            <div class="flex items-center">
+                <button type="button" (click)="newDoc()" class="toolbar-btn" [title]="t('landedCost.new')"><i class="fas fa-plus"></i></button>
+                <button type="button" (click)="save()" class="toolbar-btn" [disabled]="!editable() || busy()" [title]="t('common.save')"><i class="fas fa-save"></i></button>
+                <button type="button" (click)="post()" class="toolbar-btn" [disabled]="!id() || !editable() || busy()" [title]="t('common.post')"><i class="fas fa-check-circle"></i></button>
+                <button type="button" (click)="unpost()" class="toolbar-btn" [disabled]="statusId() !== Status.Posted || isPostedToAccounting() || busy()" [title]="t('common.unpost')"><i class="fas fa-undo"></i></button>
+                <button type="button" (click)="cancel()" class="toolbar-btn" [disabled]="!id() || !editable() || busy()" [title]="t('common.cancel')"><i class="fas fa-ban"></i></button>
+                <a routerLink="/landedcosts" class="toolbar-btn" [title]="t('landedCost.list')"><i class="fas fa-list"></i></a>
+                <app-toolbar-back to="/landedcosts" />
+            </div>
+        </div>
+
+        @if (loading()) {
+        <div class="p-6 text-center text-gray-400"><i class="fa-solid fa-spinner fa-spin text-xl"></i></div>
+        } @else {
+        <div class="grid grid-cols-1 md:grid-cols-4 gap-2 text-sm">
+            <div class="flex items-center gap-2">
+                <label class="w-32 shrink-0 font-semibold text-gray-700">{{ t('common.date') }}</label>
+                <app-date-input class="w-full" inputClass="w-full px-3 py-2 border border-gray-300 rounded-lg" [disabled]="!editable()"
+                    [value]="date()" (valueChange)="date.set($event); dirty.set(true)" />
+            </div>
+            <div class="flex items-center gap-2">
+                <label class="w-32 shrink-0 font-semibold text-gray-700">{{ t('purchaseOrder.short') }}</label>
+                <span class="w-full px-3 py-2 border border-gray-200 rounded-lg bg-gray-50 font-mono" dir="ltr">{{ poCode() || '—' }}</span>
+            </div>
+            <div class="md:col-span-2 flex items-center gap-2">
+                <label class="w-32 shrink-0 font-semibold text-gray-700">{{ t('common.note') }}</label>
+                <input type="text" maxlength="1000" class="w-full px-3 py-2 border border-gray-300 rounded-lg disabled:bg-gray-50" [disabled]="!editable()"
+                    [value]="notes()" (input)="notes.set($any($event.target).value); dirty.set(true)" [placeholder]="t('landedCost.notesPlaceholder')">
+            </div>
+        </div>
+
+        <!-- Totals -->
+        <div class="grid grid-cols-2 md:grid-cols-4 gap-2 mt-3 text-sm">
+            <div class="rounded-lg border border-gray-200 px-3 py-2">
+                <div class="text-xs text-gray-500">{{ t('landedCost.goodsValue') }}</div>
+                <div class="font-mono font-semibold" dir="ltr">{{ linesValue() | price }} {{ base()?.currencyCode }}</div>
+            </div>
+            <div class="rounded-lg border border-indigo-200 bg-indigo-50 px-3 py-2">
+                <div class="text-xs text-indigo-700">{{ t('landedCost.total') }}</div>
+                <div class="font-mono font-semibold text-indigo-900" dir="ltr">{{ total() | price }} {{ base()?.currencyCode }}
+                    @if (linesValue() > 0) { <span class="text-xs font-normal ms-1">({{ (total() / linesValue() * 100) | number:'1.1-2' }}%)</span> }
+                </div>
+            </div>
+            @if (statusId() === Status.Posted) {
+            <div class="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2">
+                <div class="text-xs text-green-700">{{ t('landedCost.toStock') }}</div>
+                <div class="font-mono font-semibold text-green-900" dir="ltr">{{ stockAmount() ?? 0 | price }}</div>
+            </div>
+            <div class="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2">
+                <div class="text-xs text-amber-700">{{ t('landedCost.toCogs') }}</div>
+                <div class="font-mono font-semibold text-amber-900" dir="ltr">{{ cogsAmount() ?? 0 | price }}</div>
+            </div>
+            }
+        </div>
+        }
+    </div>
+
+    <!-- The receivings -->
+    <div class="bg-white rounded-xl shadow-sm border border-gray-200">
+        <div class="flex items-center justify-between px-3 py-2 border-b">
+            <div>
+                <h2 class="font-bold text-gray-700 uppercase text-sm tracking-wider">{{ t('landedCost.receivings') }}</h2>
+                <p class="text-xs text-gray-500">{{ t('landedCost.receivingsHint') }}</p>
+            </div>
+            <button type="button" (click)="openPicker()" class="toolbar-btn" [disabled]="!editable()" [title]="t('landedCost.addReceivings')"><i class="fas fa-plus"></i></button>
+        </div>
+        <div class="overflow-x-auto">
+            <table class="w-full text-sm text-start">
+                <thead class="text-xs font-semibold text-gray-600 uppercase bg-gray-50">
+                    <tr class="border-b">
+                        <th class="px-3 py-2">{{ t('receiving.code') }}</th>
+                        <th class="px-3 py-2">{{ t('common.date') }}</th>
+                        <th class="px-3 py-2">{{ t('common.invoiceNumber') }}</th>
+                        <th class="px-3 py-2">{{ t('common.supplier') }}</th>
+                        <th class="px-3 py-2">{{ t('common.location') }}</th>
+                        <th class="px-3 py-2">{{ t('currency.currency') }}</th>
+                        <th class="px-3 py-2 text-end">{{ t('landedCost.localValue') }}</th>
+                        <th class="px-3 py-2 text-end">{{ t('landedCost.landedSoFar') }}</th>
+                        <th class="px-3 py-2 w-10"></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @for (r of receivings(); track r.receivingId) {
+                    <tr class="border-b border-gray-100">
+                        <td class="px-3 py-2 font-mono font-semibold" dir="ltr"><a [routerLink]="[r.isImport ? '/importreceiving' : '/receiving']" [queryParams]="{ id: r.receivingId }" class="hover:underline">{{ r.receivingCode }}</a></td>
+                        <td class="px-3 py-2 whitespace-nowrap">{{ r.receivingDate | date:'dd-MM-yyyy' }}</td>
+                        <td class="px-3 py-2 font-mono text-xs" dir="ltr">{{ r.invoiceNumber }}</td>
+                        <td class="px-3 py-2">{{ r.supplierName }}</td>
+                        <td class="px-3 py-2">{{ r.locationName }}</td>
+                        <td class="px-3 py-2 font-mono text-xs" dir="ltr">{{ r.currencyCode ? r.currencyCode + ' × ' + r.exchangeRate : base()?.currencyCode }}</td>
+                        <td class="px-3 py-2 text-end font-mono">{{ r.localValue | price }}</td>
+                        <td class="px-3 py-2 text-end font-mono text-gray-500">{{ r.landedSoFar ? (r.landedSoFar | price) : '—' }}</td>
+                        <td class="px-3 py-2 text-center">
+                            @if (editable()) {
+                            <button type="button" (click)="removeReceiving(r)" class="text-gray-400 hover:text-red-600" [title]="t('common.remove')"><i class="fa-solid fa-trash"></i></button>
+                            }
+                        </td>
+                    </tr>
+                    } @empty {
+                    <tr><td colspan="9" class="p-4 text-center text-gray-400">{{ t('landedCost.noReceivings') }}</td></tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- The costs -->
+    <div class="bg-white rounded-xl shadow-sm border border-gray-200">
+        <div class="flex items-center justify-between px-3 py-2 border-b">
+            <div>
+                <h2 class="font-bold text-gray-700 uppercase text-sm tracking-wider">{{ t('landedCost.charges') }}</h2>
+                <p class="text-xs text-gray-500">{{ t('landedCost.chargesHint') }}</p>
+            </div>
+            <button type="button" (click)="addCharge()" class="toolbar-btn" [disabled]="!editable()" [title]="t('common.addRow')"><i class="fas fa-plus"></i></button>
+        </div>
+        <div class="overflow-x-auto">
+            <table class="w-full text-sm text-start">
+                <thead class="text-xs font-semibold text-gray-600 uppercase bg-gray-50">
+                    <tr class="border-b">
+                        <th class="px-2 py-2 min-w-44">{{ t('landedCost.type') }}</th>
+                        <th class="px-2 py-2 w-32">{{ t('landedCost.reference') }}</th>
+                        <th class="px-2 py-2 w-24">{{ t('currency.currency') }}</th>
+                        <th class="px-2 py-2 w-32">{{ t('landedCost.amount') }}</th>
+                        <th class="px-2 py-2 w-28">{{ t('currency.rate') }}</th>
+                        <th class="px-2 py-2 w-32 text-end">{{ t('landedCost.localAmount') }}</th>
+                        <th class="px-2 py-2 w-36">{{ t('landedCost.method') }}</th>
+                        <th class="px-2 py-2 min-w-60">{{ t('landedCost.creditAccount') }}</th>
+                        <th class="px-2 py-2 w-10"></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @for (c of charges(); track c.key) {
+                    <tr class="border-b border-gray-100 align-top">
+                        <td class="px-2 py-1.5">
+                            <select class="w-full border rounded !px-2 py-1 disabled:bg-gray-50" [disabled]="!editable()" (change)="setCharge(c, 'overheadTypeId', +$any($event.target).value || null)">
+                                <option value="" [selected]="!c.overheadTypeId">{{ t('landedCost.chooseType') }}</option>
+                                @for (ty of types(); track ty.overheadTypeId) {
+                                @if (ty.isActive || ty.overheadTypeId === c.overheadTypeId) {
+                                <option [value]="ty.overheadTypeId" [selected]="ty.overheadTypeId === c.overheadTypeId">{{ typeLabel(ty) }}</option>
+                                }
+                                }
+                            </select>
+                        </td>
+                        <td class="px-2 py-1.5"><input type="text" maxlength="100" dir="ltr" class="w-full border rounded !px-2 py-1 disabled:bg-gray-50" [disabled]="!editable()"
+                            [value]="c.reference ?? ''" (input)="setCharge(c, 'reference', $any($event.target).value)" [placeholder]="t('landedCost.referencePlaceholder')"></td>
+                        <td class="px-2 py-1.5">
+                            <select class="w-full border rounded !px-2 py-1 disabled:bg-gray-50" [disabled]="!editable()" (change)="setCharge(c, 'currencyId', +$any($event.target).value || null)">
+                                @for (cur of currencies(); track cur.currencyId) {
+                                @if (cur.isActive || cur.currencyId === c.currencyId) {
+                                <option [value]="cur.isBase ? '' : cur.currencyId" [selected]="cur.isBase ? !isForeign(c) : cur.currencyId === c.currencyId">{{ currencyLabel(cur) }}</option>
+                                }
+                                }
+                            </select>
+                        </td>
+                        <td class="px-2 py-1.5"><input type="number" min="0" step="0.001" dir="ltr" class="w-full border rounded !px-2 py-1 disabled:bg-gray-50" [disabled]="!editable()"
+                            [value]="c.foreignAmount || ''" (input)="setCharge(c, 'foreignAmount', +$any($event.target).value)"></td>
+                        <td class="px-2 py-1.5"><input type="number" min="0" step="0.000001" dir="ltr" class="w-full border rounded !px-2 py-1 read-only:bg-gray-50 disabled:bg-gray-50"
+                            [disabled]="!editable()" [readonly]="!isForeign(c)" [value]="isForeign(c) ? c.exchangeRate : 1" (input)="setCharge(c, 'exchangeRate', +$any($event.target).value)"></td>
+                        <td class="px-2 py-1.5 text-end font-mono font-semibold pt-2.5" dir="ltr">{{ localAmounts().get(c.key) ?? 0 | price }}</td>
+                        <td class="px-2 py-1.5">
+                            <select class="w-full border rounded !px-2 py-1 disabled:bg-gray-50" [disabled]="!editable()" (change)="setCharge(c, 'allocationMethod', $any($event.target).value)">
+                                @for (m of methods; track m) { <option [value]="m" [selected]="m === (c.allocationMethod ?? 'VALUE')">{{ t('landedCost.methods.' + m) }}</option> }
+                            </select>
+                        </td>
+                        <!-- The overhead type's account (set on Cost overhead types) -->
+                        <td class="px-2 py-1.5 pt-2.5 text-xs" [class.text-amber-700]="!hasTypeAccount(c)" [class.text-gray-600]="hasTypeAccount(c)">
+                            @if (c.overheadTypeId) {
+                            @if (!hasTypeAccount(c)) { <i class="fa-solid fa-triangle-exclamation me-1"></i> }{{ typeAccount(c) }}
+                            } @else { — }
+                        </td>
+                        <td class="px-2 py-1.5 text-center pt-2.5">
+                            @if (editable()) {
+                            <button type="button" (click)="removeCharge(c)" class="text-gray-400 hover:text-red-600" [title]="t('common.remove')"><i class="fa-solid fa-trash"></i></button>
+                            }
+                        </td>
+                    </tr>
+                    } @empty {
+                    <tr><td colspan="9" class="p-4 text-center text-gray-400">{{ t('landedCost.noCharges') }}</td></tr>
+                    }
+                </tbody>
+                @if (charges().length) {
+                <tfoot class="bg-gray-50 font-semibold">
+                    <tr><td colspan="5" class="px-2 py-2 text-end">{{ t('landedCost.total') }}</td>
+                        <td class="px-2 py-2 text-end font-mono" dir="ltr">{{ total() | price }}</td><td colspan="3"></td></tr>
+                </tfoot>
+                }
+            </table>
+        </div>
+    </div>
+
+    <!-- How the costs are spread over the received lines -->
+    @if (lines().length && charges().length) {
+    <div class="bg-white rounded-xl shadow-sm border border-gray-200">
+        <div class="px-3 py-2 border-b">
+            <h2 class="font-bold text-gray-700 uppercase text-sm tracking-wider">{{ t('landedCost.spread') }}</h2>
+            <p class="text-xs text-gray-500">{{ t('landedCost.spreadHint') }}</p>
+        </div>
+        <div class="overflow-x-auto max-h-[60vh]">
+            <table class="w-full text-sm text-start">
+                <thead class="text-xs font-semibold text-gray-600 uppercase bg-gray-50 sticky top-0 z-10">
+                    <tr class="border-b">
+                        <th class="px-2 py-2">{{ t('receiving.code') }}</th>
+                        <th class="px-2 py-2 min-w-48">{{ t('lines.product') }}</th>
+                        <th class="px-2 py-2 text-end">{{ t('landedCost.baseQty') }}</th>
+                        <th class="px-2 py-2 text-end">{{ t('landedCost.localValue') }}</th>
+                        @for (c of charges(); track c.key) {
+                        <th class="px-2 py-2 text-end min-w-28" [class.bg-amber-50]="c.allocationMethod === 'MANUAL'">
+                            {{ chargeTypeName(c) }}
+                            <div class="font-normal normal-case text-gray-400">{{ t('landedCost.methods.' + (c.allocationMethod ?? 'VALUE')) }}</div>
+                        </th>
+                        }
+                        <th class="px-2 py-2 text-end">{{ t('landedCost.lineTotal') }}</th>
+                        <th class="px-2 py-2 text-end">{{ t('landedCost.perUnit') }}</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @for (l of lines(); track l.receivingId + '|' + l.serialNumber) {
+                    <tr class="border-b border-gray-100">
+                        <td class="px-2 py-1.5 font-mono text-xs" dir="ltr">{{ receivingCode(l.receivingId) }}</td>
+                        <td class="px-2 py-1.5"><span class="font-mono text-xs text-gray-400 me-1" dir="ltr">{{ l.productCode }}</span>{{ l.productName }}</td>
+                        <td class="px-2 py-1.5 text-end font-mono">{{ l.baseQty | number:'1.0-4' }}</td>
+                        <td class="px-2 py-1.5 text-end font-mono">{{ l.lineValue | price }}</td>
+                        @for (c of charges(); track c.key) {
+                        <td class="px-2 py-1.5 text-end font-mono" [class.bg-amber-50]="c.allocationMethod === 'MANUAL'">
+                            @if (c.allocationMethod === 'MANUAL' && editable()) {
+                            <input type="number" min="0" step="0.001" dir="ltr" class="w-24 border rounded !px-1 py-0.5 text-end"
+                                [value]="share(c, l) || ''" (input)="setManual(c, l, $any($event.target).value)">
+                            } @else {
+                            {{ share(c, l) | price }}
+                            }
+                        </td>
+                        }
+                        <td class="px-2 py-1.5 text-end font-mono font-semibold">{{ lineTotal(l) | price }}</td>
+                        <td class="px-2 py-1.5 text-end font-mono text-indigo-700">+{{ perUnit(l) | number:'1.3-6' }}</td>
+                    </tr>
+                    }
+                </tbody>
+                <tfoot class="bg-gray-50 font-semibold">
+                    <tr>
+                        <td colspan="3" class="px-2 py-2 text-end">{{ t('common.total') }}</td>
+                        <td class="px-2 py-2 text-end font-mono">{{ linesValue() | price }}</td>
+                        @for (c of charges(); track c.key) {
+                        <td class="px-2 py-2 text-end font-mono"
+                            [class.text-red-700]="c.allocationMethod === 'MANUAL' && chargeSpreadTotal(c) !== (localAmounts().get(c.key) ?? 0)">
+                            {{ chargeSpreadTotal(c) | price }}
+                            @if (c.allocationMethod === 'MANUAL' && chargeSpreadTotal(c) !== (localAmounts().get(c.key) ?? 0)) {
+                            <div class="text-xs font-normal">{{ t('landedCost.ofAmount', { amount: (localAmounts().get(c.key) ?? 0) }) }}</div>
+                            }
+                        </td>
+                        }
+                        <td class="px-2 py-2 text-end font-mono">{{ total() | price }}</td>
+                        <td></td>
+                    </tr>
+                </tfoot>
+            </table>
+        </div>
+    </div>
+    }
+
+    <!-- After posting: what went into the stock value and what to cost of sales -->
+    @if (postedItems().length) {
+    <div class="bg-white rounded-xl shadow-sm border border-gray-200">
+        <div class="px-3 py-2 border-b">
+            <h2 class="font-bold text-gray-700 uppercase text-sm tracking-wider">{{ t('landedCost.postedTitle') }}</h2>
+            <p class="text-xs text-gray-500">{{ t('landedCost.postedHint') }}</p>
+        </div>
+        <div class="overflow-x-auto">
+            <table class="w-full text-sm text-start">
+                <thead class="text-xs font-semibold text-gray-600 uppercase bg-gray-50">
+                    <tr class="border-b">
+                        <th class="px-3 py-2 min-w-48">{{ t('lines.product') }}</th>
+                        <th class="px-3 py-2">{{ t('common.location') }}</th>
+                        <th class="px-3 py-2 text-end">{{ t('landedCost.received') }}</th>
+                        <th class="px-3 py-2 text-end">{{ t('landedCost.onHand') }}</th>
+                        <th class="px-3 py-2 text-end">{{ t('landedCost.allocated') }}</th>
+                        <th class="px-3 py-2 text-end">{{ t('landedCost.toStock') }}</th>
+                        <th class="px-3 py-2 text-end">{{ t('landedCost.toCogs') }}</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @for (p of postedItems(); track p.itemId + '|' + p.locationId) {
+                    <tr class="border-b border-gray-100">
+                        <td class="px-3 py-1.5"><span class="font-mono text-xs text-gray-400 me-1" dir="ltr">{{ p.productCode }}</span>{{ p.productName }}</td>
+                        <td class="px-3 py-1.5">{{ p.locationName }}</td>
+                        <td class="px-3 py-1.5 text-end font-mono">{{ p.receivedQty | number:'1.0-4' }}</td>
+                        <td class="px-3 py-1.5 text-end font-mono">{{ p.qtyOnHand | number:'1.0-4' }}</td>
+                        <td class="px-3 py-1.5 text-end font-mono">{{ p.allocated | price }}</td>
+                        <td class="px-3 py-1.5 text-end font-mono text-green-800">{{ p.stockAmount | price }}</td>
+                        <td class="px-3 py-1.5 text-end font-mono text-amber-800">{{ p.cogsAmount | price }}</td>
+                    </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+    }
+
+    <!-- Add receivings -->
+    @if (pickerOpen()) {
+    <div class="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-3" (click)="pickerOpen.set(false)">
+        <div class="w-full max-w-4xl bg-white rounded-xl shadow-2xl overflow-hidden flex flex-col max-h-[85vh]" (click)="$event.stopPropagation()">
+            <div class="flex items-center justify-between px-4 py-3 border-b bg-gray-50">
+                <h3 class="font-bold text-gray-800"><i class="fa-solid fa-truck-ramp-box text-indigo-600 me-2"></i>{{ t('landedCost.addReceivings') }}</h3>
+                <button type="button" (click)="pickerOpen.set(false)" class="text-gray-400 hover:text-red-500" [title]="t('common.close')"><i class="fa fa-times text-lg"></i></button>
+            </div>
+            <form class="flex items-center gap-2 px-4 py-2 border-b text-sm" (submit)="$event.preventDefault(); searchPicker()">
+                <input type="search" class="flex-1 px-3 py-1.5 border rounded-lg" [value]="pickerSearch()" (input)="pickerSearch.set($any($event.target).value)"
+                    [placeholder]="t('landedCost.pickerSearch')">
+                <button type="submit" class="bg-blue-600 text-white px-3 py-1.5 rounded-lg hover:bg-blue-700" [title]="t('common.search')"><i class="fa-solid fa-magnifying-glass"></i></button>
+            </form>
+            <div class="overflow-y-auto flex-1">
+                <table class="w-full text-sm text-start">
+                    <thead class="text-xs font-semibold text-gray-600 uppercase bg-gray-50 sticky top-0">
+                        <tr class="border-b">
+                            <th class="px-3 py-2 w-10"></th>
+                            <th class="px-3 py-2">{{ t('receiving.code') }}</th>
+                            <th class="px-3 py-2">{{ t('common.date') }}</th>
+                            <th class="px-3 py-2">{{ t('purchaseOrder.short') }}</th>
+                            <th class="px-3 py-2">{{ t('common.supplier') }}</th>
+                            <th class="px-3 py-2">{{ t('common.location') }}</th>
+                            <th class="px-3 py-2 text-end">{{ t('landedCost.localValue') }}</th>
+                            <th class="px-3 py-2 text-end">{{ t('landedCost.landedSoFar') }}</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @if (pickerLoading()) {
+                        <tr><td colspan="8" class="p-6 text-center text-gray-400"><i class="fa-solid fa-spinner fa-spin"></i></td></tr>
+                        }
+                        @for (r of pickerList(); track r.receivingId) {
+                        <tr class="border-b border-gray-100 hover:bg-gray-50 cursor-pointer" (click)="togglePick(r.receivingId, !pickerChosen().has(r.receivingId))">
+                            <td class="px-3 py-2 text-center"><input type="checkbox" class="w-4 h-4" [checked]="pickerChosen().has(r.receivingId)" (click)="$event.stopPropagation()"
+                                (change)="togglePick(r.receivingId, $any($event.target).checked)"></td>
+                            <td class="px-3 py-2 font-mono font-semibold" dir="ltr">{{ r.receivingCode }}
+                                @if (r.invoiceNumber) { <div class="text-xs font-normal text-gray-400">{{ r.invoiceNumber }}</div> }</td>
+                            <td class="px-3 py-2 whitespace-nowrap">{{ r.receivingDate | date:'dd-MM-yyyy' }}</td>
+                            <td class="px-3 py-2 font-mono text-xs" dir="ltr">{{ r.poCode || '—' }}</td>
+                            <td class="px-3 py-2">{{ r.supplierName }}</td>
+                            <td class="px-3 py-2">{{ r.locationName }}</td>
+                            <td class="px-3 py-2 text-end font-mono">{{ r.localValue | price }}
+                                @if (r.currencyCode) { <div class="text-xs text-gray-400" dir="ltr">{{ r.currencyCode }} × {{ r.exchangeRate }}</div> }</td>
+                            <td class="px-3 py-2 text-end font-mono text-gray-500">{{ r.landedSoFar ? (r.landedSoFar | price) : '—' }}</td>
+                        </tr>
+                        } @empty {
+                        @if (!pickerLoading()) {
+                        <tr><td colspan="8" class="p-6 text-center text-gray-400">{{ t('landedCost.pickerNone') }}</td></tr>
+                        }
+                        }
+                    </tbody>
+                </table>
+            </div>
+            <div class="flex justify-end gap-2 px-4 py-3 border-t bg-gray-50">
+                <button type="button" (click)="pickerOpen.set(false)" class="px-4 py-2 rounded-lg border border-gray-300 text-gray-700 hover:bg-gray-100">{{ t('common.cancel') }}</button>
+                <button type="button" (click)="addPicked()" [disabled]="!pickerChosen().size"
+                    class="px-4 py-2 rounded-lg bg-indigo-600 text-white hover:bg-indigo-700 font-medium disabled:opacity-50">{{ t('landedCost.addSelected', { count: pickerChosen().size }) }}</button>
+            </div>
+        </div>
+    </div>
+    }
+</div>
+</ng-container>

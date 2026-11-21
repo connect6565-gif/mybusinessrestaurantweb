@@ -1,0 +1,119 @@
+<ng-container *transloco="let t">
+<div class="min-h-screen bg-gray-50 p-2 space-y-2">
+
+    <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-3 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+            <div>
+                <h1 class="text-2xl font-bold text-gray-800">{{ sickOnly ? t('hr.leaves.sickPageTitle') : t('hr.leaves.pageTitle') }}
+                    @if (current(); as c) {
+                    <span class="ms-2 align-middle font-mono text-base text-gray-600" dir="ltr">#{{ c.leaveRequestId }}</span>
+                    <span class="ms-2 align-middle text-xs font-semibold rounded px-2 py-0.5" [class]="statusClass(c.statusId)">{{ t('hr.leaveStatus.' + c.statusId) }}</span>
+                    } @else {
+                    <span class="ms-2 align-middle text-xs font-semibold text-amber-700 bg-amber-50 border border-amber-200 rounded px-2 py-0.5">{{ t('hr.leaves.new') }}</span>
+                    }
+                    @if (isDirty() && current()) { <span class="ms-2 align-middle text-xs font-semibold text-blue-700 bg-blue-50 border border-blue-200 rounded px-2 py-0.5">{{ t('recipes.unsaved') }}</span> }
+                </h1>
+                <p class="text-xs text-gray-500 max-w-3xl">{{ t('hr.leaves.pageSubtitle') }}</p>
+            </div>
+            <div class="flex justify-end">
+                <button type="button" (click)="newLeave()" class="toolbar-btn" [title]="t('hr.leaves.new')"><i class="fas fa-plus"></i></button>
+                <button type="button" (click)="save()" class="toolbar-btn" [disabled]="!isPending() || isBusy()" [title]="t('common.save')"><i class="fas fa-save"></i></button>
+                <button type="button" (click)="print()" class="toolbar-btn" [disabled]="isNew()" [title]="t('common.print')"><i class="fas fa-print"></i></button>
+                <button type="button" (click)="approve()" class="toolbar-btn" [disabled]="!isPending() || isBusy()" [title]="t('hr.leaves.approvePost')"><i class="fas fa-check-circle"></i></button>
+                <button type="button" (click)="unapprove()" class="toolbar-btn" [disabled]="!isApproved() || isBusy()" [title]="t('hr.leaves.unapprove')"><i class="fa-solid fa-rotate-left"></i></button>
+                <button type="button" (click)="cancel()" class="toolbar-btn" [disabled]="isNew() || !(isPending() || isApproved()) || isBusy()" [title]="t('hr.leaves.cancelLeave')"><i class="fas fa-ban"></i></button>
+                <button type="button" (click)="openReject()" class="toolbar-btn" [disabled]="isNew() || !isPending() || isBusy()" [title]="t('hr.leaves.reject')"><i class="fas fa-times-circle"></i></button>
+                <button type="button" (click)="backToList()" class="toolbar-btn" [title]="t('common.back')"><i class="fa-solid fa-arrow-right-to-bracket flip-rtl"></i></button>
+            </div>
+        </div>
+
+        @if (isApproved()) {
+        <p class="text-xs text-emerald-800 bg-emerald-50 border border-emerald-200 rounded-lg px-3 py-2"><i class="fa-solid fa-lock me-1"></i>{{ t('hr.leaves.approvedLocked') }}</p>
+        }
+
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-2 text-sm">
+            <div class="flex items-center gap-2 md:col-span-2">
+                <span class="w-32 shrink-0 font-semibold text-gray-700">{{ t('hr.employee') }}</span>
+                <app-search-select class="block w-full" [selected]="form().employeeId" (picked)="patch({ employeeId: $event })" [disabled]="!isPending()"
+                    [options]="activeEmployees() | searchOptions:'employeeId':'name':'employeeCode'" [noneLabel]="t('common.select')" [placeholder]="t('common.select')" [noResultsText]="t('common.noResults')" />
+            </div>
+            <label class="flex items-center gap-2">
+                <span class="w-32 shrink-0 font-semibold text-gray-700">{{ t('hr.leaveType') }}</span>
+                <select class="w-full border rounded-lg px-2 py-2 bg-white" [disabled]="!isPending()" (change)="patch({ leaveTypeId: +$any($event.target).value || null })">
+                    <option value="" [selected]="!form().leaveTypeId">{{ t('common.select') }}</option>
+                    @for (lt of formTypes(); track lt.id) { <option [value]="lt.id" [selected]="lt.id === form().leaveTypeId">{{ lt.name }}</option> }
+                </select>
+            </label>
+            <div class="flex items-center gap-2">
+                <span class="w-32 shrink-0 font-semibold text-gray-700">{{ t('hr.leaves.from') }}</span>
+                <app-date-input class="w-full" inputClass="border rounded-lg !px-3 py-2" [disabled]="!isPending()" [value]="form().fromDate" (valueChange)="patch({ fromDate: $event })" />
+            </div>
+            <div class="flex items-center gap-2">
+                <span class="w-32 shrink-0 font-semibold text-gray-700">{{ t('hr.leaves.to') }}</span>
+                <app-date-input class="w-full" inputClass="border rounded-lg !px-3 py-2" [disabled]="!isPending()" [value]="form().toDate" (valueChange)="patch({ toDate: $event })" />
+            </div>
+            <label class="flex items-center gap-2">
+                <span class="w-32 shrink-0 font-semibold text-gray-700">{{ t('hr.leaves.days') }}</span>
+                <input type="number" min="0.5" step="0.5" [max]="calendarDays()" class="w-full border rounded-lg !px-3 py-2 text-end font-mono" [disabled]="!isPending()"
+                    [placeholder]="calendarDays()" [value]="form().days ?? ''" (input)="patch({ days: +$any($event.target).value || null })">
+            </label>
+            <p class="md:col-span-3 text-xs text-gray-500 md:ps-34">{{ t('hr.leaves.daysHint', { n: calendarDays() }) }}</p>
+            <label class="flex items-center gap-2 md:col-span-3">
+                <span class="w-32 shrink-0 font-semibold text-gray-700">{{ t('hr.leaves.reason') }}</span>
+                <input type="text" maxlength="500" class="w-full border rounded-lg !px-3 py-2" [disabled]="!isPending()" [value]="form().reason" (input)="patch({ reason: $any($event.target).value })">
+            </label>
+        </div>
+    </div>
+
+    <!-- The employee's balance of the leave type -->
+    <div class="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
+        <div class="p-4 border-b border-gray-100 bg-gray-50">
+            <h2 class="font-bold text-gray-700 uppercase text-sm tracking-wider">{{ t('hr.leaves.balanceTitle') }}</h2>
+        </div>
+        <div class="p-4 text-sm space-y-2">
+            @if (balance(); as b) {
+            <div class="grid grid-cols-2 md:grid-cols-5 gap-2">
+                <div class="rounded-lg border px-3 py-2"><div class="text-xs text-gray-500">{{ t('hr.leaves.entitled') }}</div><div class="font-mono text-lg">{{ b.entitled | number:'1.0-2' }}</div></div>
+                <div class="rounded-lg border px-3 py-2"><div class="text-xs text-gray-500">{{ t('hr.leaves.taken') }}</div><div class="font-mono text-lg">{{ b.taken | number:'1.0-2' }}</div></div>
+                <div class="rounded-lg border px-3 py-2"><div class="text-xs text-gray-500">{{ t('hr.leaves.pendingDays') }}</div><div class="font-mono text-lg">{{ b.pending | number:'1.0-2' }}</div></div>
+                <div class="rounded-lg border px-3 py-2"><div class="text-xs text-gray-500">{{ t('hr.leaves.balanceNow') }}</div><div class="font-mono text-lg font-bold">{{ b.balance | number:'1.0-2' }}</div></div>
+                <div class="rounded-lg border px-3 py-2" [class.border-red-200]="isPending() && requestedDays() > b.balance" [class.bg-red-50]="isPending() && requestedDays() > b.balance"
+                    [class.border-emerald-200]="!isPending() || requestedDays() <= b.balance" [class.bg-emerald-50]="!isPending() || requestedDays() <= b.balance">
+                    <div class="text-xs text-gray-500">{{ t('hr.leaves.thisRequest') }}</div><div class="font-mono text-lg">{{ requestedDays() | number:'1.0-2' }}</div></div>
+            </div>
+            @if (isPending() && requestedDays() > b.balance) { <p class="text-xs text-red-700">{{ t('hr.leaves.overBalance') }}</p> }
+            } @else if (formType()?.accrual === 'NONE') {
+            <p class="text-gray-500">{{ t('hr.leaves.noBalanceKept') }}</p>
+            } @else {
+            <p class="text-gray-400">{{ t('hr.leaves.chooseEmployeeType') }}</p>
+            }
+            @if (formType() && formType()!.payPercent < 100) {
+            <p class="text-xs text-amber-700"><i class="fa-solid fa-circle-info me-1"></i>{{ t('hr.leaves.unpaidHint', { p: formType()!.payPercent }) }}</p>
+            }
+        </div>
+    </div>
+
+    @if (current(); as c) {
+    <p class="text-xs text-gray-500 px-1">
+        {{ t('production.createdBy', { name: c.createdByName || '—', date: (c.createdAt | date:'dd-MM-yyyy HH:mm') }) }}
+        @if (c.decidedAt) { · {{ t('hr.leaves.decidedByOn', { status: t('hr.leaveStatus.' + c.statusId), name: c.decidedByName || '—', date: (c.decidedAt | date:'dd-MM-yyyy HH:mm') }) }} }
+        @if (c.decisionNote) { · <span class="italic">{{ c.decisionNote }}</span> }
+    </p>
+    }
+</div>
+
+<!-- Reject: the note -->
+@if (rejectNote() !== null) {
+<div class="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4" (click)="rejectNote.set(null)">
+    <div class="bg-white rounded-xl shadow-xl w-full max-w-md p-4 space-y-3 text-sm" (click)="$event.stopPropagation()">
+        <h2 class="text-lg font-bold text-gray-800"><i class="fas fa-times-circle me-2 text-red-500"></i>{{ t('hr.leaves.reject') }}</h2>
+        <label class="flex flex-col gap-1"><span class="font-semibold text-gray-700">{{ t('hr.leaves.rejectReason') }}</span>
+            <input type="text" maxlength="500" class="border rounded-lg !px-3 py-2" [value]="rejectNote()" (input)="rejectNote.set($any($event.target).value)" (keydown.enter)="reject()"></label>
+        <div class="flex justify-end gap-2">
+            <button type="button" (click)="rejectNote.set(null)" class="px-4 py-2 rounded-lg border hover:bg-gray-50">{{ t('common.close') }}</button>
+            <button type="button" (click)="reject()" class="px-4 py-2 rounded-lg bg-red-600 text-white font-semibold hover:bg-red-700">{{ t('hr.leaves.reject') }}</button>
+        </div>
+    </div>
+</div>
+}
+</ng-container>

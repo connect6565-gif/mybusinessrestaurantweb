@@ -1,0 +1,88 @@
+<ng-container *transloco="let t">
+<div class="min-h-screen bg-gray-50 p-2 space-y-2">
+    <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-3">
+        <h1 class="text-2xl font-bold text-gray-800">{{ t('attendance.schedules.title') }}</h1>
+        <p class="text-xs text-gray-500 max-w-4xl">{{ t('attendance.schedules.subtitle') }}</p>
+    </div>
+
+    <!-- Assign a shift to the ticked employees -->
+    <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-3 flex flex-wrap items-end gap-3 text-sm">
+        <label class="flex flex-col gap-1"><span class="font-semibold text-gray-700">{{ t('attendance.shift') }}</span>
+            <select class="border rounded-lg px-2 py-1.5 min-w-48" (change)="assignShiftId.set(+$any($event.target).value || null)">
+                <option value="">{{ t('attendance.schedules.defaultShift') }}</option>
+                @for (s of activeShifts(); track s.shiftId) { <option [value]="s.shiftId">{{ s.name }} ({{ s.startTime }} – {{ s.endTime }})</option> }
+            </select></label>
+        <label class="flex flex-col gap-1"><span class="font-semibold text-gray-700">{{ t('attendance.schedules.from') }}</span>
+            <app-date-input inputClass="border rounded-lg px-2 py-1.5" [value]="assignFrom()" (valueChange)="assignFrom.set($event)" /></label>
+        <button type="button" (click)="assign()" [disabled]="busy()" class="bg-green-600 text-white px-4 py-1.5 rounded-lg font-semibold hover:bg-green-700">
+            <i class="fa-solid fa-calendar-plus me-1"></i>{{ t('attendance.schedules.assign', { count: selected().size }) }}</button>
+    </div>
+
+    <div class="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
+        <div class="p-3 border-b flex flex-wrap items-end gap-2 text-sm">
+            <label class="flex flex-col gap-1"><span class="text-gray-600">{{ t('attendance.schedules.onDay') }}</span>
+                <app-date-input inputClass="border rounded-lg !px-2 py-1.5" [value]="date()" (valueChange)="date.set($event); load()" /></label>
+            <label class="flex flex-col gap-1"><span class="text-gray-600">{{ t('hr.department') }}</span>
+                <select class="border rounded-lg px-2 py-1.5" (change)="departmentId.set(+$any($event.target).value || null); load()">
+                    <option value="">{{ t('common.all') }}</option>
+                    @for (d of departments(); track d.id) { <option [value]="d.id">{{ d.name }}</option> }
+                </select></label>
+            <input type="search" class="w-56 px-3 py-1.5 border rounded-lg" [value]="search()" (input)="search.set($any($event.target).value)" [placeholder]="t('common.search')">
+        </div>
+        <div class="overflow-x-auto">
+            <table class="w-full text-sm text-start">
+                <thead class="text-xs font-semibold text-gray-600 uppercase bg-gray-50">
+                    <tr class="border-b">
+                        <th class="px-3 py-2 w-10"><input type="checkbox" class="w-4" [checked]="allTicked()" (change)="tickAll($any($event.target).checked)"></th>
+                        <th class="px-3 py-2">{{ t('hr.employee') }}</th>
+                        <th class="px-3 py-2">{{ t('hr.department') }}</th>
+                        <th class="px-3 py-2">{{ t('attendance.shift') }}</th>
+                        <th class="px-3 py-2">{{ t('attendance.schedules.since') }}</th>
+                        <th class="px-3 py-2 w-40">{{ t('attendance.schedules.deviceNumber') }}</th>
+                        <th class="px-3 py-2 w-10"></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @for (r of visible(); track r.employeeId) {
+                    <tr class="border-b border-gray-100 hover:bg-gray-50">
+                        <td class="px-3 py-1.5"><input type="checkbox" class="w-4" [checked]="selected().has(r.employeeId)" (change)="tick(r.employeeId, $any($event.target).checked)"></td>
+                        <td class="px-3 py-1.5"><span class="font-mono text-xs text-gray-500">{{ r.employeeCode }}</span> {{ r.employeeName }}</td>
+                        <td class="px-3 py-1.5 text-gray-600">{{ r.departmentName || '—' }}</td>
+                        <td class="px-3 py-1.5">{{ r.shiftName || '—' }} @if (r.startTime) { <span class="text-xs text-gray-400" dir="ltr">{{ r.startTime }} – {{ r.endTime }}</span> }
+                            @if (r.isDefault) { <span class="ms-1 text-[11px] text-gray-500 bg-gray-100 rounded px-1.5">{{ t('attendance.schedules.default') }}</span> }</td>
+                        <td class="px-3 py-1.5 whitespace-nowrap">{{ r.fromDate ? (r.fromDate | date:'dd-MM-yyyy') : '' }}</td>
+                        <td class="px-3 py-1.5"><input type="text" dir="ltr" maxlength="30" class="w-32 border-b !px-1 font-mono" [placeholder]="r.employeeCode"
+                            [value]="devices()[r.employeeId]" (input)="setDevice(r.employeeId, $any($event.target).value)" (change)="saveDevice(r)" (keydown.enter)="saveDevice(r)"></td>
+                        <td class="px-3 py-1.5 text-center"><button type="button" (click)="openHistory(r)" class="text-gray-400 hover:text-blue-700" [title]="t('attendance.schedules.history')"><i class="fa-solid fa-clock-rotate-left"></i></button></td>
+                    </tr>
+                    } @empty {
+                    <tr><td colspan="7" class="px-3 py-6 text-center text-gray-400">{{ loading() ? t('common.loading') : t('hr.attendance.noEmployees') }}</td></tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+        <p class="px-4 py-2 text-xs text-gray-500 border-t">{{ t('attendance.schedules.deviceHint') }}</p>
+    </div>
+</div>
+
+@if (history(); as h) {
+<div class="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4" (click)="history.set(null)">
+    <div class="bg-white rounded-xl shadow-xl w-full max-w-lg p-4 space-y-3 text-sm" (click)="$event.stopPropagation()">
+        <div class="flex items-center justify-between">
+            <h2 class="text-lg font-bold text-gray-800">{{ t('attendance.schedules.historyOf', { name: h.row.employeeName }) }}</h2>
+            <button type="button" (click)="history.set(null)" class="text-gray-400 hover:text-gray-700" [title]="t('common.close')"><i class="fa-solid fa-xmark text-lg"></i></button>
+        </div>
+        <table class="w-full text-start">
+            <thead class="text-xs text-gray-500 uppercase"><tr class="border-b"><th class="py-1">{{ t('attendance.shift') }}</th><th class="py-1">{{ t('attendance.schedules.from') }}</th><th class="py-1">{{ t('attendance.schedules.to') }}</th></tr></thead>
+            <tbody>
+                @for (x of h.list; track x.assignmentId) {
+                <tr class="border-b border-gray-100"><td class="py-1">{{ x.shiftName }}</td><td class="py-1">{{ x.fromDate | date:'dd-MM-yyyy' }}</td><td class="py-1">{{ x.toDate ? (x.toDate | date:'dd-MM-yyyy') : '—' }}</td></tr>
+                } @empty {
+                <tr><td colspan="3" class="py-3 text-center text-gray-400">{{ t('attendance.schedules.noHistory') }}</td></tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>
+}
+</ng-container>

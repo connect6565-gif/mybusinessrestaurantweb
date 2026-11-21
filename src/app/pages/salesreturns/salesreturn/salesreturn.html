@@ -1,0 +1,279 @@
+<ng-container *transloco="let t">
+<div class="min-h-screen bg-gray-50 p-2 space-y-2">
+
+    <!-- Title and toolbar -->
+    <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-3 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+            <div>
+                <h1 class="text-2xl font-bold text-gray-800">
+                    @if (saved(); as s) {
+                    {{ t('salesReturn.return') }} <span dir="ltr">{{ s.returnCode }}</span>
+                    @if (s.statusId === 2) {
+                    <span class="ms-2 align-middle text-xs font-semibold rounded-full px-2 py-0.5 bg-red-100 text-red-700">{{ t('salesReturn.cancelled') }}</span>
+                    } @else {
+                    <span class="ms-2 align-middle text-xs font-semibold rounded-full px-2 py-0.5 bg-emerald-100 text-emerald-700">{{ t('salesReturn.completed') }}</span>
+                    }
+                    @if (s.zReportId) { <span class="ms-1 align-middle text-[11px] text-gray-500">Z</span> }
+                    @if (s.isPosted) { <i class="ms-1 fa-solid fa-book text-xs text-gray-500 align-middle" [title]="t('salesReturn.lockedPosted')"></i> }
+                    } @else {
+                    {{ t('salesReturn.newReturn') }}
+                    }
+                </h1>
+                <p class="text-xs text-gray-500 max-w-3xl">{{ t('salesReturn.subtitle') }}</p>
+            </div>
+            <div class="flex justify-end">
+                <button type="button" (click)="newReturn()" class="toolbar-btn" [title]="t('salesReturn.newReturn')">
+                    <i class="fas fa-plus"></i>
+                </button>
+                <button type="button" (click)="save()" class="toolbar-btn" [disabled]="isView() || !canEdit()" [title]="t('salesReturn.saveReturn')">
+                    <i class="fas" [class.fa-save]="!isSaving()" [class.fa-spinner]="isSaving()" [class.fa-spin]="isSaving()"></i>
+                </button>
+                <button type="button" (click)="printReceipt()" class="toolbar-btn" [disabled]="!isView()" [title]="t('common.print')">
+                    <i class="fas fa-print"></i>
+                </button>
+                <button type="button" (click)="cancelReturn()" class="toolbar-btn" [disabled]="!saved()?.canCancel"
+                    [title]="saved()?.canCancel ? t('salesReturn.cancelReturn') : (saved() ? lockReason(saved()!) : t('salesReturn.cancelReturn'))">
+                    <i class="fas fa-ban"></i>
+                </button>
+                <button type="button" (click)="whatsApp.send({ kind: 'RETURN', id: saved()!.salesReturnId, code: saved()!.returnCode })"
+                    class="toolbar-btn" [disabled]="!isView() || !saved()" [title]="t('whatsapp.title')">
+                    <i class="fa-brands fa-whatsapp"></i>
+                </button>
+                <button type="button" (click)="backToList()" class="toolbar-btn" [title]="t('common.back')">
+                    <i class="fa-solid fa-arrow-right-to-bracket flip-rtl"></i>
+                </button>
+            </div>
+        </div>
+
+        @if (loading()) {
+        <p class="text-sm text-gray-400"><i class="fa-solid fa-spinner fa-spin me-1"></i>{{ t('common.loading') }}</p>
+        } @else if (saved(); as s) {
+        <!-- A saved return -->
+        <div class="grid grid-cols-2 md:grid-cols-4 gap-x-6 gap-y-1 text-sm">
+            <div><span class="text-gray-500">{{ t('common.date') }}:</span> {{ s.returnDate | date:'dd-MM-yyyy HH:mm' }}</div>
+            <div><span class="text-gray-500">{{ t('salesReturn.receiptNo') }}:</span> <span class="font-semibold" dir="ltr">{{ s.orderCode }}</span></div>
+            <div><span class="text-gray-500">{{ t('common.location') }}:</span> {{ s.locationName }}</div>
+            <div><span class="text-gray-500">{{ t('pos.customer') }}:</span> {{ s.customerName || '—' }}</div>
+            <div><span class="text-gray-500">{{ t('salesReturn.cashier') }}:</span> {{ s.createdByName || '—' }}</div>
+            @if (s.statusId === 2) {
+            <div><span class="text-gray-500">{{ t('salesReturn.cancelledBy') }}:</span> {{ s.updatedByName || '—' }}</div>
+            }
+            @if (s.reason) { <div class="col-span-2 md:col-span-4"><span class="text-gray-500">{{ t('salesReturn.reason') }}:</span> {{ s.reason }}</div> }
+        </div>
+        } @else {
+        <!-- A new return: find the sale -->
+        <form class="flex flex-wrap items-end gap-2" (submit)="$event.preventDefault(); findOrder()">
+            <label class="flex flex-col gap-1 text-sm">
+                <span class="font-semibold text-gray-700">{{ t('salesReturn.receiptNo') }}</span>
+                <input type="text" dir="ltr" class="w-48 px-3 py-2 border rounded-lg" [value]="receiptText()" autofocus
+                    (input)="receiptText.set($any($event.target).value)" [placeholder]="t('salesReturn.receiptPlaceholder')">
+            </label>
+            <button type="submit" [disabled]="isFinding()"
+                class="bg-blue-600 text-white px-4 py-2 rounded-lg font-semibold hover:bg-blue-700 disabled:bg-gray-400">
+                <i class="fa-solid me-1" [class.fa-magnifying-glass]="!isFinding()" [class.fa-spinner]="isFinding()" [class.fa-spin]="isFinding()"></i>
+                {{ t('salesReturn.find') }}
+            </button>
+        </form>
+
+        @if (order(); as o) {
+        <div class="grid grid-cols-2 md:grid-cols-4 gap-x-6 gap-y-1 text-sm">
+            <div><span class="text-gray-500">{{ t('salesReturn.receiptNo') }}:</span> <span class="font-semibold" dir="ltr">{{ o.orderCode }}</span></div>
+            <div><span class="text-gray-500">{{ t('common.date') }}:</span> {{ o.orderDate | date:'dd-MM-yyyy HH:mm' }}</div>
+            <div><span class="text-gray-500">{{ t('common.location') }}:</span> {{ o.locationName || '—' }}</div>
+            <div><span class="text-gray-500">{{ t('pos.customer') }}:</span> {{ o.customerName || '—' }}</div>
+            <div><span class="text-gray-500">{{ t('salesReturn.cashier') }}:</span> {{ o.cashierName || '—' }}</div>
+            <div><span class="text-gray-500">{{ t('salesReturn.orderTotal') }}:</span> <span class="font-semibold">{{ o.totalAmount | price }}</span></div>
+            <div><span class="text-gray-500">{{ t('salesReturn.refundedBefore') }}:</span> {{ o.refundedAmount | price }}</div>
+        </div>
+        @if (o.problem) {
+        <div class="border border-amber-300 bg-amber-50 text-amber-800 rounded-lg p-2 text-sm">
+            <i class="fa-solid fa-circle-info me-1"></i>{{ o.problem }}
+        </div>
+        }
+        }
+        }
+    </div>
+
+    @if (!loading()) {
+    @if (saved(); as s) {
+    <!-- A saved return: its lines and refund -->
+    <div class="bg-white rounded-xl shadow-sm border border-gray-200">
+        <div class="p-4 border-b border-gray-100 bg-gray-50 rounded-t-xl">
+            <h2 class="font-bold text-gray-700 uppercase text-sm tracking-wider">{{ t('salesReturn.whatComesBack') }} <span class="text-gray-400 font-normal">({{ s.lines.length }})</span></h2>
+        </div>
+        <div class="overflow-x-auto">
+            <table class="w-full text-start text-sm">
+                <thead class="text-xs font-semibold text-gray-600 uppercase bg-gray-50">
+                    <tr>
+                        <th class="px-4 py-3 border-b">{{ t('lines.product') }}</th>
+                        <th class="px-4 py-3 border-b">{{ t('lines.unit') }}</th>
+                        <th class="px-4 py-3 border-b text-end">{{ t('common.quantity') }}</th>
+                        <th class="px-4 py-3 border-b text-end">{{ t('common.price') }}</th>
+                        <th class="px-4 py-3 border-b text-end">{{ t('salesReturn.refund') }}</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @for (l of s.lines; track l.orderDetailId) {
+                    <tr class="border-b border-gray-100">
+                        <td class="px-4 py-2 font-medium">{{ l.productName }}</td>
+                        <td class="px-4 py-2">{{ l.unitName || '—' }}</td>
+                        <td class="px-4 py-2 text-end font-mono">{{ l.quantity }}</td>
+                        <td class="px-4 py-2 text-end font-mono">{{ l.unitPrice | price }}</td>
+                        <td class="px-4 py-2 text-end font-mono font-semibold">{{ l.lineTotal | price }}</td>
+                    </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+        <div class="p-4 bg-gray-50 border-t border-gray-200 rounded-b-xl flex flex-col md:flex-row justify-between items-start gap-4 text-sm">
+            <div class="space-y-1">
+                <div class="font-semibold text-gray-700">{{ t('salesReturn.refundHow') }}</div>
+                @for (r of s.refunds; track r.paymentMethodId) {
+                <div>{{ r.name }}: <span class="font-mono">{{ r.amount | price }}</span></div>
+                }
+            </div>
+            <div class="w-full sm:w-72 bg-white border rounded-lg p-3 space-y-1">
+                <div class="flex justify-between"><span>{{ t('salesReturn.returnedValue') }}</span><span class="font-mono">{{ s.subTotal | price }}</span></div>
+                @if (s.discountAmount > 0) {
+                <div class="flex justify-between text-red-600"><span>{{ t('salesReturn.discounts') }}</span><span class="font-mono" dir="ltr">-{{ s.discountAmount | price }}</span></div>
+                }
+                <div class="flex justify-between text-lg font-black border-t pt-1"><span>{{ t('salesReturn.refundTotal') }}</span><span class="text-green-700 font-mono">{{ s.totalAmount | price }}</span></div>
+            </div>
+        </div>
+    </div>
+    } @else if (order(); as o) {
+    @if (!o.problem) {
+    <!-- What comes back: a row per item, as the lines of the other documents -->
+    <div class="bg-white rounded-xl shadow-sm border border-gray-200">
+        <div class="p-4 border-b border-gray-100 bg-gray-50 rounded-t-xl flex flex-wrap justify-between items-center gap-2">
+            <h2 class="font-bold text-gray-700 uppercase text-sm tracking-wider">{{ t('salesReturn.whatComesBack') }}
+                <span class="text-gray-400 font-normal">({{ filled().length }})</span></h2>
+            <div class="flex flex-wrap items-center gap-2 text-sm">
+                <button type="button" (click)="returnAll()" class="px-3 py-1.5 rounded-lg border bg-white hover:bg-gray-50">
+                    <i class="fa-solid fa-rotate-left me-1"></i>{{ t('salesReturn.returnAll') }}</button>
+                <button type="button" (click)="clearRows()" [disabled]="filled().length === 0" class="px-3 py-1.5 rounded-lg border bg-white hover:bg-gray-50 disabled:opacity-40">
+                    {{ t('salesReturn.clear') }}</button>
+                <button type="button" (click)="addRow()" class="toolbar-btn" [title]="t('common.addRow')"><i class="fas fa-plus"></i></button>
+            </div>
+        </div>
+
+        <div class="overflow-x-auto max-h-125 overflow-y-auto">
+            <table class="w-full text-start border-collapse text-sm">
+                <thead>
+                    <tr class="text-xs font-semibold text-gray-600 uppercase">
+                        <th class="sticky top-0 z-10 bg-gray-50 px-4 py-3 border-b border-gray-200 min-w-72">{{ t('lines.product') }}</th>
+                        <th class="sticky top-0 z-10 bg-gray-50 px-4 py-3 border-b border-gray-200 text-end">{{ t('salesReturn.sold') }}</th>
+                        <th class="sticky top-0 z-10 bg-gray-50 px-4 py-3 border-b border-gray-200 text-end">{{ t('salesReturn.returnedBefore') }}</th>
+                        <th class="sticky top-0 z-10 bg-gray-50 px-4 py-3 border-b border-gray-200 text-end">{{ t('common.price') }}</th>
+                        <th class="sticky top-0 z-10 bg-gray-50 px-4 py-3 border-b border-gray-200 text-end" [title]="t('salesReturn.unitRefundHint')">{{ t('salesReturn.unitRefund') }}</th>
+                        <th class="sticky top-0 z-10 bg-gray-50 px-4 py-3 border-b border-gray-200 text-center w-44">{{ t('salesReturn.returnQty') }}</th>
+                        <th class="sticky top-0 z-10 bg-gray-50 px-4 py-3 border-b border-gray-200 text-end">{{ t('salesReturn.refund') }}</th>
+                        <th class="sticky top-0 z-10 bg-gray-50 px-4 py-3 border-b border-gray-200 text-center w-16">{{ t('common.action') }}</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @for (row of rows(); track row.key) {
+                    @let line = lineOf(row);
+                    <tr class="border-b border-gray-100 hover:bg-gray-50 transition-colors" [class.bg-emerald-50]="row.quantity > 0">
+                        <!-- Item of the sale: typed / scanned ("barcode - name") or picked -->
+                        <td class="px-4 py-2">
+                            <input #box type="text" [value]="displayName(row)" list="saleItemList"
+                                (input)="onRowInput(row, box)"
+                                (keydown.enter)="$event.preventDefault(); onRowEnter(row, box)"
+                                (focus)="rowQuery.set('')"
+                                [placeholder]="t('salesReturn.itemPlaceholder')"
+                                class="w-full bg-transparent border-0 focus:ring-2 focus:ring-blue-500 rounded p-1" autocomplete="off" />
+                        </td>
+                        <td class="px-4 py-2 text-end font-mono">{{ line ? line.quantity : '' }}</td>
+                        <td class="px-4 py-2 text-end font-mono">{{ line ? line.returnedQuantity : '' }}</td>
+                        <td class="px-4 py-2 text-end font-mono">{{ line ? (line.unitPrice | price) : '' }}</td>
+                        <td class="px-4 py-2 text-end font-mono">{{ line ? (line.unitRefund | price) : '' }}</td>
+                        <td class="px-4 py-2">
+                            @if (line) {
+                            <div class="flex items-center justify-center gap-1">
+                                <button type="button" (click)="setQty(row, row.quantity - 1)" [disabled]="row.quantity <= 0"
+                                    class="w-8 h-8 rounded border hover:bg-gray-100 disabled:opacity-30">-</button>
+                                <input type="number" min="0" [max]="line.availableQuantity" [step]="line.isWeighed ? 0.001 : 1" dir="ltr"
+                                    class="px-1 py-1 text-center border rounded" [class.w-14]="!line.isWeighed" [class.w-24]="line.isWeighed" [value]="row.quantity"
+                                    (change)="setQty(row, $any($event.target).value, $any($event.target))">
+                                <button type="button" (click)="setQty(row, row.quantity + 1)" [disabled]="row.quantity >= line.availableQuantity"
+                                    class="w-8 h-8 rounded border hover:bg-gray-100 disabled:opacity-30">+</button>
+                            </div>
+                            <div class="text-[10px] text-center text-gray-500">{{ t('salesReturn.leftToReturn', { count: line.availableQuantity }) }}</div>
+                            }
+                        </td>
+                        <td class="px-4 py-2 text-end font-semibold font-mono">
+                            @if (rowRefund(row); as refund) { {{ refund | price }} }
+                        </td>
+                        <td class="px-4 py-2 text-center">
+                            <button type="button" (click)="removeRow(row.key)" [title]="t('common.remove')" class="text-red-400 hover:text-red-600 transition-colors"><i class="fas fa-trash"></i></button>
+                        </td>
+                    </tr>
+                    }
+                </tbody>
+            </table>
+            <datalist id="saleItemList">
+                @for (l of suggestions(); track l.orderDetailId) {
+                <option [value]="label(l)">{{ t('salesReturn.leftToReturn', { count: l.availableQuantity }) }}</option>
+                }
+            </datalist>
+        </div>
+
+        <!-- Footer: the reason and the refund -->
+        <div class="p-4 bg-gray-50 border-t border-gray-200 rounded-b-xl grid grid-cols-1 lg:grid-cols-2 gap-4 text-sm">
+            <label class="flex flex-col gap-1">
+                <span class="font-semibold text-gray-700">{{ t('salesReturn.reason') }}</span>
+                <textarea rows="4" maxlength="400" class="w-full px-3 py-2 border rounded-lg bg-white" [value]="reason()"
+                    (input)="reason.set($any($event.target).value)" [placeholder]="t('salesReturn.reasonPlaceholder')"></textarea>
+            </label>
+
+            <div class="bg-white border rounded-lg p-3 space-y-2">
+                <div class="flex justify-between">
+                    <span>{{ t('salesReturn.returnedValue') }}</span>
+                    <span class="font-mono">{{ (preview()?.subTotal ?? 0) | price }}</span>
+                </div>
+                @if ((preview()?.discountAmount ?? 0) > 0) {
+                <div class="flex justify-between text-red-600">
+                    <span>{{ t('salesReturn.discounts') }}</span>
+                    <span class="font-mono" dir="ltr">-{{ preview()!.discountAmount | price }}</span>
+                </div>
+                }
+                <div class="flex justify-between text-lg font-black border-t pt-1">
+                    <span>{{ t('salesReturn.refundTotal') }}</span>
+                    <span class="text-green-700 font-mono">
+                        @if (isPreviewing()) { <i class="fa-solid fa-spinner fa-spin text-sm"></i> }
+                        {{ refundTotal() | price }}
+                    </span>
+                </div>
+
+                <div class="font-semibold text-gray-700 pt-1">{{ t('salesReturn.refundHow') }}</div>
+                @for (r of refunds(); track r.paymentMethodId) {
+                <div class="flex flex-wrap items-center gap-2">
+                    <span class="w-32 shrink-0">{{ r.isCash ? '💵' : '💳' }} {{ r.name }}</span>
+                    <input type="number" min="0" step="0.001" dir="ltr" class="w-32 px-2 py-1 border rounded font-mono"
+                        [value]="r.amount" (change)="setRefund(r, $any($event.target).value)" [disabled]="chosenCount() === 0">
+                    <button type="button" (click)="fillRefund(r)" [disabled]="chosenCount() === 0" class="text-xs underline text-blue-700 disabled:opacity-40">
+                        {{ t('salesReturn.restHere') }}
+                    </button>
+                    @if (r.maxRefund !== null) {
+                    <span class="text-xs text-gray-500">{{ t('salesReturn.upTo', { max: (r.maxRefund | price) }) }}</span>
+                    }
+                </div>
+                }
+                @if (chosenCount() > 0 && refundDifference() !== 0) {
+                <p class="text-xs text-red-600">{{ t('salesReturn.refundMismatch', { diff: (refundDifference() | price) }) }}</p>
+                }
+
+                <button type="button" (click)="save()" [disabled]="!canEdit() || chosenCount() === 0"
+                    class="w-full mt-2 bg-green-700 text-white py-3 rounded-lg font-bold hover:bg-green-800 disabled:bg-gray-400">
+                    <i class="fa-solid me-1" [class.fa-rotate-left]="!isSaving()" [class.fa-spinner]="isSaving()" [class.fa-spin]="isSaving()"></i>
+                    {{ t('salesReturn.save', { count: chosenCount() }) }}
+                </button>
+            </div>
+        </div>
+    </div>
+    }
+    }
+    }
+</div>
+</ng-container>

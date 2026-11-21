@@ -1,0 +1,47 @@
+<ng-container *transloco="let t">
+<div class="min-h-screen bg-gray-50 p-2 space-y-2">
+    <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-3">
+        <h1 class="text-2xl font-bold text-gray-800">{{ t('supplierTypes.title') }}</h1>
+        <p class="text-xs text-gray-500">{{ t('supplierTypes.subtitle') }}</p>
+    </div>
+
+    <div class="bg-white rounded-xl shadow-sm border border-gray-200 overflow-x-auto max-w-3xl">
+        <table class="w-full text-sm text-start">
+            <thead class="text-xs font-semibold text-gray-600 uppercase bg-gray-50">
+                <tr class="border-b">
+                    <th class="px-3 py-2 w-14">{{ t('common.id') }}</th>
+                    <th class="px-3 py-2">{{ t('lookups.nameEn') }}</th>
+                    <th class="px-3 py-2">{{ t('lookups.nameAr') }}</th>
+                    <th class="px-3 py-2 text-end w-24">{{ t('supplierTypes.suppliers') }}</th>
+                    <th class="px-3 py-2 w-20"></th>
+                </tr>
+            </thead>
+            <tbody>
+                @for (st of types(); track st.supplierTypeId) {
+                <tr class="border-b border-gray-100">
+                    <td class="px-3 py-1.5 font-mono text-gray-500">{{ st.supplierTypeId }}</td>
+                    <td class="px-3 py-1.5"><input type="text" dir="ltr" maxlength="100" class="w-full border-b !px-1" [value]="st.supplierTypeNameEn ?? ''" (input)="set(st.supplierTypeId, 'supplierTypeNameEn', $any($event.target).value)"></td>
+                    <td class="px-3 py-1.5"><input type="text" dir="rtl" maxlength="100" class="w-full border-b !px-1" [value]="st.supplierTypeNameAr ?? ''" (input)="set(st.supplierTypeId, 'supplierTypeNameAr', $any($event.target).value)"></td>
+                    <td class="px-3 py-1.5 text-end font-mono">{{ st.suppliers ?? 0 }}</td>
+                    <td class="px-3 py-1.5 whitespace-nowrap text-end">
+                        <button type="button" (click)="save(st)" [disabled]="busy()" class="text-gray-500 hover:text-green-700 px-1" [title]="t('common.save')"><i class="fas fa-save"></i></button>
+                        @if (!st.suppliers) {
+                        <button type="button" (click)="remove(st)" [disabled]="busy()" class="text-gray-500 hover:text-red-600 px-1" [title]="t('common.delete')"><i class="fas fa-trash"></i></button>
+                        }
+                    </td>
+                </tr>
+                } @empty {
+                <tr><td colspan="5" class="px-3 py-4 text-center text-gray-400">{{ t('supplierTypes.none') }}</td></tr>
+                }
+                <tr class="bg-green-50/40">
+                    <td></td>
+                    <td class="px-3 py-1.5"><input type="text" dir="ltr" maxlength="100" class="w-full border rounded !px-2 py-1" [placeholder]="t('supplierTypes.newPlaceholder')" [value]="newType().supplierTypeNameEn ?? ''" (input)="setNew('supplierTypeNameEn', $any($event.target).value)"></td>
+                    <td class="px-3 py-1.5"><input type="text" dir="rtl" maxlength="100" class="w-full border rounded !px-2 py-1" [value]="newType().supplierTypeNameAr ?? ''" (input)="setNew('supplierTypeNameAr', $any($event.target).value)"></td>
+                    <td></td>
+                    <td class="px-3 py-1.5 text-end"><button type="button" (click)="save(newType())" [disabled]="busy()" class="text-green-700 hover:text-green-900 px-1" [title]="t('lookups.add')"><i class="fa fa-plus"></i></button></td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+</div>
+</ng-container>
