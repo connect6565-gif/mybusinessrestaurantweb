@@ -51,6 +51,8 @@
     "productLookups": "Products Settings",
     "financialPeriods": "Financial periods",
     "salesInvoices": "Sales Invoices",
+    "posSection": "POS",
+    "invoiceSection": "Sales invoices",
     "customerReceipts": "Customer Receipts",
     "priceLevels": "Price Lists",
     "supplierTypes": "Supplier Types",
@@ -128,7 +130,9 @@
     "searchPages": "Search pages…",
     "noPages": "No page matches",
     "hrOrgChart": "Organization chart",
-    "hrBanks": "Banks"
+    "hrBanks": "Banks",
+    "salesReps": "Sales Reps",
+    "salesInvoiceReturns": "Sales Invoice Returns"
   },
   "common": {
     "save": "Save",
@@ -1276,7 +1280,8 @@
       "PRD": "Production",
       "SIN": "Sales invoice",
       "LCV": "Landed cost",
-      "LOT": "Lot correction"
+      "LOT": "Lot correction",
+      "SIR": "Sales invoice return"
     },
     "required": "Please select a location and a product.",
     "openingQty": "Opening Qty",
@@ -2173,7 +2178,8 @@
       "LPT": "Loyalty points (by hand, expired)",
       "JV": "Journal voucher",
       "RV": "Receipt voucher",
-      "PV": "Payment voucher"
+      "PV": "Payment voucher",
+      "SIR": "Sales invoice return"
     },
     "type": "Type",
     "document": "Document",
@@ -2981,7 +2987,8 @@
         "TRF": "Transfer",
         "ADJ": "Stock adjustment",
         "PRD": "Production",
-        "SIN": "Sales invoice"
+        "SIN": "Sales invoice",
+        "SIR": "Sales invoice return"
       }
     },
     "draftNotCounting": "This count is not counting yet, so counts cannot be added. Press Save to start counting (a count still open at this location must be finished or cancelled first).",
@@ -3194,7 +3201,15 @@
       "customerPrice": "customer price",
       "done": "{{added}} line(s) added, {{merged}} added to lines already on the invoice.",
       "doneFractions": "{{added}} line(s) added, {{merged}} added to lines already on the invoice. {{fractions}} row(s) not added: a fraction of a unit is sold only by the kilogram."
-    }
+    },
+    "salesRep": "Sales rep",
+    "chooseSalesRep": "Choose the sales rep",
+    "noSalesRep": "— No sales rep —",
+    "returnItems": "Return items",
+    "returns": "Returns",
+    "returnedCredit": "Returned (credit)",
+    "noReturns": "No returns.",
+    "hasReturns": "This invoice has returns: unpost and cancel them first."
   },
   "customerReceipt": {
     "title": "Customer Receipts",
@@ -5397,5 +5412,74 @@
     "givenOn": "You agreed on {{date}}.",
     "withdrawnOn": "Turned off on {{date}}.",
     "off": "Off. Order and appointment messages are not affected."
+  },
+  "salesReps": {
+    "title": "Sales Reps",
+    "subtitle": "The people a sales invoice names as its sales rep. A rep can be an HR employee. A rep already on invoices cannot be deleted: make it inactive, and it stays on those invoices but is no longer offered.",
+    "employee": "Employee",
+    "invoices": "Invoices",
+    "showInactive": "Show inactive reps",
+    "none": "No sales reps yet: add the first one below.",
+    "codePlaceholder": "e.g. R01",
+    "newPlaceholder": "New sales rep",
+    "nameRequired": "Enter the sales rep's name (English or Arabic).",
+    "saved": "Sales rep saved.",
+    "confirmDelete": "Delete the sales rep {{name}}?"
+  },
+  "invoiceReturn": {
+    "title": "Sales Invoice Returns",
+    "subtitle": "Items that come back, from a posted sales invoice or without one. On credit the invoice (or the customer's account) owes less; in cash the money is paid back. The stock comes back when the return is posted.",
+    "new": "New return",
+    "list": "Returns",
+    "listSearch": "Return, invoice or customer",
+    "none": "No returns in these dates.",
+    "listTotal": "{{count}} returns · total (not cancelled)",
+    "return": "Return",
+    "refund": "Refund",
+    "credit": "On credit",
+    "cash": "Paid back",
+    "reason": "Reason",
+    "reasonPlaceholder": "e.g. damaged, wrong item",
+    "chooseInvoice": "Choose a posted sales invoice",
+    "creditHint": "What it gives back comes off what the invoice still owes (never more than it owes). The customer statement shows it as a credit.",
+    "cashHint": "The money is paid back to the customer with the payment method; what the invoice owes does not change.",
+    "returnedCredit": "Returned (credit)",
+    "items": "Items that come back",
+    "returnAll": "Return all",
+    "sold": "Sold",
+    "returnedBefore": "Returned",
+    "returnedHint": "By the other saved or posted returns of this invoice",
+    "left": "Left",
+    "quantity": "Returns",
+    "givesBack": "Gives back",
+    "amountsHint": "Each line gives back what the customer paid for those units: the line after its discount, its share of the invoice discount and the tax. The last return of an invoice gives back exactly what is left.",
+    "discount": "Discount",
+    "tax": "Tax",
+    "includingTax": "Including tax",
+    "totalRefund": "Total refund",
+    "messages": {
+      "checkTitle": "The return cannot be saved yet",
+      "chooseInvoice": "Choose the invoice.",
+      "enterQuantity": "Enter what comes back of at least one item.",
+      "notPosted": "The invoice {{code}} is not posted: only a posted invoice can have returns.",
+      "saved": "Return {{code}} saved.",
+      "saveBeforePost": "Save the changes before posting.",
+      "confirm_post": "Post return {{code}} ({{amount}})? The items come back into stock.",
+      "confirm_unpost": "Unpost return {{code}}? The items go out of stock again.",
+      "confirm_cancel": "Cancel return {{code}}? It cannot be used again.",
+      "discardTitle": "Leave without saving?",
+      "discardChanges": "The changes to this return are not saved.",
+      "discardOk": "Leave",
+      "chooseCustomer": "Choose the customer who brings the items back.",
+      "chooseLocation": "Choose the location the items come back to.",
+      "addItem": "Add at least one item."
+    },
+    "fromInvoice": "From an invoice",
+    "withoutInvoice": "Without an invoice",
+    "chooseCustomer": "Choose the customer",
+    "creditHintFree": "What it gives back goes on the customer's account as a credit; the customer statement shows it.",
+    "freeHint": "The items come back into stock at the location's average cost. Enter each item with the price it was sold at.",
+    "amountsHintFree": "Each line gives back its quantity at its price, less its discount, with the tax as on invoices.",
+    "cashHintFree": "The money is paid back to the customer with the payment method."
   }
 }

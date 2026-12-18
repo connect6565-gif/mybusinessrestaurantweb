@@ -9,7 +9,7 @@ import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { TranslocoDirective, TranslocoService } from '@jsverse/transloco';
 import { Observable } from 'rxjs';
-import { CustomerCredit, InvoicePrice, PaymentType, ReceiptMethod, SalesInvoice, SalesInvoiceService } from '../../../core/services/sales/salesinvoiceservice';
+import { CustomerCredit, InvoicePrice, PaymentType, ReceiptMethod, SalesInvoice, SalesInvoiceService, SalesRep } from '../../../core/services/sales/salesinvoiceservice';
 import { Customerservice } from '../../../core/services/customer/customerservice';
 import { LocationService } from '../../../core/services/location/locationservice';
 import { Productservice } from '../../../core/services/product/productservice';
@@ -85,6 +85,12 @@ export class SalesInvoicePage implements OnInit {
   customerOptions = signal<SearchOption[]>([]);
   locations = signal<ILocation[]>([]);
   paymentMethods = signal<ReceiptMethod[]>([]);
+  salesReps = signal<SalesRep[]>([]);
+  // The reps to choose from: the active ones, and the invoice's own even when it is inactive now
+  readonly salesRepOptions = computed<SearchOption[]>(() => this.salesReps()
+    .filter(r => r.isActive || r.salesRepId === this.salesRepId())
+    .map(r => ({ id: r.salesRepId, label: r.name || r.nameEn || r.nameAr || '', searchText: [r.repCode, r.nameEn, r.nameAr, r.phone].filter(x => !!x).join(' '),
+                 hint: r.repCode || undefined })));
 
   // Every active product, for the suggestions of the rows ("barcode - name")
   products = signal<ProductDto[]>([]);
@@ -116,6 +122,7 @@ export class SalesInvoicePage implements OnInit {
   paymentType = signal<PaymentType>('CREDIT');
   paymentMethodId = signal<number | null>(null);
   paymentReference = signal('');
+  salesRepId = signal<number | null>(null);
   lines = signal<EditLine[]>([]);
   credit = signal<CustomerCredit | null>(null);
   busy = signal(false);
@@ -130,6 +137,8 @@ export class SalesInvoicePage implements OnInit {
   readonly isCash = computed(() => this.paymentType() === 'CASH');
   // Receipts that paid a credit invoice (a cash invoice's own receipt is undone with it)
   readonly otherReceipts = computed(() => (this.invoice()?.receipts ?? []).filter(r => r.receiptId !== this.invoice()?.receiptId));
+  // Its saved and posted returns (Sales > Sales invoice returns); while it has any it stays posted
+  readonly openReturns = computed(() => this.invoice()?.returns ?? []);
 
   // Totals as the database will work them out
   readonly subTotal = computed(() => round3(this.lines().reduce((s, l) => s + this.gross(l), 0)));
@@ -191,6 +200,10 @@ export class SalesInvoicePage implements OnInit {
       next: (list) => this.paymentMethods.set(list ?? []),
       error: (e) => this.showError(e)
     });
+    this.service.salesReps().subscribe({
+      next: (list) => this.salesReps.set(list ?? []),
+      error: (e) => this.showError(e)
+    });
     this.productService.productGetAll().subscribe({
       next: (list) => this.products.set((list ?? []).filter(p => p.isActive !== false)),
       error: (e) => this.showError(e)
@@ -217,7 +230,7 @@ export class SalesInvoicePage implements OnInit {
   private snapshot(): string {
     return JSON.stringify([this.customerId(), this.locationId(), this.invoiceDate(), this.dueDate(), this.customerReference().trim(),
       this.note().trim(), this.discountPercent(), this.discountAmount(),
-      this.paymentType(), this.paymentMethodId(), this.paymentReference().trim(),
+      this.paymentType(), this.paymentMethodId(), this.paymentReference().trim(), this.salesRepId(),
       this.filled().map(l => [l.itemId, l.unitId, l.quantity, l.unitPrice, l.discountPercent, l.discountAmount, l.serials ?? []])]);
   }
 
@@ -238,6 +251,7 @@ export class SalesInvoicePage implements OnInit {
     this.paymentType.set('CREDIT');
     this.paymentMethodId.set(null);
     this.paymentReference.set('');
+    this.salesRepId.set(null);
     this.lines.set([this.emptyLine()]);
     const leaves = this.entryLocationList();
     this.locationId.set(leaves.length === 1 ? leaves[0].locationId : null);
@@ -265,6 +279,7 @@ export class SalesInvoicePage implements OnInit {
     this.paymentType.set(inv.paymentType === 'CASH' ? 'CASH' : 'CREDIT');
     this.paymentMethodId.set(inv.paymentMethodId ?? null);
     this.paymentReference.set(inv.paymentReference ?? '');
+    this.salesRepId.set(inv.salesRepId ?? null);
     this.lines.set(inv.lines.map(l => ({
       key: nextKey++,
       itemId: l.itemId,
@@ -603,6 +618,7 @@ export class SalesInvoicePage implements OnInit {
       paymentType: this.paymentType(),
       paymentMethodId: this.isCash() ? this.paymentMethodId() : null,
       paymentReference: this.isCash() ? this.paymentReference().trim() || null : null,
+      salesRepId: this.salesRepId(),
       lines: this.filled().filter(l => l.quantity > 0).map(l => ({
         itemId: l.itemId!, unitId: l.unitId, quantity: l.quantity, unitPrice: l.unitPrice,
         discountPercent: l.discountPercent || null, discountAmount: l.discountPercent ? null : l.discountAmount || null
@@ -681,6 +697,12 @@ export class SalesInvoicePage implements OnInit {
       { danger: action !== 'post' });
     if (!ok) return;
     this.run(this.service.invoiceAction(inv.invoiceId, action), (updated) => this.load(updated));
+  }
+
+  // A posted invoice: a new return of its items
+  returnItems(): void {
+    const id = this.invoice()?.invoiceId;
+    if (id && this.status() === 2) this.router.navigate(['/salesinvoicereturn/new'], { queryParams: { invoiceId: id } });
   }
 
   print(): void {

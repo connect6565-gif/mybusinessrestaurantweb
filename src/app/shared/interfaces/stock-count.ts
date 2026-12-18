@@ -228,7 +228,7 @@ export interface StockCountDeviceAdd extends StockCountDeviceSave {
 
 // A document dated on or before the stocktaking date that is not posted yet (the snapshot waits for it)
 export interface StockCountPendingDoc {
-  docType: 'RCV' | 'IRC' | 'RTN' | 'TRF' | 'ADJ' | 'PRD' | 'SIN';
+  docType: 'RCV' | 'IRC' | 'RTN' | 'TRF' | 'ADJ' | 'PRD' | 'SIN' | 'SIR';
   docId: number;
   docCode: string | null;
   docDate: string;

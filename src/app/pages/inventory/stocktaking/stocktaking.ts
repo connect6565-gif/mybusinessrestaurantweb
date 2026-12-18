@@ -763,6 +763,7 @@ export class Stocktaking implements OnInit {
     switch (d.docType) {
       case 'PRD': return { path: ['/production', d.docId], query: null };
       case 'SIN': return { path: ['/salesinvoice', d.docId], query: null };
+      case 'SIR': return { path: ['/salesinvoicereturn', d.docId], query: null };
       case 'IRC': return { path: ['/importreceiving'], query: { id: d.docId } };
       case 'RTN': return { path: ['/return'], query: { id: d.docId } };
       case 'TRF': return { path: ['/transfer'], query: { id: d.docId } };

@@ -31,6 +31,11 @@
                     <option [ngValue]="2">{{ t('salesInvoice.status.posted') }}</option>
                     <option [ngValue]="3">{{ t('salesInvoice.status.cancelled') }}</option>
                 </select></label>
+            <label class="flex flex-col gap-1"><span class="text-gray-600">{{ t('salesInvoice.salesRep') }}</span>
+                <select class="px-2 py-1.5 border rounded-lg max-w-48" [ngModel]="repFilter()" (ngModelChange)="repFilter.set($event)" name="rep">
+                    <option [ngValue]="null">{{ t('common.all') }}</option>
+                    @for (r of salesReps(); track r.salesRepId) { <option [ngValue]="r.salesRepId">{{ r.name || r.nameEn || r.nameAr }}</option> }
+                </select></label>
             <label class="flex items-center gap-1 pb-2"><input type="checkbox" [checked]="onlyOpen()" (change)="onlyOpen.set($any($event.target).checked)">{{ t('salesInvoice.onlyOpen') }}</label>
             <input type="search" class="w-56 px-3 py-1.5 border rounded-lg" [value]="listSearch()" (input)="listSearch.set($any($event.target).value)" [placeholder]="t('salesInvoice.listSearch')">
             <button type="submit" class="bg-blue-600 text-white px-3 py-1.5 rounded-lg hover:bg-blue-700" [title]="t('common.search')"><i class="fa-solid fa-magnifying-glass"></i></button>
@@ -45,6 +50,7 @@
                         <th class="px-3 py-2">{{ t('salesInvoice.payment.type') }}</th>
                         <th class="px-3 py-2">{{ t('pos.customer') }}</th>
                         <th class="px-3 py-2">{{ t('common.location') }}</th>
+                        <th class="px-3 py-2">{{ t('salesInvoice.salesRep') }}</th>
                         <th class="px-3 py-2 text-end">{{ t('common.total') }}</th>
                         <th class="px-3 py-2 text-end">{{ t('salesInvoice.outstanding') }}</th>
                         <th class="px-3 py-2">{{ t('common.status') }}</th>
@@ -64,6 +70,7 @@
                             [class.bg-sky-100]="r.paymentType !== 'CASH'" [class.text-sky-800]="r.paymentType !== 'CASH'">{{ t('salesInvoice.payment.' + (r.paymentType === 'CASH' ? 'cash' : 'credit')) }}</span></td>
                         <td class="px-3 py-2">{{ r.customerName }}</td>
                         <td class="px-3 py-2">{{ r.locationName }}</td>
+                        <td class="px-3 py-2">{{ r.salesRepName || '—' }}</td>
                         <td class="px-3 py-2 text-end font-mono">{{ r.totalAmount | price }}</td>
                         <td class="px-3 py-2 text-end font-mono">{{ r.statusId === 2 ? (r.outstanding | price) : '—' }}</td>
                         <td class="px-3 py-2">

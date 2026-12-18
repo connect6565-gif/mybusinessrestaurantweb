@@ -118,6 +118,7 @@ export interface SalesInvoiceSave {
   paymentReference: string | null;    // CASH: cheque / transfer number ...
   lines: SalesInvoiceLineInput[];
   serials?: { itemId: number; serialNo: string }[];   // products tracked by serial: the units that leave
+  salesRepId?: number | null;          // the sales rep (Sales > Sales reps)
 }
 
 // CREDIT: the customer owes it until receipts pay it; CASH: paid when posted (a receipt is made for it)
@@ -172,6 +173,7 @@ export interface SalesInvoice {
   paymentReceiptCode: string | null;
   costAmount: number | null;
   paid: number;
+  returned?: number;                 // posted returns given back on credit
   outstanding: number;
   note: string | null;
   isPostedToAccounting: boolean;
@@ -181,9 +183,13 @@ export interface SalesInvoice {
   updatedAt: string | null;
   postedByName: string | null;
   postedAt: string | null;
+  salesRepId?: number | null;
+  salesRepCode?: string | null;
+  salesRepName?: string | null;
   lines: SalesInvoiceLine[];
   serials?: { itemId: number; serialNo: string }[];
   receipts: { receiptId: number; receiptCode: string; receiptDate: string; statusId: number; amount: number }[];
+  returns?: { returnId: number; returnCode: string; returnDate: string; statusId: number; refundType: RefundType; totalAmount: number }[];
 }
 
 export interface SalesInvoiceListItem {
@@ -203,6 +209,8 @@ export interface SalesInvoiceListItem {
   isOverdue: boolean;
   customerReference: string | null;
   createdByName: string | null;
+  salesRepId?: number | null;
+  salesRepName?: string | null;
 }
 
 export interface DocumentSearch {
@@ -213,6 +221,22 @@ export interface DocumentSearch {
   statusId?: number | null;
   onlyOpen?: boolean;
   search?: string | null;
+  salesRepId?: number | null;       // sales invoices: one rep's
+}
+
+// Sales > Sales reps (api/salesreps): who made a sales invoice
+export interface SalesRep {
+  salesRepId: number;
+  repCode: string | null;
+  nameEn: string | null;
+  nameAr: string | null;
+  name?: string | null;             // in the user's language
+  phone: string | null;
+  employeeId: number | null;        // an HR employee, when the rep is one
+  employeeCode?: string | null;
+  employeeName?: string | null;
+  isActive: boolean;
+  invoices: number;                 // invoices naming the rep (then it can only be made inactive)
 }
 
 export interface ReceiptMethod {
@@ -292,6 +316,151 @@ export interface CustomerReceiptListItem {
   createdByName: string | null;
 }
 
+// ---- Sales invoice returns (api/salesinvoicereturns): items of a posted invoice that come back. CREDIT: the invoice
+// owes less (never below 0); CASH: the money is paid back with a payment method. The amounts are the server's. ----
+export type RefundType = 'CREDIT' | 'CASH';
+
+export interface InvoiceReturnSourceLine {
+  invoiceSerialNumber: number;
+  itemId: number;
+  productName: string | null;
+  unitId: number;
+  unitName: string | null;
+  barcode: string | null;
+  factor: number;
+  soldQuantity: number;
+  unitPrice: number;
+  invoiceLineTotal: number;
+  returnedQuantity: number;          // by the other saved / posted returns
+  leftQuantity: number;
+  isKilogram: boolean;
+}
+
+export interface InvoiceReturnSource {
+  invoiceId: number;
+  invoiceCode: string;
+  invoiceDate: string;
+  statusId: number;
+  customerId: number;
+  customerName: string | null;
+  locationId: number;
+  locationName: string | null;
+  paymentType: PaymentType;
+  totalAmount: number;
+  taxAmount: number;
+  taxIncluded: boolean | null;
+  paid: number;
+  returned: number;
+  outstanding: number;
+  lines: InvoiceReturnSourceLine[];
+}
+
+// invoiceId null: a return without an invoice (customerId, locationId and the items with their price and discount)
+export interface InvoiceReturnSave {
+  returnDate: string | null;
+  invoiceId: number | null;
+  customerId?: number | null;
+  locationId?: number | null;
+  refundType: RefundType;
+  paymentMethodId: number | null;
+  paymentReference: string | null;
+  reason: string | null;
+  lines: { invoiceSerialNumber?: number | null; quantity: number; itemId?: number | null; unitId?: number | null;
+           unitPrice?: number | null; discountAmount?: number | null }[];
+}
+
+export interface InvoiceReturnPreview {
+  subTotal: number;
+  discountAmount: number;
+  taxAmount: number;
+  totalAmount: number;
+  // lineNo: the line's place (1-based) in the lines sent
+  lines: { lineNo: number; invoiceSerialNumber: number | null; quantity: number; gross: number; lineTotal: number; taxAmount: number }[];
+}
+
+export interface InvoiceReturnLine {
+  serialNumber: number;
+  invoiceSerialNumber: number | null;
+  itemId: number;
+  productName: string | null;
+  unitId: number;
+  unitName: string | null;
+  barcode: string | null;
+  factor: number;
+  quantity: number;
+  unitPrice: number;
+  discountAmount: number;
+  taxRate: number | null;
+  taxAmount: number;
+  lineTotal: number;
+  unitCost: number | null;
+  isKilogram: boolean;
+}
+
+export interface InvoiceReturn {
+  returnId: number;
+  returnCode: string;
+  returnDate: string;
+  invoiceId: number | null;          // null: without an invoice
+  invoiceCode: string | null;
+  invoiceDate: string | null;
+  invoicePaymentType: PaymentType;
+  invoiceTotal: number;
+  invoiceOutstanding: number;
+  customerId: number;
+  customerName: string | null;
+  locationId: number;
+  locationName: string | null;
+  statusId: number;
+  refundType: RefundType;
+  paymentMethodId: number | null;
+  paymentMethodName: string | null;
+  paymentReference: string | null;
+  reason: string | null;
+  subTotal: number;
+  discountAmount: number;
+  taxAmount: number;
+  taxIncluded: boolean | null;
+  totalAmount: number;
+  costAmount: number | null;
+  isPostedToAccounting: boolean;
+  createdByName: string | null;
+  createdAt: string;
+  updatedByName: string | null;
+  updatedAt: string | null;
+  postedByName: string | null;
+  postedAt: string | null;
+  lines: InvoiceReturnLine[];
+}
+
+export interface InvoiceReturnListItem {
+  returnId: number;
+  returnCode: string;
+  returnDate: string;
+  invoiceId: number | null;
+  invoiceCode: string | null;
+  customerId: number;
+  customerName: string | null;
+  locationId: number;
+  locationName: string | null;
+  statusId: number;
+  refundType: RefundType;
+  paymentMethodName: string | null;
+  totalAmount: number;
+  reason: string | null;
+  createdByName: string | null;
+}
+
+export interface InvoiceReturnSearch {
+  dateFrom?: string | null;
+  dateTo?: string | null;
+  locationId?: number | null;
+  customerId?: number | null;
+  statusId?: number | null;
+  invoiceId?: number | null;
+  search?: string | null;
+}
+
 // Sales > Sales invoices (api/salesinvoices), Customer receipts (api/customerreceipts),
 // Products > Price levels (api/pricelevels) and the customer's credit (api/customercredit)
 @Injectable({
@@ -344,6 +513,21 @@ export class SalesInvoiceService {
 
   creditAccountOptions(): Observable<AccountOption[]> {
     return this.httpClient.get<AccountOption[]>(`${this.base}/api/customercredit/accountoptions`);
+  }
+
+  // ---- Sales reps ----
+  salesReps(): Observable<SalesRep[]> {
+    return this.httpClient.get<SalesRep[]>(`${this.base}/api/salesreps`);
+  }
+
+  saveSalesRep(r: SalesRep): Observable<SalesRep[]> {
+    return r.salesRepId
+      ? this.httpClient.put<SalesRep[]>(`${this.base}/api/salesreps/${r.salesRepId}`, r)
+      : this.httpClient.post<SalesRep[]>(`${this.base}/api/salesreps`, r);
+  }
+
+  deleteSalesRep(id: number): Observable<SalesRep[]> {
+    return this.httpClient.delete<SalesRep[]>(`${this.base}/api/salesreps/${id}`);
   }
 
   // ---- Sales invoices ----
@@ -421,5 +605,39 @@ export class SalesInvoiceService {
   openInvoices(customerId: number, receiptId: number | null): Observable<OpenInvoice[]> {
     const params: Record<string, string> = receiptId ? { receiptId: String(receiptId) } : {};
     return this.httpClient.get<OpenInvoice[]>(`${this.base}/api/customerreceipts/openinvoices/${customerId}`, { params });
+  }
+
+  // ---- Sales invoice returns ----
+  searchInvoiceReturns(filter: InvoiceReturnSearch): Observable<InvoiceReturnListItem[]> {
+    return this.httpClient.post<InvoiceReturnListItem[]>(`${this.base}/api/salesinvoicereturns/search`, filter);
+  }
+
+  // The invoice with what can still come back of each line (returnId: a saved return's own lines count as left)
+  invoiceReturnSource(invoiceId: number, returnId: number | null): Observable<InvoiceReturnSource> {
+    const params: Record<string, string> = { invoiceId: String(invoiceId) };
+    if (returnId) params['returnId'] = String(returnId);
+    return this.httpClient.get<InvoiceReturnSource>(`${this.base}/api/salesinvoicereturns/source`, { params });
+  }
+
+  previewInvoiceReturn(returnId: number, dto: InvoiceReturnSave): Observable<InvoiceReturnPreview> {
+    return this.httpClient.post<InvoiceReturnPreview>(`${this.base}/api/salesinvoicereturns/preview`, dto, { params: { returnId: String(returnId) } });
+  }
+
+  getInvoiceReturn(id: number): Observable<InvoiceReturn> {
+    return this.httpClient.get<InvoiceReturn>(`${this.base}/api/salesinvoicereturns/${id}`);
+  }
+
+  saveInvoiceReturn(id: number, dto: InvoiceReturnSave): Observable<InvoiceReturn> {
+    return id
+      ? this.httpClient.put<InvoiceReturn>(`${this.base}/api/salesinvoicereturns/${id}`, dto)
+      : this.httpClient.post<InvoiceReturn>(`${this.base}/api/salesinvoicereturns`, dto);
+  }
+
+  invoiceReturnAction(id: number, action: 'post' | 'unpost' | 'cancel'): Observable<InvoiceReturn> {
+    return this.httpClient.post<InvoiceReturn>(`${this.base}/api/salesinvoicereturns/${id}/${action}`, {});
+  }
+
+  printInvoiceReturn(id: number, lang: string): Observable<Blob> {
+    return this.httpClient.get(`${this.base}/api/salesinvoicereturns/${id}/print`, { params: { lang }, responseType: 'blob' });
   }
 }

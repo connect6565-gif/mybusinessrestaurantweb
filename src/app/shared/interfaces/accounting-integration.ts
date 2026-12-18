@@ -28,7 +28,7 @@ export interface AccountOption {
 }
 
 // POS: online orders (till sales are posted through their Z read, ZRD); SRT: sales returns posted one by one before
-export type AcctTransactionType = 'RCV' | 'RTN' | 'TRF' | 'ADJ' | 'POS' | 'ZRD' | 'SRT' | 'SIN' | 'CRC' | 'LCV' | 'LPT'
+export type AcctTransactionType = 'RCV' | 'RTN' | 'TRF' | 'ADJ' | 'POS' | 'ZRD' | 'SRT' | 'SIN' | 'SIR' | 'CRC' | 'LCV' | 'LPT'
   // manual vouchers saved but not posted yet: journal, receipt, payment (posted as they are)
   | 'JV' | 'RV' | 'PV';
 

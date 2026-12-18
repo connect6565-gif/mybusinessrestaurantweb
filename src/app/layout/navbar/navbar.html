@@ -204,7 +204,7 @@
                 <ul class="ms-6 mb-1.5 border-s border-white/10">
                     @for (row of menu.rows; track row.label + (row.route ?? '')) {
                     @if (row.heading) {
-                    <li class="px-4 pt-2.5 pb-1 text-[10px] font-bold uppercase tracking-wider text-slate-500">{{ t(row.label) }}</li>
+                    <li class="px-4 pt-2.5 pb-1 text-[11px] font-bold uppercase tracking-wider text-indigo-300">{{ t(row.label) }}</li>
                     } @else {
                     <li><a [routerLink]="row.route" routerLinkActive="nb-panel-active" (click)="closeMobile()"
                             class="nb-panel-link">{{ t(row.label) }}</a></li>

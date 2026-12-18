@@ -4,7 +4,7 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { TranslocoDirective, TranslocoService } from '@jsverse/transloco';
-import { SalesInvoiceListItem, SalesInvoiceService } from '../../core/services/sales/salesinvoiceservice';
+import { SalesInvoiceListItem, SalesInvoiceService, SalesRep } from '../../core/services/sales/salesinvoiceservice';
 import { LanguageService } from '../../core/i18n/languageservice';
 import { openPdf } from '../../shared/utils/open-pdf';
 import { DateInput } from '../../shared/components/date-input/date-input';
@@ -34,6 +34,8 @@ export class Salesinvoices implements OnInit {
   statusFilter = signal<number | null>(null);
   onlyOpen = signal(false);
   listSearch = signal('');
+  repFilter = signal<number | null>(null);
+  salesReps = signal<SalesRep[]>([]);
   list = signal<SalesInvoiceListItem[]>([]);
   listLoading = signal(false);
 
@@ -55,6 +57,7 @@ export class Salesinvoices implements OnInit {
       this.router.navigate(['/salesinvoice', id], { replaceUrl: true });
       return;
     }
+    this.service.salesReps().subscribe({ next: (list) => this.salesReps.set(list ?? []), error: () => this.salesReps.set([]) });
     this.loadList();
   }
 
@@ -66,7 +69,8 @@ export class Salesinvoices implements OnInit {
       dateTo: this.dateTo() || null,
       statusId: this.statusFilter(),
       onlyOpen: this.onlyOpen(),
-      search: this.listSearch().trim() || null
+      search: this.listSearch().trim() || null,
+      salesRepId: this.repFilter()
     }).subscribe({
       next: (list) => { this.listLoading.set(false); this.list.set(list ?? []); },
       error: (e) => { this.listLoading.set(false); this.showError(e); }

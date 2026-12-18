@@ -50,7 +50,7 @@ export interface LoyaltyTransaction {
   points: number;
   value: number;
   baseAmount: number;
-  sourceType: 'ORD' | 'SIN' | 'SRT' | null;
+  sourceType: 'ORD' | 'SIN' | 'SRT' | 'SIR' | null;
   sourceId: number | null;
   documentCode: string | null;
   locationName: string | null;

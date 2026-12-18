@@ -23,7 +23,7 @@ export interface StockMovement {
     locationName?: string | null;
 }
 
-export type StockTransactionType = 'RCV' | 'RTN' | 'TRF' | 'ADJ' | 'POS' | 'SRT' | 'PRD' | 'SIN' | 'LCV';
+export type StockTransactionType = 'RCV' | 'RTN' | 'TRF' | 'ADJ' | 'POS' | 'SRT' | 'PRD' | 'SIN' | 'SIR' | 'LCV';
 
 export interface StockMovementSearch {
     itemId?: number | null;

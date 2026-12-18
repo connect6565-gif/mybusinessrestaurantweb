@@ -1,0 +1,308 @@
+<ng-container *transloco="let t">
+<div class="min-h-screen bg-gray-50 p-2 space-y-2">
+
+    <!-- Title and toolbar -->
+    <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-3 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+            <div>
+                <h1 class="text-2xl font-bold text-gray-800">
+                    @if (ret(); as r) {
+                    {{ t('invoiceReturn.return') }} <span dir="ltr">{{ r.returnCode }}</span>
+                    <span class="ms-2 align-middle text-xs font-semibold rounded-full px-2 py-0.5"
+                        [class.bg-amber-100]="r.statusId === 1" [class.text-amber-800]="r.statusId === 1"
+                        [class.bg-emerald-100]="r.statusId === 2" [class.text-emerald-800]="r.statusId === 2"
+                        [class.bg-red-100]="r.statusId === 3" [class.text-red-700]="r.statusId === 3">{{ t('salesInvoice.status.' + statusKey(r.statusId)) }}</span>
+                    @if (r.isPostedToAccounting) { <i class="ms-1 fa-solid fa-book text-xs text-gray-500 align-middle" [title]="t('salesInvoice.inAccounting')"></i> }
+                    } @else {
+                    {{ t('invoiceReturn.new') }}
+                    }
+                    @if (isDirty()) { <span class="ms-2 align-middle text-xs font-semibold text-blue-700 bg-blue-50 border border-blue-200 rounded px-2 py-0.5">{{ t('salesInvoice.unsaved') }}</span> }
+                </h1>
+                <p class="text-xs text-gray-500 max-w-3xl">{{ t('invoiceReturn.subtitle') }}</p>
+            </div>
+            <div class="flex flex-wrap justify-end">
+                <button type="button" (click)="newReturn()" class="toolbar-btn" [title]="t('invoiceReturn.new')">
+                    <i class="fas fa-plus"></i>
+                </button>
+                <button type="button" (click)="save()" class="toolbar-btn" [disabled]="readOnly() || busy() || loading()" [title]="t('common.save')">
+                    <i class="fas" [class.fa-save]="!busy()" [class.fa-spinner]="busy()" [class.fa-spin]="busy()"></i>
+                </button>
+                <button type="button" (click)="print()" class="toolbar-btn" [disabled]="!ret()" [title]="t('common.print')">
+                    <i class="fas fa-print"></i>
+                </button>
+                <button type="button" (click)="act('post')" class="toolbar-btn" [disabled]="!ret() || status() !== 1 || busy()" [title]="t('salesInvoice.post')">
+                    <i class="fas fa-check"></i>
+                </button>
+                <button type="button" (click)="act('unpost')" class="toolbar-btn" [disabled]="status() !== 2 || busy() || !!ret()?.isPostedToAccounting"
+                    [title]="ret()?.isPostedToAccounting ? t('salesInvoice.inAccounting') : t('salesInvoice.unpost')">
+                    <i class="fas fa-rotate-left"></i>
+                </button>
+                <button type="button" (click)="act('cancel')" class="toolbar-btn" [disabled]="!ret() || status() !== 1 || busy()" [title]="t('salesInvoice.cancel')">
+                    <i class="fas fa-ban"></i>
+                </button>
+                <button type="button" (click)="backToList()" class="toolbar-btn" [title]="t('common.back')">
+                    <i class="fa-solid fa-arrow-right-to-bracket flip-rtl"></i>
+                </button>
+            </div>
+        </div>
+
+        @if (loading()) {
+        <p class="text-sm text-gray-400"><i class="fa-solid fa-spinner fa-spin me-1"></i>{{ t('common.loading') }}</p>
+        } @else {
+        <!-- A new return: from an invoice or without one -->
+        @if (isNew()) {
+        <div class="inline-flex rounded-lg border border-gray-200 bg-gray-50 p-0.5 text-sm" role="tablist">
+            <button type="button" role="tab" (click)="setWithoutInvoice(false)" [attr.aria-selected]="!withoutInvoice()"
+                class="px-3 py-1.5 rounded-md" [class.bg-white]="!withoutInvoice()" [class.shadow-sm]="!withoutInvoice()" [class.font-semibold]="!withoutInvoice()" [class.text-gray-500]="withoutInvoice()">
+                <i class="fa-solid fa-file-invoice me-1"></i>{{ t('invoiceReturn.fromInvoice') }}</button>
+            <button type="button" role="tab" (click)="setWithoutInvoice(true)" [attr.aria-selected]="withoutInvoice()"
+                class="px-3 py-1.5 rounded-md" [class.bg-white]="withoutInvoice()" [class.shadow-sm]="withoutInvoice()" [class.font-semibold]="withoutInvoice()" [class.text-gray-500]="!withoutInvoice()">
+                <i class="fa-solid fa-box-open me-1"></i>{{ t('invoiceReturn.withoutInvoice') }}</button>
+        </div>
+        }
+        <div class="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_17rem] gap-3">
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-x-4 gap-y-2 text-sm content-start">
+                @if (withoutInvoice()) {
+                <label class="flex items-center gap-2">
+                    <span class="w-24 shrink-0 text-xs font-semibold text-gray-600 leading-tight">{{ t('pos.customer') }}</span>
+                    <app-search-select class="block flex-1 min-w-0" [options]="customerOptions()" [selected]="customerId()" (picked)="onCustomerChange($event)"
+                        [disabled]="readOnly()" [placeholder]="t('invoiceReturn.chooseCustomer')" [noResultsText]="t('common.noResults')" />
+                </label>
+                <label class="flex items-center gap-2">
+                    <span class="w-24 shrink-0 text-xs font-semibold text-gray-600 leading-tight">{{ t('common.location') }}</span>
+                    <app-search-select class="block flex-1 min-w-0" [options]="entryLocationList() | searchOptions:'locationId':'locationName'" [selected]="locationId()" (picked)="onLocationChange($event)"
+                        [disabled]="readOnly()" [placeholder]="'—'" [noResultsText]="t('common.noResults')" />
+                </label>
+                } @else {
+                <label class="flex items-center gap-2">
+                    <span class="w-24 shrink-0 text-xs font-semibold text-gray-600 leading-tight">{{ t('salesInvoice.invoice') }}</span>
+                    <app-search-select class="block flex-1 min-w-0" [options]="invoiceOptions()" [selected]="invoiceId()" (picked)="onInvoiceChange($event)"
+                        [disabled]="!isNew()" [placeholder]="t('invoiceReturn.chooseInvoice')" [noResultsText]="t('common.noResults')" />
+                </label>
+                }
+                <label class="flex items-center gap-2">
+                    <span class="w-24 shrink-0 text-xs font-semibold text-gray-600 leading-tight">{{ t('common.date') }}</span>
+                    <app-date-input class="flex-1 min-w-0" inputClass="w-full border rounded-lg px-2 py-1.5" [disabled]="readOnly()" [value]="returnDate()" (valueChange)="returnDate.set($event)" />
+                </label>
+                <label class="flex items-center gap-2">
+                    <span class="w-24 shrink-0 text-xs font-semibold text-gray-600 leading-tight">{{ t('invoiceReturn.refund') }}</span>
+                    <select class="flex-1 min-w-0 border rounded-lg px-2 py-1.5" [disabled]="readOnly()" [ngModel]="refundType()" (ngModelChange)="setRefundType($event)">
+                        <option value="CREDIT">{{ t('invoiceReturn.credit') }}</option>
+                        <option value="CASH">{{ t('invoiceReturn.cash') }}</option>
+                    </select>
+                </label>
+                @if (refundType() === 'CASH') {
+                <label class="flex items-center gap-2">
+                    <span class="w-24 shrink-0 text-xs font-semibold text-gray-600 leading-tight">{{ t('customerReceipt.method') }}</span>
+                    <select class="flex-1 min-w-0 border rounded-lg px-2 py-1.5" [disabled]="readOnly()" [ngModel]="paymentMethodId()" (ngModelChange)="paymentMethodId.set($event)">
+                        @for (m of methods(); track m.paymentMethodId) { <option [ngValue]="m.paymentMethodId">{{ m.name }}</option> }
+                    </select>
+                </label>
+                <label class="flex items-center gap-2">
+                    <span class="w-24 shrink-0 text-xs font-semibold text-gray-600 leading-tight">{{ needsReference() ? t('customerReceipt.chequeNo') : t('customerReceipt.reference') }}</span>
+                    <input type="text" maxlength="100" class="flex-1 min-w-0 border rounded-lg px-2 py-1.5" [disabled]="readOnly()" [value]="paymentReference()" (input)="paymentReference.set($any($event.target).value)">
+                </label>
+                }
+                <label class="flex items-center gap-2" [class.md:col-span-2]="withoutInvoice()">
+                    <span class="w-24 shrink-0 text-xs font-semibold text-gray-600 leading-tight">{{ t('invoiceReturn.reason') }}</span>
+                    <input type="text" maxlength="400" class="flex-1 min-w-0 border rounded-lg px-2 py-1.5" [disabled]="readOnly()" [value]="reason()" (input)="reason.set($any($event.target).value)"
+                        [placeholder]="t('invoiceReturn.reasonPlaceholder')">
+                </label>
+                <p class="md:col-span-2 text-xs text-gray-500">
+                    {{ refundType() === 'CASH' ? (withoutInvoice() ? t('invoiceReturn.cashHintFree') : t('invoiceReturn.cashHint'))
+                       : withoutInvoice() ? t('invoiceReturn.creditHintFree') : t('invoiceReturn.creditHint') }}
+                </p>
+            </div>
+
+            <!-- The invoice it returns (or the customer and location without one) -->
+            <div class="border rounded-lg p-3 text-sm space-y-1">
+                @if (withoutInvoice()) {
+                <div class="font-bold text-gray-700 mb-1"><i class="fa-solid fa-box-open me-1"></i>{{ t('invoiceReturn.withoutInvoice') }}</div>
+                <div class="flex justify-between gap-2"><span class="text-gray-500">{{ t('pos.customer') }}</span><span class="text-end">{{ customerName() || '—' }}</span></div>
+                <div class="flex justify-between gap-2"><span class="text-gray-500">{{ t('common.location') }}</span><span class="text-end">{{ locationName() || '—' }}</span></div>
+                <p class="pt-1 border-t text-xs text-gray-500">{{ t('invoiceReturn.freeHint') }}</p>
+                } @else {
+                <div class="font-bold text-gray-700 mb-1"><i class="fa-solid fa-file-invoice me-1"></i>{{ t('salesInvoice.invoice') }}</div>
+                @if (source(); as s) {
+                <div class="flex justify-between gap-2"><span class="text-gray-500">{{ t('salesInvoice.invoice') }}</span>
+                    <a [routerLink]="['/salesinvoice', s.invoiceId]" class="font-semibold hover:underline hover:text-green-700" dir="ltr">{{ s.invoiceCode }}</a></div>
+                <div class="flex justify-between gap-2"><span class="text-gray-500">{{ t('pos.customer') }}</span><span class="text-end">{{ s.customerName }}</span></div>
+                <div class="flex justify-between gap-2"><span class="text-gray-500">{{ t('common.location') }}</span><span class="text-end">{{ s.locationName }}</span></div>
+                <div class="flex justify-between"><span class="text-gray-500">{{ t('salesInvoice.payment.type') }}</span><span>{{ s.paymentType === 'CASH' ? t('salesInvoice.payment.cash') : t('salesInvoice.payment.credit') }}</span></div>
+                <div class="flex justify-between pt-1 border-t"><span class="text-gray-500">{{ t('common.total') }}</span><span class="font-mono">{{ s.totalAmount | price }}</span></div>
+                <div class="flex justify-between"><span class="text-gray-500">{{ t('salesInvoice.paid') }}</span><span class="font-mono">{{ s.paid | price }}</span></div>
+                <div class="flex justify-between"><span class="text-gray-500">{{ t('invoiceReturn.returnedCredit') }}</span><span class="font-mono">{{ s.returned | price }}</span></div>
+                <div class="flex justify-between font-semibold"><span>{{ t('salesInvoice.outstanding') }}</span><span class="font-mono">{{ s.outstanding | price }}</span></div>
+                } @else {
+                <div class="text-gray-400">{{ t('invoiceReturn.chooseInvoice') }}</div>
+                }
+                }
+            </div>
+        </div>
+        }
+    </div>
+
+    @if (!loading()) {
+    <!-- The invoice lines: what comes back of each -->
+    <div class="bg-white rounded-xl shadow-sm border border-gray-200">
+        <div class="p-4 border-b border-gray-100 bg-gray-50 rounded-t-xl flex flex-wrap justify-between items-center gap-2">
+            <h2 class="font-bold text-gray-700 uppercase text-sm tracking-wider">{{ t('invoiceReturn.items') }}
+                <span class="text-gray-400 font-normal">({{ lineCount() }})</span></h2>
+            @if (!readOnly() && !withoutInvoice()) {
+            <div class="flex flex-wrap items-center gap-2 text-sm">
+                <button type="button" (click)="returnAll()" [disabled]="!anyLeft()" class="px-3 py-1.5 rounded-lg border bg-white hover:bg-gray-50 disabled:opacity-40">
+                    <i class="fa-solid fa-rotate-left me-1"></i>{{ t('invoiceReturn.returnAll') }}</button>
+                <button type="button" (click)="clearQty()" [disabled]="!filled().length" class="px-3 py-1.5 rounded-lg border bg-white hover:bg-gray-50 disabled:opacity-40">{{ t('salesReturn.clear') }}</button>
+            </div>
+            }
+        </div>
+
+        @if (withoutInvoice() && !readOnly()) {
+        <!-- Without an invoice: the items, typed or scanned, with their price and discount -->
+        <div class="overflow-x-auto max-h-125 overflow-y-auto">
+            <table class="w-full text-start border-collapse text-sm">
+                <thead>
+                    <tr class="text-xs font-semibold text-gray-600 uppercase">
+                        <th class="sticky top-0 z-10 bg-gray-50 px-3 py-3 border-b border-gray-200 w-10">#</th>
+                        <th class="sticky top-0 z-10 bg-gray-50 px-3 py-3 border-b border-gray-200 min-w-64">{{ t('lines.product') }}</th>
+                        <th class="sticky top-0 z-10 bg-gray-50 px-3 py-3 border-b border-gray-200 w-32 min-w-28">{{ t('lines.unit') }}</th>
+                        <th class="sticky top-0 z-10 bg-gray-50 px-3 py-3 border-b border-gray-200 w-24 min-w-24 text-end">{{ t('invoiceReturn.quantity') }}</th>
+                        <th class="sticky top-0 z-10 bg-gray-50 px-3 py-3 border-b border-gray-200 w-28 min-w-24 text-end">{{ t('common.price') }}</th>
+                        <th class="sticky top-0 z-10 bg-gray-50 px-3 py-3 border-b border-gray-200 w-28 min-w-24 text-end">{{ t('invoiceReturn.discount') }}</th>
+                        <th class="sticky top-0 z-10 bg-gray-50 px-3 py-3 border-b border-gray-200 w-28 text-end">{{ t('invoiceReturn.givesBack') }}</th>
+                        <th class="sticky top-0 z-10 bg-gray-50 px-3 py-3 border-b border-gray-200 w-10"></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @for (l of freeLines(); track l.key; let i = $index) {
+                    <tr class="border-b border-gray-100 hover:bg-gray-50">
+                        <td class="px-3 py-2 text-gray-400">{{ i + 1 }}</td>
+                        <td class="px-2 py-1.5">
+                            @if (l.itemId !== null) {
+                            <div class="font-semibold">{{ l.productName }}</div>
+                            @if (unitOf(l)?.barcode) { <span class="text-[11px] text-gray-400" dir="ltr">{{ unitOf(l)?.barcode }}</span> }
+                            } @else {
+                            <input #box type="text" [value]="displayName(l)" list="returnProductList"
+                                (input)="onRowInput(l, box)"
+                                (keydown.enter)="$event.preventDefault(); onRowEnter(l, box)"
+                                (focus)="rowQuery.set('')"
+                                [placeholder]="t('lines.productSearchPlaceholder')"
+                                class="w-full bg-transparent border-0 focus:ring-2 focus:ring-blue-500 rounded p-1" autocomplete="off" />
+                            }
+                        </td>
+                        <td class="px-2 py-1.5">
+                            <select class="w-full border rounded px-1 py-1" [disabled]="l.itemId === null" [value]="l.unitId" (change)="setFreeLine(l, 'unitId', $any($event.target).value)">
+                                @for (u of l.units; track u.unitId) { <option [value]="u.unitId" [selected]="u.unitId === l.unitId">{{ u.unitName }}</option> }
+                            </select>
+                        </td>
+                        <td class="px-2 py-1.5"><input type="number" min="0" [step]="unitOf(l)?.isKilogram ? 0.001 : 1" dir="ltr" class="w-full border rounded px-1 py-1 text-end"
+                            [disabled]="l.itemId === null" [value]="l.quantity" (change)="setFreeLine(l, 'quantity', $any($event.target).value)"></td>
+                        <td class="px-2 py-1.5"><input type="number" min="0" appDecimals="sell" dir="ltr" class="w-full border rounded px-1 py-1 text-end"
+                            [disabled]="l.itemId === null" [value]="l.unitPrice | priceInput" (change)="setFreeLine(l, 'unitPrice', $any($event.target).value)"></td>
+                        <td class="px-2 py-1.5"><input type="number" min="0" step="0.001" dir="ltr" class="w-full border rounded px-1 py-1 text-end"
+                            [disabled]="l.itemId === null" [value]="l.discountAmount ?? ''" (change)="setFreeLine(l, 'discountAmount', $any($event.target).value)"></td>
+                        <td class="px-3 py-2 text-end font-mono">{{ l.itemId !== null && freeRefundOf(l) !== null ? (freeRefundOf(l) | price) : '' }}</td>
+                        <td class="px-2 py-1.5 text-center">
+                            @if (l.itemId !== null) {
+                            <button type="button" (click)="removeFreeLine(l)" class="text-gray-400 hover:text-red-600" [title]="t('common.remove')">
+                                <i class="fa-solid fa-trash-can"></i></button>
+                            }
+                        </td>
+                    </tr>
+                    }
+                </tbody>
+            </table>
+            <datalist id="returnProductList">
+                @for (p of suggestions(); track p.productId) {
+                <option [value]="p.unitBarcode + ' - ' + p.productName">{{ p.productCode || '' }}</option>
+                }
+            </datalist>
+        </div>
+        } @else {
+        <div class="overflow-x-auto max-h-125 overflow-y-auto">
+            <table class="w-full text-start border-collapse text-sm">
+                <thead>
+                    <tr class="text-xs font-semibold text-gray-600 uppercase">
+                        <th class="sticky top-0 z-10 bg-gray-50 px-3 py-3 border-b border-gray-200 w-10">#</th>
+                        <th class="sticky top-0 z-10 bg-gray-50 px-3 py-3 border-b border-gray-200 min-w-64">{{ t('lines.product') }}</th>
+                        <th class="sticky top-0 z-10 bg-gray-50 px-3 py-3 border-b border-gray-200">{{ t('lines.unit') }}</th>
+                        <th class="sticky top-0 z-10 bg-gray-50 px-3 py-3 border-b border-gray-200 text-end">{{ t('common.price') }}</th>
+                        @if (!readOnly()) {
+                        <th class="sticky top-0 z-10 bg-gray-50 px-3 py-3 border-b border-gray-200 text-end">{{ t('invoiceReturn.sold') }}</th>
+                        <th class="sticky top-0 z-10 bg-gray-50 px-3 py-3 border-b border-gray-200 text-end" [title]="t('invoiceReturn.returnedHint')">{{ t('invoiceReturn.returnedBefore') }}</th>
+                        <th class="sticky top-0 z-10 bg-gray-50 px-3 py-3 border-b border-gray-200 text-end">{{ t('invoiceReturn.left') }}</th>
+                        }
+                        <th class="sticky top-0 z-10 bg-gray-50 px-3 py-3 border-b border-gray-200 w-32 text-end">{{ t('invoiceReturn.quantity') }}</th>
+                        <th class="sticky top-0 z-10 bg-gray-50 px-3 py-3 border-b border-gray-200 w-32 text-end">{{ t('invoiceReturn.givesBack') }}</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @if (readOnly()) {
+                    @for (l of ret()?.lines ?? []; track l.serialNumber) {
+                    <tr class="border-b border-gray-100">
+                        <td class="px-3 py-2 text-gray-400">{{ l.invoiceSerialNumber ?? l.serialNumber }}</td>
+                        <td class="px-3 py-2">{{ l.productName }} <span class="text-xs text-gray-400" dir="ltr">{{ l.barcode }}</span></td>
+                        <td class="px-3 py-2">{{ l.unitName }}</td>
+                        <td class="px-3 py-2 text-end font-mono">{{ l.unitPrice | price }}</td>
+                        <td class="px-3 py-2 text-end font-mono font-semibold">{{ l.quantity }}</td>
+                        <td class="px-3 py-2 text-end font-mono font-semibold">{{ l.lineTotal | price }}</td>
+                    </tr>
+                    }
+                    } @else {
+                    @for (l of lines(); track l.invoiceSerialNumber) {
+                    @let q = qty()[l.invoiceSerialNumber] || 0;
+                    <tr class="border-b border-gray-100 hover:bg-gray-50" [class.bg-emerald-50]="q > 0" [class.text-gray-400]="l.leftQuantity <= 0">
+                        <td class="px-3 py-2 text-gray-400">{{ l.invoiceSerialNumber }}</td>
+                        <td class="px-3 py-2">{{ l.productName }} <span class="text-xs text-gray-400" dir="ltr">{{ l.barcode }}</span></td>
+                        <td class="px-3 py-2">{{ l.unitName }}</td>
+                        <td class="px-3 py-2 text-end font-mono">{{ l.unitPrice | price }}</td>
+                        <td class="px-3 py-2 text-end font-mono">{{ l.soldQuantity }}</td>
+                        <td class="px-3 py-2 text-end font-mono text-gray-500">{{ l.returnedQuantity || '' }}</td>
+                        <td class="px-3 py-2 text-end font-mono">{{ l.leftQuantity }}</td>
+                        <td class="px-3 py-2 text-end">
+                            <input type="number" min="0" [max]="l.leftQuantity" [step]="l.isKilogram ? 0.001 : 1" dir="ltr" [disabled]="l.leftQuantity <= 0"
+                                class="w-full border-b border-gray-200 focus:border-blue-500 text-end font-mono outline-none px-1 disabled:bg-gray-100 disabled:text-gray-400"
+                                [value]="q || ''" (change)="setQty(l, $any($event.target).value)">
+                        </td>
+                        <td class="px-3 py-2 text-end font-mono">{{ q > 0 && refundOf(l) !== null ? (refundOf(l) | price) : '' }}</td>
+                    </tr>
+                    } @empty {
+                    <tr><td colspan="9" class="px-4 py-6 text-center text-gray-400">{{ invoiceId() ? t('common.loading') : t('invoiceReturn.chooseInvoice') }}</td></tr>
+                    }
+                    }
+                </tbody>
+            </table>
+        </div>
+
+        }
+
+        <!-- Footer: what it gives back -->
+        <div class="p-4 bg-gray-50 border-t border-gray-200 rounded-b-xl flex flex-col md:flex-row justify-between items-start gap-4 text-sm">
+            <div class="text-xs text-gray-500 max-w-2xl space-y-1">
+                @if (!readOnly()) { <p>{{ withoutInvoice() ? t('invoiceReturn.amountsHintFree') : t('invoiceReturn.amountsHint') }}</p> }
+                @if (previewError()) { <p class="text-sm text-red-700 font-semibold"><i class="fa-solid fa-triangle-exclamation me-1"></i>{{ previewError() }}</p> }
+                @if (ret(); as r) {
+                <p class="flex flex-col gap-0.5">
+                    <span>{{ t('salesInvoice.createdBy', { name: r.createdByName || '—', at: (r.createdAt | date:'dd-MM-yyyy HH:mm') }) }}</span>
+                    @if (r.postedAt) { <span>{{ t('salesInvoice.postedBy', { name: r.postedByName || '—', at: (r.postedAt | date:'dd-MM-yyyy HH:mm') }) }}</span> }
+                </p>
+                }
+            </div>
+            <div class="w-full sm:w-72 bg-white border rounded-lg p-3 space-y-1">
+                @if (totals(); as tt) {
+                <div class="flex justify-between"><span>{{ t('salesInvoice.subTotal') }}</span><span class="font-mono">{{ tt.subTotal | price }}</span></div>
+                @if (tt.discountAmount) { <div class="flex justify-between"><span>{{ t('invoiceReturn.discount') }}</span><span class="font-mono">{{ tt.discountAmount | price }}</span></div> }
+                @if (tt.taxAmount && taxAdded()) { <div class="flex justify-between"><span>{{ t('invoiceReturn.tax') }}</span><span class="font-mono">{{ tt.taxAmount | price }}</span></div> }
+                <div class="flex justify-between font-bold text-base border-t pt-1"><span>{{ t('invoiceReturn.totalRefund') }}</span>
+                    <span class="font-mono">@if (previewing()) { <i class="fa-solid fa-spinner fa-spin text-xs me-1"></i> }{{ tt.totalAmount | price }}</span></div>
+                @if (tt.taxAmount && !taxAdded()) { <div class="flex justify-between text-xs text-gray-500"><span>{{ t('invoiceReturn.includingTax') }}</span><span class="font-mono">{{ tt.taxAmount | price }}</span></div> }
+                } @else {
+                <div class="flex justify-between font-bold text-base"><span>{{ t('invoiceReturn.totalRefund') }}</span>
+                    <span class="font-mono">@if (previewing()) { <i class="fa-solid fa-spinner fa-spin text-xs"></i> } @else { — }</span></div>
+                }
+            </div>
+        </div>
+    </div>
+    }
+</div>
+</ng-container>

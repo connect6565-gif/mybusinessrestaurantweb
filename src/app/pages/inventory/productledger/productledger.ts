@@ -34,7 +34,7 @@ export class Productledger implements OnInit {
   private readonly productService = inject(Productservice);
   private readonly route = inject(ActivatedRoute);
 
-  readonly transactionTypes: StockTransactionType[] = ['RCV', 'LCV', 'RTN', 'TRF', 'ADJ', 'PRD', 'POS', 'SRT', 'SIN'];
+  readonly transactionTypes: StockTransactionType[] = ['RCV', 'LCV', 'RTN', 'TRF', 'ADJ', 'PRD', 'POS', 'SRT', 'SIN', 'SIR'];
 
   locations = signal<ILocation[]>([]);
   products = signal<ProductDto[]>([]);

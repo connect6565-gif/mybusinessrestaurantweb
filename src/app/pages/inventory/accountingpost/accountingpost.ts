@@ -17,7 +17,7 @@ import { NoticeService } from '../../../core/services/notice/notice-service';
 import { leafLocations } from '../../../shared/utils/entry-locations';
 // Till sales and sales returns are posted through their Z read (ZRD); POS is the online orders
 // JV / RV / PV: journal, receipt and payment vouchers saved but not posted yet (posting one = its own Post button).
-const ALL_TYPES: AcctTransactionType[] = ['RCV', 'LCV', 'RTN', 'TRF', 'ADJ', 'ZRD', 'POS', 'SIN', 'CRC', 'LPT', 'JV', 'RV', 'PV'];
+const ALL_TYPES: AcctTransactionType[] = ['RCV', 'LCV', 'RTN', 'TRF', 'ADJ', 'ZRD', 'POS', 'SIN', 'SIR', 'CRC', 'LPT', 'JV', 'RV', 'PV'];
 
 // Inventory > Accounting Post: posted documents and POS sales that are not in accounting yet.
 // Load them, tick the ones to post (all ready ones by default), post: one journal voucher each.
