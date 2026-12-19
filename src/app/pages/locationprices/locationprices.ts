@@ -189,7 +189,8 @@ export class Locationprices implements OnInit {
 
   save(): void {
     const id = this.locationId();
-    if (!id || !this.changedCount()) return;
+    if (!id) { this.notice.say(this.transloco.translate('formProblems.chooseLocation'), 'warning'); return; }
+    if (!this.changedCount()) { this.notice.say(this.transloco.translate('formProblems.nothingToSave'), 'warning'); return; }
     const prices = Object.entries(this.edits()).map(([k, p]) => {
       const [productId, unitId] = k.split(':').map(Number);
       return { productId, unitId, unitSell: p.sell, unitPurchasePrice: p.purchase };

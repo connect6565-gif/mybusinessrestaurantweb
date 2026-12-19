@@ -8,6 +8,7 @@ import { CASH_VOUCHER_TYPE_IDS, SYSTEM_VOUCHER_TYPE_ID, VoucherTypeItem } from '
 
 import { NoticeService } from '../../../core/services/notice/notice-service';
 import { ToolbarBack } from '../../../shared/components/toolbar-back/toolbar-back';
+import { showFormProblems } from '@shared/utils/form-problems';
 // Accounting > Voucher types: Journal Voucher, Receipt Voucher, Payment Voucher and any added (debit settlement,
 // credit settlement, invoice voucher ...), named in English and Arabic. The prefix starts the voucher codes
 // (JV-2026-000001) and is fixed once the type has vouchers. A type vouchers use cannot be deleted (make it
@@ -77,7 +78,7 @@ export class VoucherTypes implements OnInit {
   save(): void {
     if (this.isSaving()) return;
     if (this.form.invalid) {
-      this.form.markAllAsTouched();
+      showFormProblems(this.notice, this.transloco, this.form);   // names each missing / wrong field
       return;
     }
     const v = this.form.getRawValue();

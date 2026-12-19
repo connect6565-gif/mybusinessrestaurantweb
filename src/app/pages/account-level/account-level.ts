@@ -7,6 +7,7 @@ import { AccountLevelItem } from '../../shared/interfaces/account-level';
 
 import { NoticeService } from '../../core/services/notice/notice-service';
 import { ToolbarBack } from '../../shared/components/toolbar-back/toolbar-back';
+import { showFormProblems } from '@shared/utils/form-problems';
 // Accounting > Account Levels: the levels of the chart of accounts and the digits each adds to an
 // account code (1 / 2 / 2 / 4 gives 1, 101, 10101, 101010001). The accounts of the last level are the
 // posting accounts (vouchers). As long as no account is used (on a voucher, linked, with a balance):
@@ -95,7 +96,7 @@ export class AccountLevel implements OnInit {
   async save(): Promise<void> {
     if (this.isSaving()) return;
     if (this.form.invalid) {
-      this.form.markAllAsTouched();
+      showFormProblems(this.notice, this.transloco, this.form);   // names each missing / wrong field
       return;
     }
     const v = this.form.getRawValue();

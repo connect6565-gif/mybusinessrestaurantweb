@@ -10,6 +10,7 @@ import { apiFileUrl } from '../../../shared/utils/api-file-url';
 
 import { NoticeService } from '../../../core/services/notice/notice-service';
 import { ToolbarBack } from '../../../shared/components/toolbar-back/toolbar-back';
+import { showFormProblems } from '@shared/utils/form-problems';
 // One line of the location tree on the form
 interface LocationRow {
   location: ILocation;
@@ -225,8 +226,7 @@ export class Users implements OnInit {
 
   save(): void {
     if (this.userForm.invalid) {
-      this.userForm.markAllAsTouched();
-      this.notice.say(this.transloco.translate('users.messages.invalid'), 'warning');
+      showFormProblems(this.notice, this.transloco, this.userForm);   // names each missing / wrong field
       return;
     }
 
@@ -273,7 +273,7 @@ export class Users implements OnInit {
     const current = this.selected();
     if (!current) return;
     if (this.passwordForm.invalid) {
-      this.passwordForm.markAllAsTouched();
+      showFormProblems(this.notice, this.transloco, this.passwordForm);   // names each missing / wrong field
       return;
     }
     const name = current.userFullName || current.email || '';

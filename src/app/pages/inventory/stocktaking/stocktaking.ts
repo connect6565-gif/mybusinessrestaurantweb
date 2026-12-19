@@ -581,10 +581,14 @@ export class Stocktaking implements OnInit {
   addMember(): void {
     const userId = this.newMemberId();
     const edit = this.committeeEdit();
-    if (!userId || !edit) return;
-    if (edit.members.some(m => m.userId === userId)) return;
+    if (!edit) return;
+    if (!userId) { this.notice.say(this.transloco.translate('formProblems.chooseUser'), 'warning'); return; }
     const role = this.newMemberRole();
     const user = this.users().find(u => u.userId === userId);
+    if (edit.members.some(m => m.userId === userId)) {
+      this.notice.say(this.transloco.translate('formProblems.alreadyInList', { name: user?.userName ?? '' }), 'warning');
+      return;
+    }
     this.changeMembers([...edit.members.map(m => role === 'HEAD' && m.memberRole === 'HEAD' ? { ...m, memberRole: 'COUNTER' as MemberRole } : m),
       { userId, userName: user?.userName ?? userId, memberRole: role }]);
     this.newMemberId.set('');

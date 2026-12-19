@@ -152,7 +152,7 @@ export class RecipePage implements OnInit {
 
   save(): void {
     const product = this.recipe();
-    if (!product) return;
+    if (!product) { this.notice.say(this.transloco.translate('formProblems.chooseProduct'), 'warning'); return; }
     const lines = this.materials();
     if (lines.length === 0 || lines.some(l => !(l.quantity > 0))) {
       this.notice.say(this.transloco.translate('recipes.messages.quantities'), 'warning');

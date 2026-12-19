@@ -19,6 +19,7 @@ import { VoucherAttachments } from '../voucher-attachments/voucher-attachments';
 
 import { NoticeService } from '../../../core/services/notice/notice-service';
 import { ToolbarBack } from '../../../shared/components/toolbar-back/toolbar-back';
+import { showApiProblems, showFormProblems } from '@shared/utils/form-problems';
 // VoucherStatus ids (fixed)
 const VoucherStatusId = {
   Saved: 1,
@@ -329,11 +330,9 @@ export class Voucher implements OnInit {
       this.notice.say(this.readOnlyMessage(), 'warning');
       return;
     }
-    if (this.voucherForm.get('voucherTypeId')?.value === 0) {
-      this.notice.say(this.transloco.translate('voucher.messages.selectType'), 'warning');
-      return;
-    }
-    if (this.voucherForm.invalid) {
+    // Everything missing in one message: the voucher type and the form's own fields / lines
+    const noType = !this.voucherForm.get('voucherTypeId')?.value;
+    if (noType || this.voucherForm.invalid) {
       console.error('--- Form Validation Failure Details ---');
       Object.keys(this.voucherForm.controls).forEach(key => {
         const controlErrors = this.voucherForm.get(key)?.errors;
@@ -341,11 +340,7 @@ export class Voucher implements OnInit {
           console.error(`Field [${key}] is invalid. Error payload:`, controlErrors);
         }
       });
-      return; // Exit out safely
-    }
-
-    if (this.voucherForm.invalid) {
-      this.voucherForm.markAllAsTouched();
+      showFormProblems(this.notice, this.transloco, this.voucherForm, {}, noType ? [this.transloco.translate('voucher.messages.selectType')] : []);
       return;
     }
     if (!this.isBalanced()) {
@@ -400,9 +395,8 @@ export class Voucher implements OnInit {
           console.error("Full Error Object Details:", err);
           this.handleApiError(err)
           // Check if .NET validation errors exist in the response
-          if (err.error && err.error.errors) {
-            console.error("Validation Failures reported by .NET:", err.error.errors);
-            this.notice.say(this.transloco.translate('messages.validationErrors') + '\n' + JSON.stringify(err.error.errors, null, 2), 'warning');
+          if (showApiProblems(this.notice, this.transloco, err)) {
+            // the API's own message: what was refused and why
           } else {
             this.notice.say(err.error?.message || this.transloco.translate('messages.unexpectedError'), 'error');
           }
@@ -656,9 +650,8 @@ export class Voucher implements OnInit {
 
   private handleApiError(err: any): void {
     console.error("Operation failed", err);
-    if (err.error && err.error.errors) {
-      console.error("Validation Failures:", err.error.errors);
-      this.notice.say(this.transloco.translate('messages.validationErrors') + '\n' + JSON.stringify(err.error.errors, null, 2), 'warning');
+    if (showApiProblems(this.notice, this.transloco, err)) {
+      // the API's own message: what was refused and why
     } else {
       this.notice.say(err.error?.message || this.transloco.translate('messages.unexpectedError'), 'error');
     }

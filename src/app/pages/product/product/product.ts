@@ -36,6 +36,7 @@ import { Decimals } from '../../../shared/directives/decimals';
 
 import { NoticeService } from '../../../core/services/notice/notice-service';
 import { safeImageUrl } from '../../../shared/utils/safe-url';
+import { showFormProblems } from '@shared/utils/form-problems';
 @Component({
   selector: 'app-product',
   imports: [Decimals, PricePipe, RecordId, CommonModule, ReactiveFormsModule, RouterLink, FormsModule, TranslocoDirective, SearchSelect, SearchOptionsPipe, CodeSearchOptionsPipe],
@@ -772,7 +773,7 @@ export class Product implements OnInit {
       this.productForm.markAllAsTouched();
       console.warn('Form is invalid - see productForm.errors / individual control errors below.');
       this.logFormErrors();
-      this.notice.say(this.transloco.translate('product.messages.checkForm'), 'warning');
+      showFormProblems(this.notice, this.transloco, this.productForm);   // names each missing / wrong field and unit line
       return;
     }
 

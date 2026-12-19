@@ -15,6 +15,7 @@ import { RecordId } from '../../../shared/components/record-id/record-id';
 
 import { NoticeService } from '../../../core/services/notice/notice-service';
 import { ToolbarBack } from '../../../shared/components/toolbar-back/toolbar-back';
+import { showFormProblems } from '@shared/utils/form-problems';
 @Component({
   selector: 'app-account',
   imports: [ToolbarBack, RecordId, MatTreeModule, MatIconModule, MatButtonModule, NgTemplateOutlet, ReactiveFormsModule, TranslocoDirective],
@@ -200,7 +201,7 @@ export class Account implements OnInit {
     }
 
     if (this.accountForm.invalid) {
-      this.accountForm.markAllAsTouched();
+      showFormProblems(this.notice, this.transloco, this.accountForm);   // names each missing / wrong field
       return;
     }
     // A top-level account needs its nature (its sub-accounts take it)

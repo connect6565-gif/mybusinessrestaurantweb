@@ -8,6 +8,7 @@ import { Costcenter, CostCenterStatus } from '../../../shared/interfaces/costcen
 
 import { NoticeService } from '../../../core/services/notice/notice-service';
 import { ToolbarBack } from '../../../shared/components/toolbar-back/toolbar-back';
+import { showFormProblems } from '@shared/utils/form-problems';
 // Accounting > Cost Centers: the list (search by number or name) and the add / edit form on one screen.
 // Inactive cost centers stay on old vouchers but are not offered on new ones; one used on a
 // voucher cannot be deleted (the API refuses), only made inactive.
@@ -96,7 +97,7 @@ export class Costcenterpage implements OnInit {
   save(): void {
     if (this.isSaving()) return;
     if (this.form.invalid) {
-      this.form.markAllAsTouched();
+      showFormProblems(this.notice, this.transloco, this.form);   // names each missing / wrong field
       return;
     }
     const v = this.form.getRawValue();

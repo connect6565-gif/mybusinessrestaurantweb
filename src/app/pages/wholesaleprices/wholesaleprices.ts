@@ -169,7 +169,8 @@ export class Wholesaleprices implements OnInit {
 
   save(): void {
     const id = this.listId();
-    if (!id || !this.changedCount()) return;
+    if (!id) { this.notice.say(this.transloco.translate('formProblems.choosePriceList'), 'warning'); return; }
+    if (!this.changedCount()) { this.notice.say(this.transloco.translate('formProblems.nothingToSave'), 'warning'); return; }
     const prices = Object.entries(this.edits()).map(([k, price]) => {
       const [productId, unitId] = k.split(':').map(Number);
       return { productId, unitId, price };

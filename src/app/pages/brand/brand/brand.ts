@@ -10,6 +10,7 @@ import { RecordId } from '../../../shared/components/record-id/record-id';
 
 import { NoticeService } from '../../../core/services/notice/notice-service';
 import { safeImageUrl } from '../../../shared/utils/safe-url';
+import { showFormProblems } from '@shared/utils/form-problems';
 @Component({
   selector: 'app-brand',
   imports: [RecordId, CommonModule, FormsModule, RouterLink, ReactiveFormsModule, TranslocoDirective],
@@ -103,8 +104,7 @@ export class Brand implements OnInit {
   onSubmit() {
     debugger;
     if (this.brandForm.invalid) {
-      this.brandForm.markAllAsTouched();
-      this.notice.say(this.transloco.translate(this.brandForm.hasError('nameRequired') ? 'brand.nameRequired' : 'brand.messages.checkForm'), 'error');
+      showFormProblems(this.notice, this.transloco, this.brandForm);   // names each missing / wrong field
       return;
     }
     const payload = this.brandForm.value;

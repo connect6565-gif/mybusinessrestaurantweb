@@ -13,6 +13,7 @@ import { atLeastOne } from '../../../shared/validators/at-least-one';
 import { RecordId } from '../../../shared/components/record-id/record-id';
 
 import { NoticeService } from '../../../core/services/notice/notice-service';
+import { showFormProblems } from '@shared/utils/form-problems';
 @Component({
   selector: 'app-supplier',
   imports: [RecordId, FormsModule, CommonModule, ReactiveFormsModule, RouterLink, TranslocoDirective, SearchSelect],
@@ -90,13 +91,7 @@ export class Supplier implements OnInit {
       // Mark the fields red and say what is missing, instead of doing nothing
       this.supplierForm.markAllAsTouched();
       const f = this.supplierForm;
-      const missing: string[] = [];
-      if (f.get('supplierCode')?.invalid) missing.push(this.transloco.translate('supplier.codeRequired'));
-      if (f.hasError('atLeastOne')) missing.push(this.transloco.translate('supplier.nameRequired'));
-      if (f.get('supplierStatusId')?.invalid) missing.push(this.transloco.translate('supplier.messages.statusRequired'));
-      if (f.get('supplierTypeId')?.invalid) missing.push(this.transloco.translate('supplier.messages.typeRequired'));
-      if (f.get('supplierEmail')?.invalid) missing.push(this.transloco.translate('supplier.messages.emailInvalid'));
-      this.notice.say(missing.length ? missing.join('\n') : this.transloco.translate('supplier.messages.checkFields'), 'warning');
+      showFormProblems(this.notice, this.transloco, f);   // names each missing / wrong field
       return;
     }
     if (this.isEditMode()) {

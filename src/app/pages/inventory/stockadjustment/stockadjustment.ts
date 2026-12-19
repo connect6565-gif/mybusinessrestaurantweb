@@ -29,6 +29,7 @@ import { NoticeService } from '../../../core/services/notice/notice-service';
 import { ToolbarBack } from '../../../shared/components/toolbar-back/toolbar-back';
 import { LotService } from '../../../core/services/Inventory/lotservice';
 import { SerialPicker } from '../../../shared/components/serial-picker/serial-picker';
+import { showApiProblems, showFormProblems } from '@shared/utils/form-problems';
 @Component({
   selector: 'app-stockadjustment',
   standalone: true,
@@ -439,8 +440,7 @@ export class Stockadjustment implements OnInit {
           console.error(`Field [${key}] is invalid. Error payload:`, controlErrors);
         }
       });
-      this.adjustmentForm.markAllAsTouched();
-      this.notice.say(this.transloco.translate('messages.invalidFields'), 'warning');
+      showFormProblems(this.notice, this.transloco, this.adjustmentForm);   // names each missing / wrong field and line
       return; // Exit out safely
     }
 
@@ -833,9 +833,8 @@ export class Stockadjustment implements OnInit {
   private handleApiError(err: any): void {
     if (err.status === 403) return; // no permission / not the user's location: reported by the interceptor
     console.error('Operation failed', err);
-    if (err.error && err.error.errors) {
-      console.error('Validation Failures:', err.error.errors);
-      this.notice.say(this.transloco.translate('messages.validationErrors') + '\n' + JSON.stringify(err.error.errors, null, 2), 'warning');
+    if (showApiProblems(this.notice, this.transloco, err)) {
+      // the API's own message: what was refused and why
     } else {
       this.notice.say(err.error?.message || (typeof err.error === 'string' ? err.error : null) || this.transloco.translate('messages.unexpectedError'), 'error');
     }

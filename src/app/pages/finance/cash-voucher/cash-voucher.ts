@@ -20,6 +20,7 @@ import { VoucherAttachments } from '../voucher-attachments/voucher-attachments';
 import { SearchOption, SearchSelect } from '../../../shared/components/search-select/search-select';
 import { ToolbarBack } from '../../../shared/components/toolbar-back/toolbar-back';
 
+import { showApiProblems } from '@shared/utils/form-problems';
 // Accounting > Receipt vouchers / Payment vouchers (route data kind: 'receipt' | 'payment').
 // One cash or bank account and the lines it is received from / paid to:
 //   receipt: Dr the cash / bank account (the total)  -  Cr each line
@@ -551,10 +552,7 @@ export class CashVoucher implements OnInit {
 
   private showError(err: any): void {
     if (err?.status === 403) return; // already reported by the interceptor
-    if (err?.error?.errors) {
-      this.notice.say(this.transloco.translate('messages.validationErrors') + '\n' + JSON.stringify(err.error.errors, null, 2), 'warning');
-      return;
-    }
+    if (showApiProblems(this.notice, this.transloco, err)) return;   // the API's own message: what was refused and why
     const message = err?.error?.message || (typeof err?.error === 'string' ? err.error : null);
     this.notice.say(message || this.transloco.translate('messages.unexpectedError'), 'error');
   }

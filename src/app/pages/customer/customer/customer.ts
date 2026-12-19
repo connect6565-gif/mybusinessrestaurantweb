@@ -11,6 +11,7 @@ import { CustomerCreditCard } from '../customer-credit/customer-credit';
 import { RecordId } from '../../../shared/components/record-id/record-id';
 
 import { NoticeService } from '../../../core/services/notice/notice-service';
+import { showFormProblems } from '@shared/utils/form-problems';
 @Component({
     selector: 'app-customer',
     imports: [RecordId, CommonModule, ReactiveFormsModule, TranslocoDirective, CustomerCreditCard, PosCustomerAccountView],
@@ -84,6 +85,7 @@ export class CustomerComponent implements OnInit {
         debugger;
         if (this.customerForm.invalid) {
             this.errorMessage = this.transloco.translate('customer.messages.fillRequired');
+            showFormProblems(this.notice, this.transloco, this.customerForm);   // names each missing / wrong field
             return;
         }
 

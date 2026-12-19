@@ -48,6 +48,7 @@ import { Decimals } from '../../../shared/directives/decimals';
 
 import { NoticeService } from '../../../core/services/notice/notice-service';
 import { ToolbarBack } from '../../../shared/components/toolbar-back/toolbar-back';
+import { showApiProblems, showFormProblems } from '@shared/utils/form-problems';
 // ReceivingTypes lookup ids (fixed; the stored procedures rely on them)
 const ReceivingTypeId = {
   Direct: 1,
@@ -560,10 +561,6 @@ export class Receiving implements OnInit {
       return;
     }
 
-    if (this.receivingForm.get('receivingTypeId')?.value === 0) {
-      this.notice.say(this.transloco.translate('receiving.messages.selectType'), 'warning');
-      return;
-    }
     // Type PO only with a linked order (the API forces type PO whenever an order is linked)
     if (this.receivingForm.get('receivingTypeId')?.value === ReceivingTypeId.PurchaseOrder && !this.selectedPoId) {
       this.notice.say(this.transloco.translate('receiving.messages.poTypeNeedsOrder'), 'warning');
@@ -572,22 +569,14 @@ export class Receiving implements OnInit {
     if (this.selectedPoId) {
       this.receivingForm.patchValue({ receivingTypeId: ReceivingTypeId.PurchaseOrder });
     }
-    if (!String(this.receivingForm.get('invoiceNumber')?.value ?? '').trim()) {
-      this.receivingForm.get('invoiceNumber')?.markAsTouched();
-      this.notice.say(this.transloco.translate('receiving.messages.invoiceNumberRequired'), 'warning');
+    // Everything missing in one message: the type, the supplier's invoice number and the form's own fields / lines
+    const missing: string[] = [];
+    if (!this.receivingForm.get('receivingTypeId')?.value) missing.push(this.transloco.translate('receiving.messages.selectType'));
+    const invoice = this.receivingForm.get('invoiceNumber');
+    if (!String(invoice?.value ?? '').trim() && !invoice?.invalid) missing.push(this.transloco.translate('receiving.messages.invoiceNumberRequired'));
+    if (missing.length || this.receivingForm.invalid) {
+      showFormProblems(this.notice, this.transloco, this.receivingForm, {}, missing);
       return;
-    }
-    if (this.receivingForm.invalid) {
-      console.error('--- Form Validation Failure Details ---');
-      Object.keys(this.receivingForm.controls).forEach(key => {
-        const controlErrors = this.receivingForm.get(key)?.errors;
-        if (controlErrors != null) {
-          console.error(`Field [${key}] is invalid. Error payload:`, controlErrors);
-        }
-      });
-      this.receivingForm.markAllAsTouched();
-      this.notice.say(this.transloco.translate('messages.invalidFields'), 'warning');
-      return; // Exit out safely
     }
 
     const noExpiry = this.missingExpiry();
@@ -1308,9 +1297,8 @@ export class Receiving implements OnInit {
   private handleApiError(err: any): void {
     if (err.status === 403) return; // no permission / not the user's location: reported by the interceptor
     console.error('Operation failed', err);
-    if (err.error && err.error.errors) {
-      console.error('Validation Failures:', err.error.errors);
-      this.notice.say(this.transloco.translate('messages.validationErrors') + '\n' + JSON.stringify(err.error.errors, null, 2), 'warning');
+    if (showApiProblems(this.notice, this.transloco, err)) {
+      // the API's own message: what was refused and why
     } else {
       this.notice.say(err.error?.message || this.transloco.translate('messages.unexpectedError'), 'error');
     }

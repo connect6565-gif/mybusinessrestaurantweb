@@ -5481,5 +5481,32 @@
     "freeHint": "The items come back into stock at the location's average cost. Enter each item with the price it was sold at.",
     "amountsHintFree": "Each line gives back its quantity at its price, less its discount, with the tax as on invoices.",
     "cashHintFree": "The money is paid back to the customer with the payment method."
+  },
+  "formProblems": {
+    "choose": "{{field}}: choose one.",
+    "nothingToSave": "Nothing has changed: there is nothing to save.",
+    "chooseLocation": "Choose the location first.",
+    "choosePriceList": "Choose the price list first.",
+    "chooseProduct": "Choose the finished product first.",
+    "chooseUser": "Choose the user first.",
+    "alreadyInList": "{{name}} is in the list already.",
+    "title": "Please complete these fields",
+    "general": "Some fields are missing or not valid. Check the fields marked in red.",
+    "more": "… and {{count}} more",
+    "line": "Line {{n}}: ",
+    "thisField": "This field",
+    "required": "{{field}} is required.",
+    "min": "{{field}} must be at least {{min}}.",
+    "max": "{{field}} must be at most {{max}}.",
+    "minlength": "{{field}} needs at least {{n}} characters.",
+    "maxlength": "{{field}} can have at most {{n}} characters.",
+    "email": "{{field}}: the email address is not valid.",
+    "invalid": "{{field}} is not valid.",
+    "arabic": "Arabic",
+    "english": "English",
+    "rules": {
+      "atLeastOne": "Enter the name in English, Arabic or both.",
+      "nameRequired": "Enter the name in English, Arabic or both."
+    }
   }
 }
