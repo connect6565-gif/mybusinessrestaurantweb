@@ -3,7 +3,7 @@ import { inject } from '@angular/core';
 import { Router } from '@angular/router';
 import { TranslocoService } from '@jsverse/transloco';
 import { ToastrService } from 'ngx-toastr';
-import { catchError, throwError } from 'rxjs';
+import { catchError, switchMap, take, throwError } from 'rxjs';
 import { LanguageService } from '../i18n/languageservice';
 import { UserStateService } from '../services/auth/user-state-service';
 import { APP_CHANNEL } from '../app-channel';
@@ -30,7 +30,11 @@ export const apiInterceptor: HttpInterceptorFn = (req, next) => {
     }
   });
 
-  return next(secureReq).pipe(
+  // The POS is starting its till session: send this call when it has answered, with the new cookie
+  // (sent with the old one it would get 401 and sign the user out)
+  const tillPending = /\/api\/auth\/till-session/i.test(req.url) ? null : userState.tillSessionPending();
+
+  const send = () => next(secureReq).pipe(
     catchError((err: HttpErrorResponse) => {
       // Sign-in calls report their own 401 (wrong password, no session yet)
       const isAuthCall = /\/api\/auth\//i.test(req.url);
@@ -62,4 +66,6 @@ export const apiInterceptor: HttpInterceptorFn = (req, next) => {
       return throwError(() => err);
     })
   );
+
+  return tillPending ? tillPending.pipe(take(1), switchMap(() => send())) : send();
 };

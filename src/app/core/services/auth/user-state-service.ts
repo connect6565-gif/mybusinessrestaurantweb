@@ -21,8 +21,12 @@ export class UserStateService {
   private readonly permissionSet = computed(() => new Set(this.userSignal()?.permissions ?? []));
   // The profile request in flight, shared by the app start-up check and the route guard
   private pendingSession: Observable<UserProfile | null> | null = null;
+  // The till session (browser POS): started for this sign-in / its call in flight
+  private tillStarted = false;
+  private tillPending: Observable<unknown> | null = null;
 
   setUser(user: UserProfile): void {
+    this.tillStarted = false;
     this.userSignal.set(user);
   }
 
@@ -42,6 +46,7 @@ export class UserStateService {
   // removes the HttpOnly cookie, which only it can do. The login page opens when the API has answered, so it never
   // finds the old session still there.
   clearUser(): void {
+    this.tillStarted = false;
     this.userSignal.set(null);
     this.httpClient.post(`${this.baseUrl}/logout`, {}).pipe(
       catchError((err) => {
@@ -53,12 +58,29 @@ export class UserStateService {
 
   // The browser POS opened: the session lasts the whole shift (Jwt:TillExpiresMinutes on the API, 12 hours).
   // Users without the POS page are refused by the API; nothing changes then.
+  // Only once per sign-in: switching between the POS pages keeps the till session it already has.
+  // The API ends the old session as it issues the new cookie, so a call sent with the old cookie meanwhile would get
+  // 401 (signed out): while this call is in flight, apiInterceptor holds the other API calls (tillSessionPending).
   startTillSession(): void {
-    this.httpClient.post(`${this.baseUrl}/till-session`, {}).subscribe({ error: () => { /* the normal session goes on */ } });
+    if (this.tillStarted || this.tillPending) return;
+    const call = this.httpClient.post(`${this.baseUrl}/till-session`, {}).pipe(
+      tap(() => this.tillStarted = true),
+      catchError(() => of(null)),   // the normal session goes on
+      finalize(() => this.tillPending = null),
+      shareReplay(1)
+    );
+    this.tillPending = call;
+    call.subscribe();
+  }
+
+  // The till-session call in flight (null: none): emits once when it has answered
+  tillSessionPending(): Observable<unknown> | null {
+    return this.tillPending;
   }
 
   // Session ended on the server (expired or deactivated): just forget the user locally.
   forgetUser(): void {
+    this.tillStarted = false;
     this.userSignal.set(null);
   }
 
