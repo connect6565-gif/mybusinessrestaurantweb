@@ -5061,7 +5061,7 @@
     },
     "notesPlaceholder": "e.g. shipment BL-2026-0412",
     "goodsValue": "Goods value (local)",
-    "receivingsHint": "The posted receivings these costs are for (one or more: a shipment).",
+    "receivingsHint": "The posted import receivings these costs are for (one or more: a shipment). Local receivings have no landed costs.",
     "addReceivings": "Add receivings",
     "noReceivings": "Add the receivings the costs are for.",
     "localValue": "Value (local)",
@@ -5096,7 +5096,7 @@
     "onHand": "On hand at posting",
     "allocated": "Costs",
     "pickerSearch": "Receiving code, invoice no. or purchase order",
-    "pickerNone": "No posted receivings found.",
+    "pickerNone": "No posted import receivings found.",
     "addSelected": "Add {{count}} selected",
     "messages": {
       "discardTitle": "Unsaved changes",
