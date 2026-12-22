@@ -1,4 +1,5 @@
 import { Component, computed, DestroyRef, inject, OnInit, signal } from '@angular/core';
+import { LicenseService } from '../../../core/services/license/licenseservice';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CommonModule } from '@angular/common';
 import { ActivatedRoute, Router } from '@angular/router';
@@ -15,7 +16,7 @@ import { NoticeService } from '../../../core/services/notice/notice-service';
 // Human Resources > Payroll > a run (/hr/payroll/new, /hr/payroll/:id). New: the cycle, the period (a month, or the
 // days of a weekly / two-weekly cycle) and the pay date; saving creates the draft and calculates it.
 // The toolbar: back to the list, save (pay date, notes, other additions / deductions), calculate again, approve
-// (posts the voucher), cancel, payslips (print), new.
+// (posts the voucher), undo the approval (only when nothing was posted after it), cancel, payslips (print), new.
 @Component({
   selector: 'app-hr-payroll',
   imports: [PricePipe, DateInput, MonthInput, CommonModule, TranslocoDirective],
@@ -24,6 +25,9 @@ import { NoticeService } from '../../../core/services/notice/notice-service';
 export class HrPayrollPage implements OnInit {
   protected readonly notice = inject(NoticeService);   // messages (shared/components/notice-host)
   private readonly service = inject(Hrservice);
+  // With the accounting module, the approved ones are posted from Accounting Post
+  private readonly license = inject(LicenseService);
+  readonly posts = computed(() => this.license.hasModule('accounting'));
   private readonly transloco = inject(TranslocoService);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
@@ -236,11 +240,33 @@ export class HrPayrollPage implements OnInit {
   async approve(): Promise<void> {
     const r = this.run();
     if (!r) return;
-    if (!(await this.notice.ask(this.transloco.translate('hr.payroll.confirmApprove', { code: r.payrollCode, net: this.totals().net.toFixed(3) })))) return;
+    if (!(await this.notice.ask(this.transloco.translate(this.posts() ? 'hr.payroll.confirmApprove' : 'hr.payroll.confirmApproveNoPost', { code: r.payrollCode, net: this.totals().net.toFixed(3) })))) return;
     this.isBusy.set(true);
     // What is on the screen is saved first
     this.service.adjustPayroll(r.payrollRunId, this.adjustDto()).subscribe({
-      next: () => { this.isBusy.set(false); this.exec(this.service.approvePayroll(r.payrollRunId), 'hr.payroll.approved'); },
+      next: () => { this.isBusy.set(false); this.exec(this.service.approvePayroll(r.payrollRunId), this.posts() ? 'hr.payroll.approved' : 'hr.payroll.approvedNoVoucher'); },
+      error: (err) => { this.isBusy.set(false); this.showError(err); }
+    });
+  }
+
+  // Back to draft: the server refuses when something was posted after it. It is calculated again: tell what changed
+  async unapprove(): Promise<void> {
+    const r = this.run();
+    if (!r || r.statusId !== 2) return;
+    const before = this.totals().net.toFixed(3);
+    const key = r.voucherCode ? 'hr.payroll.confirmUnapprove' : 'hr.payroll.confirmUnapproveNoVoucher';
+    if (!(await this.notice.ask(this.transloco.translate(key, { code: r.payrollCode, net: before, voucher: r.voucherCode ?? '' }), { danger: true }))) return;
+    const old = new Map(r.lines.map(l => [l.employeeId, round3(l.netSalary)]));
+    this.isBusy.set(true);
+    this.service.unapprovePayroll(r.payrollRunId).subscribe({
+      next: (p) => {
+        this.isBusy.set(false);
+        this.show(p);
+        const n = p.lines.filter(l => old.get(l.employeeId) !== round3(l.netSalary)).length
+          + r.lines.filter(l => !p.lines.some(x => x.employeeId === l.employeeId)).length;
+        this.notice.say(this.transloco.translate(n ? 'hr.payroll.unapprovedChanged' : 'hr.payroll.unapproved',
+          { code: p.payrollCode, n, before, net: this.totals().net.toFixed(3) }), n ? 'warning' : 'success');
+      },
       error: (err) => { this.isBusy.set(false); this.showError(err); }
     });
   }
@@ -257,7 +283,7 @@ export class HrPayrollPage implements OnInit {
       next: (p) => {
         this.isBusy.set(false);
         this.show(p);
-        if (messageKey) this.notice.say(this.transloco.translate(messageKey, { code: p.payrollCode, voucher: p.voucherCode ?? '' }), 'warning');
+        if (messageKey) this.notice.say(this.transloco.translate(messageKey, { code: p.payrollCode }), 'success');
       },
       error: (err) => { this.isBusy.set(false); this.showError(err); }
     });

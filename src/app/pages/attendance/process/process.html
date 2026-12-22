@@ -14,10 +14,8 @@
                     <app-date-input inputClass="border rounded-lg px-2 py-1.5" [value]="dateTo()" (valueChange)="dateTo.set($event)" /></label>
             </div>
             <label class="flex flex-col gap-1"><span class="font-semibold text-gray-700">{{ t('hr.department') }}</span>
-                <select class="border rounded-lg px-2 py-1.5" (change)="departmentId.set(+$any($event.target).value || null); employeeId.set(null)">
-                    <option value="">{{ t('common.all') }}</option>
-                    @for (d of departments(); track d.id) { <option [value]="d.id">{{ d.name }}</option> }
-                </select></label>
+                <app-search-select class="block" [selected]="departmentId()" (picked)="departmentId.set($event); employeeId.set(null)"
+                    [options]="departments() | departmentPaths" [noneLabel]="t('common.all')" [placeholder]="t('common.all')" [noResultsText]="t('common.noResults')" /></label>
             <label class="flex flex-col gap-1"><span class="font-semibold text-gray-700">{{ t('hr.employee') }}</span>
                 <app-search-select class="block" [selected]="employeeId()" (picked)="employeeId.set($event)"
                     [options]="shownEmployees() | codeSearchOptions:'employeeId':'employeeCode':'name'" [noneLabel]="t('common.all')" [placeholder]="t('common.all')" [noResultsText]="t('common.noResults')" /></label>

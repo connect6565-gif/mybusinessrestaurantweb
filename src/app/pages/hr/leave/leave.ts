@@ -1,4 +1,4 @@
-import { Component, computed, DestroyRef, inject, OnInit, signal } from '@angular/core';
+import { Component, computed, DestroyRef, effect, inject, OnInit, signal, untracked } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CommonModule } from '@angular/common';
 import { ActivatedRoute, Router } from '@angular/router';
@@ -6,12 +6,13 @@ import { TranslocoDirective, TranslocoService } from '@jsverse/transloco';
 import { Observable } from 'rxjs';
 import { Hrservice } from '../../../core/services/hr/hrservice';
 import { CompanyStateService } from '../../../core/services/company/company-state-service';
-import { HrEmployeeOption, HrLeave, HrLeaveBalance, HrLeaveType } from '../../../shared/interfaces/hr';
+import { HrEmployeeOption, HrLeave, HrLeaveBalance, HrLeavePay, HrLeaveType } from '../../../shared/interfaces/hr';
 import { DateInput } from '../../../shared/components/date-input/date-input';
 import { SearchSelect } from '../../../shared/components/search-select/search-select';
 import { SearchOptionsPipe } from '../../../shared/components/search-select/search-options.pipe';
 
 import { NoticeService } from '../../../core/services/notice/notice-service';
+import { round2, unpaidOver, wholeDays } from '../leaves/leaves';
 // The request on the page
 interface LeaveForm {
   employeeId: number | null;
@@ -19,6 +20,7 @@ interface LeaveForm {
   fromDate: string;
   toDate: string;
   days: number | null;
+  unpaidDays: number | null;
   reason: string;
 }
 
@@ -71,6 +73,66 @@ export class HrLeavePage implements OnInit {
     return d > 0 ? d : 0;
   });
   readonly requestedDays = computed(() => Number(this.form().days) || this.calendarDays());
+  readonly unpaidDays = computed(() => Math.min(Number(this.form().unpaidDays) || 0, this.requestedDays()));
+  readonly paidDays = computed(() => round2(this.requestedDays() - this.unpaidDays()));
+  // The whole days of the balance: the most paid days (null: the leave type keeps no balance)
+  readonly wholeBalance = computed(() => wholeDays(this.balance()?.balance));
+  // A new request, or its dates / days / employee / type changed: the paid and unpaid days are filled in from the
+  // balance (paid = up to its whole days, the rest unpaid); typing the paid or unpaid days stops it
+  private autoSplit = true;
+
+  // The pending days shown: the other pending requests + this request's paid days as on the page (not as saved)
+  readonly pendingShown = computed(() => {
+    const b = this.balance();
+    if (!b) return 0;
+    const c = this.current();
+    const f = this.form();
+    const savedThis = c && c.statusId === 1 && c.employeeId === f.employeeId && c.leaveTypeId === f.leaveTypeId
+      ? Number(c.days) - Number(c.unpaidDays) : 0;
+    return Math.max(0, round2(Number(b.pending) - savedThis + (this.isPending() ? this.paidDays() : 0)));
+  });
+
+  // The balance bar: taken and pending (this request as on the page) against the entitlement, in %
+  readonly usage = computed(() => {
+    const b = this.balance();
+    if (!b) return null;
+    const taken = Number(b.taken), pending = this.pendingShown();
+    const whole = Math.max(Number(b.entitled), taken + pending, 1);
+    return { taken: Math.min(100, taken / whole * 100), pending: Math.min(100, pending / whole * 100) };
+  });
+  // The request's split bar: the paid share of the days, in %
+  readonly paidShare = computed(() => this.requestedDays() > 0 ? Math.min(100, this.paidDays() / this.requestedDays() * 100) : 0);
+  // Days whose salary an approved payroll issued: the leave cannot be saved or approved
+  readonly inPaidMonth = computed(() => {
+    const to = this.pay()?.paidTo;
+    return this.isPending() && !!to && to.substring(0, 10) >= this.form().fromDate;
+  });
+  readonly overBalance = computed(() => this.isPending() && this.wholeBalance() !== null && this.paidDays() > this.wholeBalance()!);
+
+  // What the employee receives (the paid days + the days worked in the month not paid yet), as on the page
+  pay = signal<HrLeavePay | null>(null);
+  private payKey = '';
+  private payTimer: ReturnType<typeof setTimeout> | undefined;
+
+  constructor() {
+    effect(() => {
+      const f = this.form();
+      const paid = this.paidDays();
+      untracked(() => this.loadPay(f.employeeId, f.leaveTypeId, f.fromDate, paid));
+    });
+  }
+
+  private loadPay(employeeId: number | null, leaveTypeId: number | null, fromDate: string, paidDays: number): void {
+    const key = [employeeId, leaveTypeId, fromDate, paidDays].join('|');
+    if (key === this.payKey) return;
+    this.payKey = key;
+    clearTimeout(this.payTimer);
+    if (!employeeId || !leaveTypeId || !fromDate || !(paidDays >= 0)) { this.pay.set(null); return; }
+    this.payTimer = setTimeout(() => this.service.leavePay(employeeId, leaveTypeId, fromDate, paidDays).subscribe({
+      next: p => { if (this.payKey === key) this.pay.set(p); },
+      error: () => { if (this.payKey === key) this.pay.set(null); }
+    }), 250);
+  }
   readonly formType = computed(() => this.types().find(t => t.id === this.form().leaveTypeId) ?? null);
 
   ngOnInit(): void {
@@ -96,6 +158,7 @@ export class HrLeavePage implements OnInit {
     this.current.set(null);
     const choices = this.formTypes();
     const f = { ...emptyForm(employeeId), leaveTypeId: choices.length === 1 ? choices[0].id : null };
+    this.autoSplit = true;
     this.form.set(f);
     this.saved.set(JSON.stringify(f));
     this.loadBalance();
@@ -109,8 +172,9 @@ export class HrLeavePage implements OnInit {
     this.current.set(l);
     const f: LeaveForm = {
       employeeId: l.employeeId, leaveTypeId: l.leaveTypeId, fromDate: l.fromDate.substring(0, 10), toDate: l.toDate.substring(0, 10),
-      days: Number(l.days), reason: l.reason ?? '',
+      days: Number(l.days), unpaidDays: Number(l.unpaidDays) || null, reason: l.reason ?? '',
     };
+    this.autoSplit = false;
     this.form.set(f);
     this.saved.set(JSON.stringify(f));
     this.loadBalance();
@@ -125,23 +189,56 @@ export class HrLeavePage implements OnInit {
       const gender = this.employees().find(e => e.employeeId === next.employeeId)?.gender;
       if (type?.gender && gender && type.gender !== gender) next.leaveTypeId = null;
     }
-    // Dates changed: the days follow them (unless typed after)
-    if (('fromDate' in change || 'toDate' in change) && !('days' in change)) next.days = null;
+    // The days typed: the last day follows (from date + days - 1). The first day moved: the leave keeps its days.
+    // The last day changed: the days follow the dates.
+    const before = this.form();
+    if ('days' in change && next.fromDate && Number(next.days) >= 1) {
+      next.toDate = addDays(next.fromDate, Math.trunc(Number(next.days)) - 1);
+      next.days = null;
+    } else if ('fromDate' in change && next.fromDate) {
+      next.toDate = addDays(next.fromDate, Math.max(1, Math.trunc(this.requestedDays())) - 1);
+      next.days = null;
+    } else if ('toDate' in change) next.days = null;
     if (next.fromDate && next.toDate && next.toDate < next.fromDate) next.toDate = next.fromDate;
     this.form.set(next);
     if (asIs) this.saved.set(JSON.stringify(next));
-    if ('employeeId' in change || 'leaveTypeId' in change || 'fromDate' in change) this.loadBalance();
+    if (['employeeId', 'leaveTypeId', 'fromDate', 'toDate', 'days'].some(k => k in change) && !('unpaidDays' in change)) this.autoSplit = true;
+    if ('employeeId' in change || 'leaveTypeId' in change || next.fromDate !== before.fromDate || next.toDate !== before.toDate) this.loadBalance();
+    else this.split();
   }
 
+  // The balance the server checks: an accruing leave as earned up to its last day, a yearly one in the year it starts
   private loadBalance(): void {
     const f = this.form();
     this.balance.set(null);
-    if (!f.employeeId || !f.leaveTypeId) return;
+    if (!f.employeeId || !f.leaveTypeId) { this.split(); return; }
     const typeId = f.leaveTypeId;
-    this.service.leaveBalances(f.fromDate || today(), f.employeeId).subscribe({
-      next: (list) => this.balance.set((list ?? []).find(b => b.leaveTypeId === typeId) ?? null),
-      error: () => {}
+    const asOf = (this.formType()?.accrual === 'ACCRUE' ? f.toDate : f.fromDate) || today();
+    this.service.leaveBalances(asOf, f.employeeId).subscribe({
+      next: (list) => { this.balance.set((list ?? []).find(b => b.leaveTypeId === typeId) ?? null); this.split(); },
+      error: () => this.split()
     });
+  }
+
+  // The paid days up to the whole days of the balance, the rest unpaid (a pending request filled in by the page)
+  private split(): void {
+    if (!this.autoSplit || !this.isPending()) return;
+    const days = this.requestedDays();
+    const whole = this.wholeBalance();
+    const unpaid = whole === null ? 0 : Math.max(0, days - whole);
+    if ((Number(this.form().unpaidDays) || 0) !== unpaid) this.form.update(f => ({ ...f, unpaidDays: unpaid || null }));
+  }
+
+  // Typed: the paid days (the rest of the days unpaid) or the unpaid days
+  setPaid(value: number): void {
+    const paid = Math.max(0, Math.min(this.requestedDays(), Math.trunc(value || 0)));
+    this.autoSplit = false;
+    this.form.update(f => ({ ...f, unpaidDays: this.requestedDays() - paid || null }));
+  }
+
+  setUnpaid(value: number): void {
+    this.autoSplit = false;
+    this.form.update(f => ({ ...f, unpaidDays: value || null }));
   }
 
   // ---- Toolbar ----
@@ -171,6 +268,20 @@ export class HrLeavePage implements OnInit {
       this.notice.say(this.transloco.translate('hr.leaves.chooseEmployeeType'), 'warning');
       return false;
     }
+    const unpaid = Number(f.unpaidDays) || 0;
+    if (!Number.isInteger(this.requestedDays()) || !Number.isInteger(unpaid)) {
+      this.notice.say(this.transloco.translate('hr.leaves.wholeDays'), 'warning');
+      return false;
+    }
+    if (unpaid < 0 || unpaid > this.requestedDays()) {
+      this.notice.say(this.transloco.translate('hr.leaves.unpaidTooMany', { n: this.requestedDays() }), 'warning');
+      return false;
+    }
+    const whole = this.wholeBalance();
+    if (whole !== null && this.paidDays() > whole) {
+      this.notice.say(this.transloco.translate('hr.leaves.paidOverBalance', { paid: this.paidDays(), whole, balance: this.balance()?.balance }), 'warning');
+      return false;
+    }
     return true;
   }
 
@@ -178,7 +289,7 @@ export class HrLeavePage implements OnInit {
     const f = this.form();
     return this.service.saveLeave(this.current()?.leaveRequestId ?? 0, {
       employeeId: f.employeeId!, leaveTypeId: f.leaveTypeId!, fromDate: f.fromDate, toDate: f.toDate,
-      days: f.days ? Number(f.days) : null, reason: f.reason.trim() || null,
+      days: f.days ? Number(f.days) : null, unpaidDays: f.unpaidDays ? Number(f.unpaidDays) : null, reason: f.reason.trim() || null,
     });
   }
 
@@ -187,14 +298,24 @@ export class HrLeavePage implements OnInit {
     if (!this.validate()) return;
     const f = this.form();
     const name = this.employees().find(e => e.employeeId === f.employeeId)?.name ?? '';
-    if (!(await this.notice.ask(this.transloco.translate('hr.leaves.confirmApprove', { name, days: this.requestedDays() })))) return;
     const wasNew = this.isNew();
     const before = this.isDirty() || wasNew ? this.saveRequest() : null;
+    // Saved first; then asked (with the balance the server counts): more paid days than the balance, the days over it unpaid
+    const decide = async (l: HrLeave) => {
+      const unpaid = unpaidOver(Number(l.days), Number(l.unpaidDays), l.balance);
+      const question = unpaid === null
+        ? this.transloco.translate('hr.leaves.confirmApprove', { name, days: Number(l.days) })
+        : this.transloco.translate('hr.leaves.confirmApproveSplit', { name, days: Number(l.days), balance: wholeDays(l.balance), paid: round2(l.days - unpaid), unpaid });
+      if (!(await this.notice.ask(question))) {
+        if (wasNew) this.router.navigate([this.listPath, l.leaveRequestId], { replaceUrl: true });
+        return;
+      }
+      this.exec(this.service.decideLeave(l.leaveRequestId, true, null, unpaid), 'hr.leaves.approved', wasNew);
+    };
+    if (!before) { decide(this.current()!); return; }
     this.isBusy.set(true);
-    const decide = (id: number) => this.exec(this.service.decideLeave(id, true, null), 'hr.leaves.approved', wasNew);
-    if (!before) { this.isBusy.set(false); decide(this.current()!.leaveRequestId); return; }
     before.subscribe({
-      next: (l) => { this.isBusy.set(false); this.show(l); decide(l.leaveRequestId); },
+      next: (l) => { this.isBusy.set(false); this.show(l); decide(l); },
       error: (err) => { this.isBusy.set(false); this.showError(err); }
     });
   }
@@ -247,6 +368,7 @@ export class HrLeavePage implements OnInit {
     const esc = (s: unknown) => String(s ?? '').replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]!));
     const row = (label: string, value: string) => `<tr><td>${esc(label)}</td><td>${value}</td></tr>`;
     const b = this.balance();
+    const pay = this.pay();
     const w = window.open('', '_blank');
     if (!w) return;
     w.document.write(`<!doctype html><html dir="${rtl ? 'rtl' : 'ltr'}"><head><meta charset="utf-8"><title>${esc(t(this.sickOnly ? 'hr.leaves.sickPrintTitle' : 'hr.leaves.printTitle'))} ${c.leaveRequestId}</title>
@@ -261,11 +383,15 @@ export class HrLeavePage implements OnInit {
         ${row(t('hr.leaves.from'), d(c.fromDate))}
         ${row(t('hr.leaves.to'), d(c.toDate))}
         ${row(t('hr.leaves.days'), String(Number(c.days)))}
+        ${Number(c.unpaidDays) > 0 ? row(t('hr.leaves.unpaidDays'), String(Number(c.unpaidDays))) : ''}
         ${row(t('hr.leaves.reason'), esc(c.reason))}
         ${row(t('common.status'), esc(t('hr.leaveStatus.' + c.statusId)))}
         ${c.decidedByName ? row(t('hr.leaves.decidedBy'), esc(c.decidedByName) + ' · ' + d(c.decidedAt)) : ''}
         ${c.decisionNote ? row(t('common.note'), esc(c.decisionNote)) : ''}
         ${b ? row(t('hr.leaves.balanceNow'), (+b.balance).toFixed(2)) : ''}
+        ${pay ? row(t('hr.leaves.pay.leaveAmount', { days: Number(pay.paidDays), daily: (+pay.dailyWage).toFixed(3), p: Number(pay.payPercent) }), (+pay.leaveAmount).toFixed(3)) : ''}
+        ${pay && pay.workedDays > 0 ? row(t('hr.leaves.pay.worked', { days: pay.workedDays, from: d(pay.workFrom), to: d(pay.workTo) }), (+pay.workedAmount).toFixed(3)) : ''}
+        ${pay ? row(t('hr.leaves.pay.total'), '<b>' + (+pay.totalAmount).toFixed(3) + '</b>') : ''}
       </table>
       <footer><span>${esc(t('hr.payslip.employeeSignature'))}</span><span>${esc(t('hr.payslip.approvedBy'))}</span></footer>
       </body></html>`);
@@ -286,7 +412,14 @@ export class HrLeavePage implements OnInit {
 }
 
 function emptyForm(employeeId: number | null): LeaveForm {
-  return { employeeId, leaveTypeId: null, fromDate: today(), toDate: today(), days: null, reason: '' };
+  return { employeeId, leaveTypeId: null, fromDate: today(), toDate: today(), days: null, unpaidDays: null, reason: '' };
+}
+
+// yyyy-MM-dd + n days
+function addDays(day: string, n: number): string {
+  const d = new Date(day + 'T00:00:00');
+  d.setDate(d.getDate() + n);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
 
 function today(): string {

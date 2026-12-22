@@ -21,7 +21,7 @@
                     <i class="fa-solid fa-rotate" [class.fa-spin]="isLoading()"></i>
                 </button>
                 @if (canSettings()) {
-                <a routerLink="/settings" fragment="stock-alerts" class="toolbar-btn" [title]="t('stockAlerts.settings.title')">
+                <a routerLink="/inventory/settings" fragment="stock-alerts" class="toolbar-btn" [title]="t('stockAlerts.settings.title')">
                     <i class="fa-solid fa-sliders"></i>
                 </a>
                 }

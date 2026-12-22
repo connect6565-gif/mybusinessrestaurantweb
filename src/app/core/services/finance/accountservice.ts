@@ -4,6 +4,7 @@ import { HttpClient } from '@angular/common/http';
 import { environment } from '../../environments/environment';
 import { AccountDto } from '../../../shared/dto/account-dto';
 import { IAccount } from '../../../shared/interfaces/iaccount';
+import { AccountTypeItem } from '../../../shared/interfaces/account-type';
 
 @Injectable({
   providedIn: 'root',
@@ -39,6 +40,18 @@ export class Accountservice {
 
   accountTypes(): Observable<any[]> {
     return this.httpClient.get<any[]>(`${this.baseUrl}/accountTypes`);
+  }
+  // Accounting > Settings > Account types: the list with their use, add / rename, delete an unused added type
+  accountTypeList(): Observable<AccountTypeItem[]> {
+    return this.httpClient.get<AccountTypeItem[]>(`${this.baseUrl}/accounttypes/list`);
+  }
+  saveAccountType(t: AccountTypeItem): Observable<AccountTypeItem> {
+    return t.accountTypeId
+      ? this.httpClient.put<AccountTypeItem>(`${this.baseUrl}/accounttypes/${t.accountTypeId}`, t)
+      : this.httpClient.post<AccountTypeItem>(`${this.baseUrl}/accounttypes`, t);
+  }
+  deleteAccountType(id: number): Observable<unknown> {
+    return this.httpClient.delete(`${this.baseUrl}/accounttypes/${id}`);
   }
   accountStatuses(): Observable<any[]> {
     return this.httpClient.get<any[]>(`${this.baseUrl}/accountStatus`);

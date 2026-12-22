@@ -39,10 +39,8 @@
                 </div>
             </div>
             <label class="flex flex-col gap-1"><span class="text-gray-600">{{ t('hr.department') }}</span>
-                <select class="border rounded-lg px-2 py-1.5" (change)="change(() => departmentId.set(+$any($event.target).value || null))">
-                    <option value="">{{ t('common.all') }}</option>
-                    @for (d of departments(); track d.id) { <option [value]="d.id" [selected]="d.id === departmentId()">{{ d.name }}</option> }
-                </select></label>
+                <app-search-select class="block min-w-56" [selected]="departmentId()" (picked)="change(() => departmentId.set($event))"
+                    [options]="departments() | departmentPaths" [noneLabel]="t('common.all')" [placeholder]="t('common.all')" [noResultsText]="t('common.noResults')" /></label>
             <label class="flex flex-col gap-1"><span class="text-gray-600">{{ t('common.location') }}</span>
                 <app-search-select class="block min-w-48" [selected]="locationId()" (picked)="change(() => locationId.set($event))"
                     [options]="locations() | searchOptions:'locationId':'locationName'" [noneLabel]="t('common.all')" [placeholder]="t('common.all')" [noResultsText]="t('common.noResults')" /></label>

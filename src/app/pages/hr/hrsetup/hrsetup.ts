@@ -1,4 +1,5 @@
 import { Component, computed, DestroyRef, inject, OnInit, signal } from '@angular/core';
+import { LicenseService } from '../../../core/services/license/licenseservice';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { TranslocoDirective, TranslocoService } from '@jsverse/transloco';
@@ -11,13 +12,14 @@ import { UserStateService } from '../../../core/services/auth/user-state-service
 import { Permission } from '../../../core/security/permissions';
 
 import { NoticeService } from '../../../core/services/notice/notice-service';
-export type HrSetupTab = HrLookupKind | 'leavetypes' | 'payitems' | 'salarycycles';
-export const HR_SETUP_TABS: HrSetupTab[] = ['departments', 'jobs', 'educationlevels', 'documenttypes', 'banks', 'leavetypes', 'payitems', 'salarycycles'];
+// The departments are on the organization chart (/hr/orgchart)
+export type HrSetupTab = Exclude<HrLookupKind, 'departments'> | 'leavetypes' | 'payitems' | 'salarycycles';
+export const HR_SETUP_TABS: HrSetupTab[] = ['jobs', 'educationlevels', 'documenttypes', 'banks', 'leavetypes', 'payitems', 'salarycycles'];
 
 // A row of any of the lists (the extra fields belong to leave types, allowances / deductions and salary cycles)
 type SetupRow = HrLookup & Partial<HrLeaveType> & Partial<HrPayItem> & Partial<HrSalaryCycle>;
 
-// Human Resources > setup lists, one tab each (/hr/setup/<tab>): departments, jobs, education levels, document
+// Human Resources > setup lists, one tab each (/hr/setup/<tab>): jobs, education levels, document
 // types, leave types, allowances and deductions, salary cycles. Edited in the table: the first row adds one.
 @Component({
   selector: 'app-hrsetup',
@@ -27,6 +29,9 @@ type SetupRow = HrLookup & Partial<HrLeaveType> & Partial<HrPayItem> & Partial<H
 export class HrSetup implements OnInit {
   protected readonly notice = inject(NoticeService);   // messages (shared/components/notice-host)
   private readonly service = inject(Hrservice);
+  // Payroll and end of service post a journal voucher only with the accounting module
+  private readonly license = inject(LicenseService);
+  readonly posts = computed(() => this.license.hasModule('accounting'));
   private readonly transloco = inject(TranslocoService);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
@@ -36,9 +41,9 @@ export class HrSetup implements OnInit {
   readonly tabs = HR_SETUP_TABS;
   readonly canEdit = this.userState.hasPermission(Permission.HrSetup);
 
-  tab = signal<HrSetupTab>('departments');
+  tab = signal<HrSetupTab>('jobs');
   rows = signal<SetupRow[]>([]);
-  newRow = signal<SetupRow>(this.blank('departments'));
+  newRow = signal<SetupRow>(this.blank('jobs'));
   search = signal('');
   busy = signal(false);
   loading = signal(false);
@@ -55,9 +60,9 @@ export class HrSetup implements OnInit {
 
   ngOnInit(): void {
     this.route.paramMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(p => {
-      const tab = (p.get('tab') ?? 'departments') as HrSetupTab;
+      const tab = (p.get('tab') ?? 'jobs') as HrSetupTab;
       if (!this.tabs.includes(tab)) {
-        this.router.navigate(['/hr/setup', 'departments'], { replaceUrl: true });
+        this.router.navigate(['/hr/setup', 'jobs'], { replaceUrl: true });
         return;
       }
       this.tab.set(tab);

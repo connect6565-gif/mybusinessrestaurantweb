@@ -10,6 +10,7 @@ export interface HrLookup {
   name?: string | null;
   isActive: boolean;
   used?: number;
+  parentId?: number | null;   // departments: the one above it
 }
 
 export type HrLookupKind = 'departments' | 'jobs' | 'educationlevels' | 'documenttypes' | 'banks';
@@ -48,6 +49,7 @@ export interface HrSettings {
   salaryPayableAccountId: number | null;
   eosExpenseAccountId: number | null;
   eosPayableAccountId: number | null;
+  loanPaidFromAccountId: number | null;   // employee loans without an account of their own
 }
 
 export interface HrAccountOption {
@@ -203,6 +205,8 @@ export interface HrLeave {
   fromDate: string;
   toDate: string;
   days: number;
+  unpaidDays: number;           // not taken from the balance, deducted in the payroll (the last days of the leave)
+  balance: number | null;       // a pending request: the balance left before it (null: none kept)
   reason: string | null;
   statusId: number;
   decisionNote: string | null;
@@ -221,12 +225,29 @@ export interface HrLeaveSearch {
   sickOnly?: boolean;
 }
 
+// What the employee receives for a leave: the paid days at the daily wage + the days worked in the month not paid yet
+export interface HrLeavePay {
+  monthlyWage: number;
+  dailyWage: number;
+  payPercent: number;
+  paidDays: number;
+  leaveAmount: number;
+  paidTo: string | null;        // the last approved payroll of the employee
+  workFrom: string | null;
+  workTo: string | null;
+  workedDays: number;
+  monthDays: number;
+  workedAmount: number;
+  totalAmount: number;
+}
+
 export interface HrLeaveSave {
   employeeId: number;
   leaveTypeId: number;
   fromDate: string;
   toDate: string;
   days: number | null;
+  unpaidDays: number | null;
   reason: string | null;
 }
 

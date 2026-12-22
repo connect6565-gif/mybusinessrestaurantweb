@@ -1,5 +1,12 @@
 {
   "nav": {
+    "productSettings": "Product settings",
+    "purchasingSettings": "Purchasing settings",
+    "inventorySettings": "Inventory settings",
+    "salesSettings": "Sales settings",
+    "shopSettings": "Online shop settings",
+    "paymentSettings": "Voucher payment methods & cheques",
+    "settingsSection": "Settings",
     "management": "Management",
     "inventory": "Inventory",
     "sales": "Sales",
@@ -39,6 +46,7 @@
     "xRead": "X Read",
     "zRead": "Z Read",
     "costCenters": "Cost Centers",
+    "accountTypes": "Account Types",
     "accountLevels": "Account Levels",
     "posGrid": "POS (pictures)",
     "salesReturns": "Sales Returns",
@@ -77,7 +85,6 @@
     "hrEndOfService": "End of service",
     "hrSettings": "HR settings",
     "hrSetupSection": "Setup",
-    "hrDepartments": "Departments",
     "hrJobs": "Jobs",
     "hrEducationLevels": "Education levels",
     "hrDocumentTypes": "Document types",
@@ -132,7 +139,11 @@
     "hrOrgChart": "Organization chart",
     "hrBanks": "Banks",
     "salesReps": "Sales Reps",
-    "salesInvoiceReturns": "Sales Invoice Returns"
+    "salesInvoiceReturns": "Sales Invoice Returns",
+    "hrOvertime": "Overtime",
+    "hrAdjustments": "Salary adjustments",
+    "hrLoans": "Loans & advances",
+    "hrSalaryChanges": "Salary changes"
   },
   "common": {
     "save": "Save",
@@ -276,6 +287,8 @@
       "onlySavedEditable": "Only a saved receiving can be modified.",
       "selectType": "Please select a Receiving Type before submitting.",
       "confirmLoadPo": "Load the outstanding lines of this purchase order? The current lines will be replaced.",
+      "poFullyReceived": "{{code}} is already fully received.",
+      "poNotOpen": "{{code}} is not open for receiving: it must be approved, and not cancelled.",
       "poNothingOutstanding": "Everything on this purchase order has already been received.",
       "poTypeNeedsOrder": "A PO receiving must be linked to a purchase order. Select the purchase order, or change the type to Direct.",
       "productTypeNotAllowed": "{{name}} ({{type}}) cannot be received in a {{receiving}} receiving.",
@@ -596,7 +609,7 @@
     "scaleDepartment": "Scale department",
     "expiryDays": "Expiry days",
     "plu": "PLU",
-    "noScaleDepartments": "No scale departments yet: add them in Settings → Scale stickers.",
+    "noScaleDepartments": "No scale departments yet: add them in Products > Product settings.",
     "scaleHintWeight": "The first unit is the Kilogram (factor 1) priced per kg. Its barcode is the PLU: press Generate on it to take the next PLU of the department.",
     "scaleHintCount": "The first unit is the Piece (factor 1) priced per piece. Its barcode is the PLU: press Generate on it to take the next PLU of the department. The scale prints the number of pieces.",
     "expiryDaysHint": "0 = no expiry date",
@@ -629,7 +642,7 @@
     "codePlaceholder": "Empty = next number",
     "codeHint": "Letters, digits, - and _ (no spaces). Must be unique. Left empty, a new product gets the next number.",
     "productNature": "Product nature",
-    "productTypeHint": "How the product is received. Settings > Receiving says which receiving type accepts which product type.",
+    "productTypeHint": "How the product is received. Purchasing > Purchasing settings says which receiving type accepts which product type.",
     "taxClass": "Tax class",
     "taxClassDefault": "Default (Settings)",
     "extraBarcodes": {
@@ -1353,6 +1366,20 @@
     }
   },
   "settings": {
+    "groups": {
+      "common": "Settings",
+      "products": "Product settings",
+      "purchasing": "Purchasing settings",
+      "inventory": "Inventory settings",
+      "sales": "Sales settings",
+      "shop": "Online shop settings",
+      "accounting": "Voucher payment methods & cheques"
+    },
+    "mail": {
+      "title": "Mail server (SMTP)",
+      "hint": "Every e-mail the system sends goes through it: stock alerts, sign-in alerts and more.",
+      "saved": "Mail server saved."
+    },
     "title": "Settings",
     "treeLevels": "Tree Levels",
     "treeLevelsHint": "Maximum number of levels for each tree, counting the root as level 1. Use 0 for unlimited.",
@@ -2160,11 +2187,14 @@
   },
   "acctPost": {
     "title": "Accounting Post",
-    "subtitle": "Posted documents not in accounting yet; each one becomes a journal voucher. POS sales and sales returns are posted through the Z read that closed them (one voucher per Z read); online orders one by one. Saved journal, receipt and payment vouchers are posted as they are.",
+    "subtitle": "Posted documents not in accounting yet; each one becomes a journal voucher. POS sales and sales returns are posted through the Z read that closed them (one voucher per Z read); online orders one by one. Approved payrolls, end of service and employee loans use the accounts in HR settings. Saved journal, receipt and payment vouchers are posted as they are.",
     "load": "Show pending",
     "pressLoad": "Choose the period and press Show pending.",
     "nothingPending": "Nothing is waiting to be posted for these filters.",
     "types": {
+      "PRL": "Payroll",
+      "EOS": "End of service",
+      "LON": "Employee loan",
       "RCV": "Receiving",
       "RTN": "Supplier return",
       "TRF": "Transfer",
@@ -2192,6 +2222,7 @@
     "postedAs": "Voucher {{code}}",
     "nothingToBook": "Nothing to book (no value)",
     "missingAccounts": "Accounts not set:",
+    "setHrAccounts": "Set them in HR settings",
     "setAccounts": "Set them on the Locations screen",
     "found": "{{count}} waiting",
     "selectedSummary": "{{count}} selected, total {{total}}",
@@ -2199,7 +2230,7 @@
     "postedCount": "{{count}} posted",
     "failedCount": "{{count}} failed",
     "messages": {
-      "confirmPost": "Post {{count}} transaction(s) to accounting? Each one becomes a journal voucher, and the documents can no longer be unposted.",
+      "confirmPost": "Post {{count}} transaction(s) to accounting? Each one becomes a journal voucher, and inventory and sales documents can no longer be unposted.",
       "dateOrder": "The start date is after the end date.",
       "chooseType": "Choose at least one transaction type."
     },
@@ -3481,7 +3512,6 @@
       "title": "HR setup",
       "subtitle": "The lists the HR pages choose from. Edit a row and save it; the first row adds a new one. A row in use cannot be deleted: make it inactive.",
       "tabs": {
-        "departments": "Departments",
         "jobs": "Jobs",
         "educationlevels": "Education levels",
         "documenttypes": "Document types",
@@ -3491,7 +3521,6 @@
         "banks": "Banks"
       },
       "hints": {
-        "departments": "The departments employees work in.",
         "jobs": "The job titles of employees.",
         "educationlevels": "The degrees of the employees' education (high school, bachelor ...).",
         "documenttypes": "Civil ID, passport, residency ...: their expiry dates are followed on the Employees page.",
@@ -3629,7 +3658,7 @@
       "confirmApprove": "Approve {{days}} days of leave for {{name}}?",
       "confirmCancel": "Cancel the leave of {{name}}?",
       "paidPercent": "{{p}}% paid",
-      "daysHint": "{{n}} calendar days. Enter fewer days to leave out the weekly days off.",
+      "daysHint": "Enter the days and the last day follows, or the last day and the days follow. The paid days are filled in up to the whole days of the balance and the rest are unpaid.",
       "balanceInfo": "Balance {{balance}} days (entitled {{entitled}}, taken {{taken}}, pending {{pending}}).",
       "noBalanceKept": "No balance is kept for this leave type.",
       "unpaidHint": "Paid at {{p}}%: the rest is deducted from the salary in payroll.",
@@ -3654,10 +3683,32 @@
       "pendingDays": "Pending",
       "balanceNow": "Balance",
       "thisRequest": "This request",
-      "overBalance": "The request is more than the balance: it cannot be approved.",
       "decidedByOn": "{{status}} by {{name}} on {{date}}",
       "printTitle": "Leave request",
-      "sickPrintTitle": "Sick leave request"
+      "sickPrintTitle": "Sick leave request",
+      "unpaidDays": "Unpaid days",
+      "unpaidDaysHint": "Unpaid days are the last days of the leave: they are not taken from the balance and are deducted from the salary in payroll.",
+      "unpaidOf": "{{n}} unpaid",
+      "thisRequestPaid": "This request (paid days)",
+      "confirmApproveSplit": "{{name}} has {{balance}} days of balance and the leave is {{days}} days. Approve {{paid}} paid days and {{unpaid}} unpaid days (the last days, deducted from the salary)?",
+      "unpaidTooMany": "The unpaid days are from 0 to the days of the leave ({{n}}).",
+      "paidDays": "Paid days",
+      "paidDaysHint": "Filled in from the balance: up to its whole days. The rest of the days are unpaid.",
+      "wholeDays": "The days, the paid days and the unpaid days are whole days.",
+      "paidOverBalance": "{{paid}} paid days is more than the balance ({{balance}} days, {{whole}} whole days). Make the days over it unpaid.",
+      "fractionKept": "The balance is {{balance}} days: {{whole}} whole days can be paid; the fraction stays in the balance until it makes a whole day.",
+      "pay": {
+        "title": "Leave pay",
+        "wage": "Monthly wage {{monthly}} · daily wage {{daily}}",
+        "leaveAmount": "{{days}} paid days × {{daily}} × {{p}}%",
+        "worked": "{{days}} days worked before the leave ({{from}} to {{to}}), salary not issued yet",
+        "workedHint": "The monthly wage × {{days}} / {{month}} days of the month, as the payroll counts a part of a month.",
+        "noWorked": "No days worked before the leave in its month waiting for a salary.",
+        "paidTo": "The last approved payroll ended on {{date}}.",
+        "total": "Total the employee receives",
+        "hint": "The wage is the basic salary on the first day of the leave + the allowances counted in the end of service; the daily wage is the monthly wage / the days of a month in the HR settings. The unpaid days are deducted in the payroll.",
+        "paidMonth": "An approved payroll has paid this employee's salary up to {{date}}: a leave on those days cannot be saved or approved. Undo the payroll's approval first, or start the leave after {{date}}."
+      }
     },
     "balances": {
       "title": "Leave balances",
@@ -3688,7 +3739,7 @@
     },
     "payroll": {
       "title": "Payroll",
-      "subtitle": "One payroll run per salary cycle and period. Approving posts it to accounting (one journal voucher).",
+      "subtitle": "One payroll run per salary cycle and period. Approved payrolls are posted to accounting from Accounting Post (one journal voucher).",
       "new": "New payroll",
       "runTitle": "Payroll",
       "runSubtitle": "Calculated from the employees of the cycle, their attendance and leaves. Type other additions / deductions, save, then approve.",
@@ -3718,14 +3769,23 @@
       "how1": "Employees of the cycle who are active, or who left during the period (their last salary). Suspended employees are not paid.",
       "how2": "Basic and allowances for the days employed in the period; deductions (loans ...) in full.",
       "how3": "Daily wage = monthly salary / days a month (HR settings, 26). Absent days and unpaid leave are deducted at the daily wage; overtime hours are paid at the overtime rate.",
-      "how4": "Approving posts a journal voucher: salaries and allowances expense against deductions and salaries payable.",
+      "how4": "Approving makes it final. Its journal voucher (salaries and allowances expense against deductions and salaries payable) is posted from Accounting Post, once the accounts are set in HR settings.",
       "noEmployees": "No employee of this cycle is paid in this period.",
       "draftHint": "Other additions / deductions are kept when the payroll is calculated again (after attendance or leaves change).",
-      "confirmApprove": "Approve payroll {{code}} (net {{net}}) and post it to accounting? It cannot be changed after.",
+      "confirmApproveNoPost": "Approve payroll {{code}} (net {{net}})? To change it later, its approval must be undone first.",
+      "confirmApprove": "Approve payroll {{code}} (net {{net}})? It is posted to accounting afterwards, from Accounting Post. To change it later, its approval must be undone first.",
       "confirmCancel": "Cancel payroll {{code}}?",
       "saved": "Payroll {{code}} saved.",
-      "approved": "Payroll {{code}} approved: voucher {{voucher}}.",
-      "approvedBy": "Approved by {{name}} on {{date}} (voucher {{voucher}})"
+      "approvedNoVoucher": "Payroll {{code}} approved.",
+      "approved": "Payroll {{code}} approved. Post it to accounting from Accounting Post.",
+      "approvedByNoVoucher": "Approved by {{name}} on {{date}}",
+      "approvedBy": "Approved by {{name}} on {{date}} (voucher {{voucher}})",
+      "unapprove": "Undo approval (back to draft)",
+      "confirmUnapprove": "Undo the approval of payroll {{code}} (net {{net}})? Its voucher {{voucher}} is cancelled, the overtime, adjustments and loan installments it paid are open again, and the payroll is calculated again as a draft.",
+      "notPosted": "not posted to accounting yet",
+      "confirmUnapproveNoVoucher": "Undo the approval of payroll {{code}} (net {{net}})? The overtime, adjustments and loan installments it paid are open again, and the payroll is calculated again as a draft. Make sure these salaries have not been paid yet: the system cannot check it.",
+      "unapproved": "Payroll {{code}} is a draft again. The net is the same: {{net}}.",
+      "unapprovedChanged": "Payroll {{code}} is a draft again. Calculated with today's data the amounts of {{n}} employee(s) changed: net {{before}} before, {{net}} now. Check them before approving."
     },
     "payslip": {
       "title": "Payslip",
@@ -3737,7 +3797,7 @@
     },
     "eos": {
       "title": "End of service",
-      "subtitle": "End-of-service settlements under the Kuwait Labor Law. Approving posts the voucher and terminates the employee.",
+      "subtitle": "End-of-service settlements under the Kuwait Labor Law. Approving terminates the employee; the voucher is posted from Accounting Post.",
       "new": "New settlement",
       "pageTitle": "End of service",
       "pageSubtitle": "The indemnity and the unused annual leave owed to the employee on the last working day.",
@@ -3760,10 +3820,12 @@
       "owed": "What is owed",
       "lawHint": "The indemnity follows the end-of-service plan in HR settings (Kuwait Labor Law unless changed).",
       "chooseEmployee": "Choose the employee and the last working day.",
-      "confirmApprove": "Approve the end of service of {{name}} ({{total}})? The voucher is posted and the employee terminated.",
+      "confirmApproveNoPost": "Approve the end of service of {{name}} ({{total}})? The employee is terminated.",
+      "confirmApprove": "Approve the end of service of {{name}} ({{total}})? The employee is terminated. It is posted to accounting afterwards, from Accounting Post.",
       "confirmCancel": "Cancel the end of service of {{name}}?",
       "saved": "Settlement {{code}} saved.",
-      "approved": "Settlement {{code}} approved: voucher {{voucher}}.",
+      "approvedNoVoucher": "Settlement {{code}} approved.",
+      "approved": "Settlement {{code}} approved. Post it to accounting from Accounting Post.",
       "printTitle": "End of service settlement"
     },
     "settings": {
@@ -3781,31 +3843,38 @@
       "deductionAccountId": "Deductions",
       "salaryPayableAccountId": "Salaries payable",
       "eosExpenseAccountId": "End of service expense",
+      "loanPaidFromAccountId": "Loans paid from (default)",
       "eosPayableAccountId": "End of service payable",
-      "accountsHint": "An allowance or deduction with its own account (HR setup) posts there instead.",
+      "accountsHint": "An allowance or deduction with its own account (HR setup) posts there instead. The accounts can be set later: approved payrolls, end of service and loans wait in Accounting Post until they are set.",
       "saved": "The HR settings are saved."
     },
     "org": {
       "title": "Organization chart",
-      "subtitle": "The departments with the department above each one and its head, or who reports to whom (the employees' managers).",
+      "subtitle": "The departments, each under the department above it, with its head. Choose one to change it; press + to add one.",
+      "subtitlePeople": "Who reports to whom. The manager is set on the employee's page.",
       "byDepartment": "Departments",
       "byManager": "Reporting lines",
       "expandAll": "Expand all",
       "collapseAll": "Collapse all",
       "expand": "Show the ones under it",
       "collapse": "Hide the ones under it",
-      "zoomIn": "Zoom in",
-      "zoomOut": "Zoom out",
-      "refresh": "Refresh",
       "showInactive": "Inactive departments too",
-      "clickDepartment": "Click a department to place it under another and name its head.",
-      "clickEmployee": "Click an employee to open the file (the manager is set there).",
-      "parent": "Under the department",
-      "topLevel": "— top level —",
+      "inactive": "Inactive",
+      "employees": "Working employees",
+      "addTop": "Add a department",
+      "addUnder": "Add a department under {{name}}",
+      "department": "Department",
+      "newDepartment": "New department",
+      "newUnder": "New department under {{name}}",
+      "chooseOrAdd": "Choose a department to change it, or press + to add one.",
+      "choose": "Choose a department to see its details.",
+      "nameHint": "One of the two names is enough.",
+      "nameRequired": "Enter the department's name in English or Arabic.",
       "head": "Head of the department",
       "noHead": "No head",
-      "placed": "The department is placed.",
-      "noDepartments": "No departments yet (HR setup > Departments).",
+      "saved": "The department was saved.",
+      "deleted": "The department was deleted.",
+      "noDepartments": "No departments yet: press + to add the first.",
       "noEmployees": "No working employees yet."
     },
     "eosPlan": {
@@ -4621,7 +4690,7 @@
     },
     "method": "Payment method",
     "chooseMethod": "Choose the payment method",
-    "noAccountsForMethod": "No active account of the type set for this payment method (Settings > Receipt & payment vouchers).",
+    "noAccountsForMethod": "No active account of the type set for this payment method (Accounting > Settings > Voucher payment methods & cheques).",
     "chequeNo": "Cheque No.",
     "chequeDate": "Cheque date",
     "payee": "Pay to (name on the cheque)",
@@ -4989,7 +5058,7 @@
       "imports": "Imports (foreign purchases, landed costs)",
       "loyalty": "Loyalty points and membership"
     },
-    "coreHint": "The core is always included: products and prices, company, locations, users and roles, settings, financial periods and the management reports.",
+    "coreHint": "The core is always included: company, locations, users and roles, settings and financial periods. Products and prices and the management reports come with any module other than accounting, human resources, time attendance and fixed assets.",
     "newKey": "Activate a license key",
     "keyPlaceholder": "Paste the license key (MBR1-...)",
     "activate": "Activate",
@@ -5344,7 +5413,7 @@
     "max": "Most to keep",
     "toOrder": "To order",
     "excess": "Excess",
-    "note": "Quantities are in the base unit. The reorder level and the most to keep are set on the product screen > Locations; the expiry window in Settings > Stock alerts.",
+    "note": "Quantities are in the base unit. The reorder level and the most to keep are set on the product screen > Locations; the expiry window in Inventory > Inventory settings.",
     "types": {
       "NEGATIVE": "Negative stock",
       "OUT": "Out of stock",
@@ -5358,10 +5427,13 @@
       "OUT": "None left where the product was stocked before or has a reorder level.",
       "EXPIRED": "Lots on hand past their expiry date.",
       "LOW": "At or below the reorder level; \"to order\" brings it up to the most to keep.",
-      "EXPIRING": "Lots on hand that expire within the days set in Settings.",
+      "EXPIRING": "Lots on hand that expire within the days set in Inventory settings.",
       "OVER": "Above the most to keep."
     },
     "settings": {
+      "noMailServer": "Set up the mail server first in Administration > Settings.",
+      "smtpPortInvalid": "The port is a number from 1 to 65535.",
+      "sendNowHint": "Uses the saved settings and the mail server in Administration > Settings.",
       "title": "Stock alerts",
       "hint": "When a lot counts as expiring soon, and a daily e-mail of the alerts of every location.",
       "expiryDays": "Days before expiry",
@@ -5376,7 +5448,7 @@
       "emailTypes": "Alerts in the e-mail",
       "lastSent": "Last sent",
       "lastError": "Last problem",
-      "emailRequired": "For the daily e-mail enter who receives it, the mail server, the sender's address and at least one kind of alert.",
+      "emailRequired": "For the daily e-mail enter who receives it and at least one kind of alert.",
       "smtp": "Mail server (SMTP)",
       "smtpHost": "Server",
       "smtpPort": "Port",
@@ -5507,6 +5579,239 @@
     "rules": {
       "atLeastOne": "Enter the name in English, Arabic or both.",
       "nameRequired": "Enter the name in English, Arabic or both."
+    }
+  },
+  "accountTypes": {
+    "title": "Account Types",
+    "subtitle": "The types of chart-of-accounts accounts (bank, cash fund, supplier ...), in English and Arabic.",
+    "addTitle": "New account type",
+    "editTitle": "Edit: {{name}}",
+    "nameEn": "Name (English)",
+    "nameAr": "Name (Arabic)",
+    "nameRequired": "Enter the name.",
+    "list": "Account types",
+    "search": "Search a name",
+    "accounts": "Accounts",
+    "methods": "Payment methods",
+    "builtInBadge": "Built-in",
+    "empty": "No account types.",
+    "rules": "Built-in types can be renamed but not deleted: the system relies on them (supplier accounts, voucher payment methods, cheques). An added type can be deleted while no account or payment method uses it.",
+    "hints": {
+      "builtIn": "A built-in type: it can be renamed, not deleted.",
+      "usedAccounts": "{{count}} account(s) use this type: it cannot be deleted.",
+      "usedMethods": "{{count}} payment method(s) use this type: it cannot be deleted."
+    },
+    "messages": {
+      "saved": "The account type was saved.",
+      "deleted": "The account type was deleted.",
+      "confirmDelete": "Delete the account type \"{{name}}\"?",
+      "nameEnTaken": "Another account type has this English name.",
+      "nameArTaken": "Another account type has this Arabic name."
+    }
+  },
+  "hrTx": {
+    "draftCount": "{{n}} draft",
+    "new": "New",
+    "code": "No.",
+    "dayType": "Day type",
+    "hours": "Hours",
+    "rate": "Rate",
+    "amount": "Amount",
+    "payroll": "Payroll",
+    "payItem": "Pay item",
+    "installment": "Monthly installment",
+    "startDate": "First installment",
+    "recovered": "Recovered",
+    "balance": "Balance",
+    "voucher": "Voucher",
+    "oldSalary": "Old salary",
+    "newSalary": "New salary",
+    "change": "Change",
+    "notes": "Notes",
+    "open": "Open",
+    "unapprove": "Back to draft",
+    "deduction": "Deduction",
+    "addition": "Addition",
+    "additions": "Additions",
+    "deductions": "Deductions",
+    "chooseEmployee": "Choose the employee",
+    "choosePayItem": "Choose a pay item",
+    "choosePaidFrom": "Choose the cash or bank account",
+    "paidFrom": "Paid from",
+    "saved": "{{code}} saved as a draft. Approve it so the payroll takes it.",
+    "loanPosted": "Loan {{code}} approved. Post it to accounting from Accounting Post.",
+    "dayTypes": {
+      "1": "Working day",
+      "2": "Rest day",
+      "3": "Public holiday"
+    },
+    "status": {
+      "1": "Draft",
+      "2": "Approved",
+      "3": "Cancelled",
+      "paid": "Paid",
+      "paidOff": "Paid off",
+      "inEffect": "In effect",
+      "later": "Effective later"
+    },
+    "filter": {
+      "overtime": {
+        "1": "Draft",
+        "2": "Approved",
+        "3": "Cancelled",
+        "4": "Paid",
+        "5": "Approved, not paid yet"
+      },
+      "adjustments": {
+        "1": "Draft",
+        "2": "Approved",
+        "3": "Cancelled",
+        "4": "Paid",
+        "5": "Approved, not paid yet"
+      },
+      "loans": {
+        "1": "Draft",
+        "2": "Approved",
+        "3": "Cancelled",
+        "4": "Paid off",
+        "5": "With a balance"
+      },
+      "salarychanges": {
+        "1": "Draft",
+        "2": "Approved",
+        "3": "Cancelled",
+        "4": "In effect",
+        "5": "Effective later"
+      }
+    },
+    "overtime": {
+      "title": "Overtime",
+      "one": "Overtime",
+      "subtitle": "Overtime hours by employee and day type. Approved hours are paid by the next payroll calculated: hours × hourly wage × the day type's rate.",
+      "date": "Work date",
+      "sourceAttendance": "HR settings take overtime from attendance only, so these hours are not paid. Change it in",
+      "amountHint": "An estimate at the employee's salary today; the payroll pays at the salary of its period."
+    },
+    "adjustments": {
+      "title": "Salary adjustments",
+      "one": "Salary adjustment",
+      "subtitle": "One-off additions (bonus, arrears) and deductions (penalty, damage). Approved ones are paid by the next payroll calculated.",
+      "date": "Date",
+      "itemHint": "The payroll shows it under this pay item and posts it to the item's account."
+    },
+    "loans": {
+      "title": "Loans & advances",
+      "one": "Loan / advance",
+      "subtitle": "Money paid to an employee and recovered by monthly installments that each payroll deducts, until the balance is zero.",
+      "date": "Loan date",
+      "months": "About {{n}} installments.",
+      "startHint": "The first payroll whose period ends on or after this date deducts the first installment.",
+      "paidFromHint": "The voucher posted from Accounting Post: debit the loan installment deduction's account, credit this account. Empty: the account in HR settings.",
+      "installments": "Installments deducted",
+      "period": "Period",
+      "noInstallments": "No payroll has deducted an installment yet."
+    },
+    "salarychanges": {
+      "title": "Salary changes",
+      "one": "Salary change",
+      "subtitle": "A new basic salary from a date. Approved changes set the employee's salary on that date; a payroll with a change inside its period splits the basic by days.",
+      "date": "Effective date",
+      "dateHint": "The new salary applies from this day.",
+      "salaryHint": "The old salary is the employee's salary on the effective date (shown after saving)."
+    },
+    "problems": {
+      "employee": "Employee: choose one.",
+      "date": "Date: enter it.",
+      "hours": "Hours: more than 0 and at most 24.",
+      "payItem": "Pay item: choose one.",
+      "amount": "Amount: more than 0.",
+      "installment": "Monthly installment: more than 0 and not more than the amount.",
+      "startDate": "First installment: enter a date on or after the loan date.",
+      "noLoanItem": "Choose the loan installment deduction in HR settings first.",
+      "newSalary": "New salary: more than 0."
+    },
+    "confirm": {
+      "approve": {
+        "overtime": "Approve overtime {{code}} for {{name}}? The next payroll calculated pays it.",
+        "adjustments": "Approve adjustment {{code}} for {{name}}? The next payroll calculated pays it.",
+        "loans": "Approve loan {{code}} for {{name}}? Payrolls start deducting its installments.",
+        "salarychanges": "Approve salary change {{code}} for {{name}}? The employee's salary changes on its effective date."
+      },
+      "unapprove": "Return {{code}} ({{name}}) to draft?",
+      "cancel": "Cancel {{code}} ({{name}})? This cannot be undone."
+    },
+    "settings": {
+      "title": "Overtime & loans",
+      "source": "Payroll takes overtime from",
+      "sources": {
+        "TRANSACTIONS": "Overtime transactions",
+        "ATTENDANCE": "Attendance",
+        "BOTH": "Both"
+      },
+      "sourceHint": "Overtime transactions: the hours entered in Human Resources > Overtime. Attendance: the overtime hours of the attendance sheet. Both: they are added up, so don't enter the same hours twice.",
+      "rateWorking": "Working day rate",
+      "rateRest": "Rest day rate",
+      "rateHoliday": "Public holiday rate",
+      "loanItem": "Loan installment deduction",
+      "loanItemHint": "Payroll shows installments as this deduction; its account (else the deductions account) is the loan account.",
+      "rateRestInvalid": "Rest day rate: 1 to 5.",
+      "rateHolidayInvalid": "Public holiday rate: 1 to 5."
+    }
+  },
+  "hrOt": {
+    "title": "Overtime",
+    "one": "Overtime",
+    "new": "New overtime",
+    "subtitle": "The month's overtime of one or more employees: a line per employee with the hours (hh:mm) on working days, rest days and public holidays. An approved document is paid by the payroll whose period ends on or after its date: hours × hourly wage × the rate.",
+    "employees": "Employees",
+    "employeeCount": "{{n}} employees",
+    "lines": "Employees",
+    "noLines": "No lines yet: add a row or a department's employees.",
+    "addDepartment": "Add a department…",
+    "addDepartmentHint": "Adds a line for each active employee of the department, and of the departments under it, who is not on the document yet.",
+    "departmentNone": "All active employees of that department are already on the document.",
+    "amountHint": "An estimate at each employee's salary today; the payroll pays at the salary of its period.",
+    "draftHint": "Type only the digits: 230 becomes 02:30. Empty rows are left out when saving. Approve the document so the payroll pays it.",
+    "createdAt": "Created {{date}}",
+    "approvedAt": "approved {{date}}",
+    "paidHint": "A payroll paid lines of this overtime: it can no longer be changed.",
+    "approved": "{{code}} approved. The next payroll calculated pays its lines.",
+    "saveFirst": "Save the changes first.",
+    "status": {
+      "paid": "Paid",
+      "partlyPaid": "Partly paid"
+    },
+    "confirm": {
+      "approve": "Approve overtime {{code}} ({{n}} employees)? The next payroll calculated pays it.",
+      "unapprove": "Return overtime {{code}} to draft?",
+      "cancel": "Cancel overtime {{code}}? This cannot be undone."
+    },
+    "problems": {
+      "date": "Date: enter it.",
+      "noLines": "Add at least one employee with overtime hours.",
+      "employee": "Line {{n}}: choose the employee.",
+      "hours": "Line {{n}}: enter the overtime hours.",
+      "twice": "Line {{n}}: the employee is on another line too.",
+      "time": "Line {{n}}: write the times as hours:minutes, for example 02:30 (at most 744:00)."
+    },
+    "kinds": {
+      "working": "Working days",
+      "rest": "Rest days",
+      "holiday": "Public holidays"
+    },
+    "totalTime": "Total",
+    "dateHint": "The payroll whose period ends on or after this date pays the overtime (usually the last day of the month).",
+    "import": {
+      "title": "Import overtime from Excel",
+      "hint": "An Excel (.xlsx) or CSV file with the columns Employee code, Working days, Rest days, Public holidays and Note. The template lists your active employees: fill in the times as hours:minutes (02:30) or hours (2.5) and leave the others empty. Several rows of one employee are added up. Nothing is saved until you press Save.",
+      "replaces": "Replaces the times of the employee's line",
+      "nothing": "The file has no overtime times to import.",
+      "done": "{{added}} employee(s) added, {{replaced}} line(s) replaced.",
+      "noCode": "No employee code.",
+      "notFound": "No employee has the code {{code}}.",
+      "notActive": "The employee is not active.",
+      "badTime": "A time is not hours:minutes (02:30) or a number of hours.",
+      "tooLong": "A time is more than 744:00."
     }
   }
 }

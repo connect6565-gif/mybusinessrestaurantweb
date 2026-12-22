@@ -1,4 +1,5 @@
 import { Component, computed, DestroyRef, inject, OnInit, signal } from '@angular/core';
+import { LicenseService } from '../../../core/services/license/licenseservice';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CommonModule } from '@angular/common';
 import { ActivatedRoute, Router } from '@angular/router';
@@ -24,6 +25,9 @@ import { NoticeService } from '../../../core/services/notice/notice-service';
 export class HrEosPage implements OnInit {
   protected readonly notice = inject(NoticeService);   // messages (shared/components/notice-host)
   private readonly service = inject(Hrservice);
+  // With the accounting module, the approved ones are posted from Accounting Post
+  private readonly license = inject(LicenseService);
+  readonly posts = computed(() => this.license.hasModule('accounting'));
   private readonly transloco = inject(TranslocoService);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
@@ -128,11 +132,11 @@ export class HrEosPage implements OnInit {
   async approve(): Promise<void> {
     const c = this.current();
     if (!c) return;
-    if (!(await this.notice.ask(this.transloco.translate('hr.eos.confirmApprove', { name: c.employeeName, total: this.total().toFixed(3) })))) return;
+    if (!(await this.notice.ask(this.transloco.translate(this.posts() ? 'hr.eos.confirmApprove' : 'hr.eos.confirmApproveNoPost', { name: c.employeeName, total: this.total().toFixed(3) })))) return;
     this.isBusy.set(true);
     // What is on the screen is saved first
     this.service.saveEos(c.endOfServiceId, this.form()).subscribe({
-      next: () => { this.isBusy.set(false); this.exec(this.service.approveEos(c.endOfServiceId), 'hr.eos.approved', false); },
+      next: () => { this.isBusy.set(false); this.exec(this.service.approveEos(c.endOfServiceId), this.posts() ? 'hr.eos.approved' : 'hr.eos.approvedNoVoucher', false); },
       error: (err) => { this.isBusy.set(false); this.showError(err); }
     });
   }
@@ -149,7 +153,7 @@ export class HrEosPage implements OnInit {
       next: (e) => {
         this.isBusy.set(false);
         this.show(e);
-        if (messageKey) this.notice.say(this.transloco.translate(messageKey, { code: e.code, voucher: e.voucherCode ?? '' }), 'warning');
+        if (messageKey) this.notice.say(this.transloco.translate(messageKey, { code: e.code }), 'success');
         if (wasNew) this.router.navigate(['/hr/endofservice', e.endOfServiceId], { replaceUrl: true });
       },
       error: (err) => { this.isBusy.set(false); this.showError(err); }

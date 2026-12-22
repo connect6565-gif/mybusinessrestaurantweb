@@ -6,7 +6,7 @@ import { FinancialPeriod, FinancialPeriodService, FinancialYear, GenerateResult 
 import { DateInput } from '../../../shared/components/date-input/date-input';
 
 import { NoticeService } from '../../../core/services/notice/notice-service';
-// Accounting > Financial periods: the date ranges users may work in. Receiving, supplier returns, transfers,
+// Administration > Financial periods: the date ranges users may work in. Receiving, supplier returns, transfers,
 // stock adjustments, production, vouchers, POS / shop sales and sales returns can be created, changed, posted
 // or cancelled only when their date is in an open period. The database enforces it for every screen and device.
 @Component({

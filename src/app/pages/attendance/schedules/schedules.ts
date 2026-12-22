@@ -6,6 +6,8 @@ import { Hrservice } from '../../../core/services/hr/hrservice';
 import { HrLookup } from '../../../shared/interfaces/hr';
 import { TaScheduleHistory, TaScheduleRow, TaShift } from '../../../shared/interfaces/attendance';
 import { DateInput } from '../../../shared/components/date-input/date-input';
+import { SearchSelect } from '../../../shared/components/search-select/search-select';
+import { DepartmentPathsPipe } from '../../../shared/utils/department-paths';
 import { NoticeService } from '../../../core/services/notice/notice-service';
 
 // Time attendance > Schedules: the shift each employee works on a day (none chosen = the default shift) and their
@@ -13,7 +15,7 @@ import { NoticeService } from '../../../core/services/notice/notice-service';
 // (later schedules are replaced). The clock icon shows an employee's schedule history.
 @Component({
   selector: 'app-attendance-schedules',
-  imports: [CommonModule, TranslocoDirective, DateInput],
+  imports: [CommonModule, TranslocoDirective, DateInput, SearchSelect, DepartmentPathsPipe],
   templateUrl: './schedules.html',
 })
 export class AttendanceSchedulesPage implements OnInit {

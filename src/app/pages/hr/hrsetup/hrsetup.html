@@ -39,7 +39,9 @@
                         }
                         @case ('payitems') {
                         <th class="px-3 py-2">{{ t('hr.setup.kind') }}</th>
+                        @if (posts()) {
                         <th class="px-3 py-2 min-w-64">{{ t('hr.setup.account') }}</th>
+                        }
                         <th class="px-3 py-2 text-center">{{ t('hr.setup.inIndemnity') }}</th>
                         }
                         @case ('salarycycles') {
@@ -91,6 +93,7 @@
                                 <option value="D" [selected]="r.kind === 'D'">{{ t('hr.setup.kinds.D') }}</option>
                             </select>
                         </td>
+                        @if (posts()) {
                         <td class="px-3 py-1.5">
                             @if (accounts().length) {
                             <app-search-select class="block min-w-60" [selected]="r.accountId ?? null" (picked)="set(r.id, 'accountId', $event)" [disabled]="!canEdit"
@@ -100,6 +103,7 @@
                             <span class="text-gray-500">{{ r.accountCode ? r.accountCode + ' - ' + r.accountName : t('hr.setup.defaultAccount') }}</span>
                             }
                         </td>
+                        }
                         <td class="px-3 py-1.5 text-center"><input type="checkbox" class="w-4" [disabled]="!canEdit || r.kind === 'D'" [checked]="r.inIndemnity && r.kind === 'A'" (change)="set(r.id, 'inIndemnity', $any($event.target).checked)"></td>
                         }
                         @case ('salarycycles') {

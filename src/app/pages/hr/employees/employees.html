@@ -57,10 +57,8 @@
             </label>
             <label class="flex flex-col gap-1">
                 <span class="text-gray-600">{{ t('hr.department') }}</span>
-                <select class="border rounded-lg px-2 py-1.5" (change)="setFilter(() => departmentId.set(+$any($event.target).value || null))">
-                    <option value="">{{ t('common.all') }}</option>
-                    @for (d of departments(); track d.id) { <option [value]="d.id">{{ d.name }}</option> }
-                </select>
+                <app-search-select class="block min-w-56" [selected]="departmentId()" (picked)="setFilter(() => departmentId.set($event))"
+                    [options]="departments() | departmentPaths" [noneLabel]="t('common.all')" [placeholder]="t('common.all')" [noResultsText]="t('common.noResults')" />
             </label>
             <label class="flex flex-col gap-1">
                 <span class="text-gray-600">{{ t('common.status') }}</span>

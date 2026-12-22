@@ -9,6 +9,7 @@ import { HrAttendanceRow, HrAttendanceSummary, HrLookup } from '../../../shared/
 import { ILocation } from '../../../shared/interfaces/location';
 import { DateInput } from '../../../shared/components/date-input/date-input';
 import { SearchSelect } from '../../../shared/components/search-select/search-select';
+import { DepartmentPathsPipe } from '../../../shared/utils/department-paths';
 import { SearchOptionsPipe } from '../../../shared/components/search-select/search-options.pipe';
 import { NoticeService } from '../../../core/services/notice/notice-service';
 import { leafLocations } from '../../../shared/utils/entry-locations';
@@ -21,7 +22,7 @@ import { ToolbarBack } from '../../../shared/components/toolbar-back/toolbar-bac
 // manual. Days in an approved payroll are locked. The summary tab adds up a period.
 @Component({
   selector: 'app-daily-attendance',
-  imports: [ToolbarBack, DateInput, SearchSelect, SearchOptionsPipe, CommonModule, RouterLink, TranslocoDirective],
+  imports: [ToolbarBack, DateInput, SearchSelect, SearchOptionsPipe, DepartmentPathsPipe, CommonModule, RouterLink, TranslocoDirective],
   templateUrl: './daily.html',
 })
 export class DailyAttendancePage implements OnInit {

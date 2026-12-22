@@ -38,6 +38,19 @@ export class LicenseService {
 
   readonly info = signal<LicenseInfo | null>(null);
 
+  // Whether a module works now (the menu hides pages of the others; the API refuses them too).
+  // Nothing yet (still loading): no.
+  hasModule(module: string | null | undefined): boolean {
+    if (!module) return true;
+    // "products": the product pages come with any module other than accounting, HR, attendance and fixed assets
+    // (AppModules.WithoutProducts in the API); no module at all is the core, products included
+    if (module === 'products') {
+      const modules = this.info()?.modules ?? [];
+      return modules.length === 0 || modules.some(m => !['accounting', 'hr', 'attendance', 'assets'].includes(m));
+    }
+    return this.info()?.modules?.includes(module) ?? false;
+  }
+
   refresh(): void {
     this.get().subscribe({ error: () => { } });
   }

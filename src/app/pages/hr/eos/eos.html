@@ -94,7 +94,7 @@
     @if (current(); as c) {
     <p class="text-xs text-gray-500 px-1">
         {{ t('production.createdBy', { name: c.createdByName || '—', date: (c.createdAt | date:'dd-MM-yyyy HH:mm') }) }}
-        @if (c.approvedAt) { · {{ t('hr.payroll.approvedBy', { name: c.approvedByName || '—', date: (c.approvedAt | date:'dd-MM-yyyy HH:mm'), voucher: c.voucherCode || '' }) }} }
+        @if (c.approvedAt) { · {{ t(c.voucherCode ? 'hr.payroll.approvedBy' : 'hr.payroll.approvedByNoVoucher', { name: c.approvedByName || '—', date: (c.approvedAt | date:'dd-MM-yyyy HH:mm'), voucher: c.voucherCode || '' }) }} @if (posts() && c.statusId === 2 && !c.voucherCode && c.totalAmount > 0) { · <span class="font-semibold text-amber-700">{{ t('hr.payroll.notPosted') }}</span> } }
     </p>
     }
 </div>

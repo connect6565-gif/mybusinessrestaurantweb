@@ -70,8 +70,14 @@ export class HrLeaves implements OnInit {
   // ---- Row actions ----
   async decide(l: HrLeave, approve: boolean): Promise<void> {
     if (!approve) { this.rejecting.set({ leave: l, note: '' }); return; }
-    if (!(await this.notice.ask(this.transloco.translate('hr.leaves.confirmApprove', { name: l.employeeName, days: l.days })))) return;
-    this.run(l, this.service.decideLeave(l.leaveRequestId, true, null));
+    // More paid days than the balance: offer the days over it as unpaid
+    const unpaid = unpaidOver(l.days, l.unpaidDays, l.balance);
+    const t = (k: string, p: object) => this.transloco.translate(k, p);
+    const question = unpaid === null
+      ? t('hr.leaves.confirmApprove', { name: l.employeeName, days: l.days })
+      : t('hr.leaves.confirmApproveSplit', { name: l.employeeName, days: l.days, balance: wholeDays(l.balance), paid: round2(l.days - unpaid), unpaid });
+    if (!(await this.notice.ask(question))) return;
+    this.run(l, this.service.decideLeave(l.leaveRequestId, true, null, unpaid));
   }
 
   reject(): void {
@@ -123,6 +129,19 @@ export class HrLeaves implements OnInit {
     this.notice.say(err?.error?.message || this.transloco.translate('messages.unexpectedError'), 'error');
   }
 }
+
+// The whole days of a balance (a fraction stays until it makes a whole day; null: no balance kept)
+export function wholeDays(balance: number | null | undefined): number | null {
+  return balance === null || balance === undefined ? null : Math.max(0, Math.floor(Number(balance) + 1e-9));
+}
+
+// The unpaid days that let a request be approved when its paid days are more than the whole balance (null: it fits)
+export function unpaidOver(days: number, unpaidDays: number, balance: number | null): number | null {
+  const whole = wholeDays(balance);
+  if (whole === null || days - unpaidDays <= whole) return null;
+  return Math.max(0, days - whole);
+}
+export function round2(n: number): number { return Math.round(n * 100) / 100; }
 
 function today(): string {
   const d = new Date();

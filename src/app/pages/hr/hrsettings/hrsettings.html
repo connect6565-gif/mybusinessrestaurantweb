@@ -27,6 +27,31 @@
             <p class="text-xs text-gray-500">{{ t('hr.settings.overtimeHint') }}</p>
         </div>
 
+        <!-- Overtime transactions and loans (api/hrtransactions/settings) -->
+        @if (tx(); as x) {
+        <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-4 space-y-3 text-sm">
+            <h2 class="font-bold text-gray-700 uppercase text-sm tracking-wider">{{ t('hrTx.settings.title') }}</h2>
+            <label class="flex items-center gap-2"><span class="w-56 shrink-0 font-semibold text-gray-700">{{ t('hrTx.settings.source') }}</span>
+                <select class="border rounded-lg px-3 py-2" (change)="patchTx({ overtimeSource: $any($event.target).value })">
+                    @for (o of ['TRANSACTIONS', 'ATTENDANCE', 'BOTH']; track o) { <option [value]="o" [selected]="x.overtimeSource === o">{{ t('hrTx.settings.sources.' + o) }}</option> }
+                </select></label>
+            <p class="text-xs text-gray-500">{{ t('hrTx.settings.sourceHint') }}</p>
+            <label class="flex items-center gap-2"><span class="w-56 shrink-0 font-semibold text-gray-700">{{ t('hrTx.settings.rateWorking') }}</span>
+                <span class="w-28 text-end font-mono text-gray-600">{{ s.overtimeRate }}</span></label>
+            <label class="flex items-center gap-2"><span class="w-56 shrink-0 font-semibold text-gray-700">{{ t('hrTx.settings.rateRest') }}</span>
+                <input type="number" min="1" max="5" step="0.05" class="w-28 border rounded-lg !px-3 py-2 text-end font-mono" [value]="x.rateRest" (input)="patchTx({ rateRest: +$any($event.target).value })"></label>
+            <label class="flex items-center gap-2"><span class="w-56 shrink-0 font-semibold text-gray-700">{{ t('hrTx.settings.rateHoliday') }}</span>
+                <input type="number" min="1" max="5" step="0.05" class="w-28 border rounded-lg !px-3 py-2 text-end font-mono" [value]="x.rateHoliday" (input)="patchTx({ rateHoliday: +$any($event.target).value })"></label>
+            <label class="flex items-center gap-2"><span class="w-56 shrink-0 font-semibold text-gray-700">{{ t('hrTx.settings.loanItem') }}</span>
+                <select class="border rounded-lg px-3 py-2" (change)="patchTx({ loanPayItemId: +$any($event.target).value || null })">
+                    <option value="">{{ t('hrTx.choosePayItem') }}</option>
+                    @for (p of deductions(); track p.id) { <option [value]="p.id" [selected]="p.id === x.loanPayItemId">{{ p.name }}</option> }
+                </select></label>
+            <p class="text-xs text-gray-500">{{ t('hrTx.settings.loanItemHint') }}</p>
+        </div>
+        }
+
+        @if (posts()) {
         <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-4 space-y-3 text-sm">
             <h2 class="font-bold text-gray-700 uppercase text-sm tracking-wider">{{ t('hr.settings.accounts') }}</h2>
             @for (key of accountKeys; track key) {
@@ -39,6 +64,7 @@
             }
             <p class="text-xs text-gray-500">{{ t('hr.settings.accountsHint') }}</p>
         </div>
+        }
     </div>
 
     <!-- What an employee is owed at the end of the service (Kuwait Labor Law unless changed) -->

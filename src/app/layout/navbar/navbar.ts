@@ -1,4 +1,5 @@
 import { Component, inject, OnInit, signal, computed, HostListener, ElementRef, viewChild } from '@angular/core';
+import { LicenseService } from '../../core/services/license/licenseservice';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive } from '@angular/router';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { filter, map } from 'rxjs';
@@ -18,7 +19,8 @@ type MenuState = MenuKey | 'user' | null;
 
 // One page of a menu: shown when the user's roles allow its permission. section: a heading shown above it
 // (when a page of that section is shown)
-export interface MenuItem { route: string; label: string; permission: string; section?: string; }
+// module: shown only when that module is licensed too (a page of a core permission that is about one module)
+export interface MenuItem { route: string; label: string; permission: string | string[]; section?: string; module?: string; }   // a list: any one of them
 export interface Menu { key: MenuKey; label: string; items: MenuItem[]; nested?: boolean; }
 
 // The menus of the bar, by what the user is doing (Administration is the gear at the end of the bar).
@@ -35,6 +37,7 @@ export const MENUS: Menu[] = [
       { route: '/barcodelabels', label: 'nav.barcodeLabels', permission: Permission.BarcodeLabels },
       { route: '/productimport', label: 'nav.importProducts', permission: Permission.Products },
       { route: '/productexport', label: 'nav.exportProducts', permission: Permission.Products },
+      { route: '/products/settings', label: 'nav.productSettings', permission: Permission.Settings, module: 'products' },
       { route: '/pricelevels', label: 'nav.priceLevels', permission: Permission.Products, section: 'nav.pricing' },
       { route: '/wholesaleprices', label: 'nav.wholesalePrices', permission: Permission.Products, section: 'nav.pricing' },
       { route: '/locationprices', label: 'nav.locationPrices', permission: Permission.LocationPrices, section: 'nav.pricing' },
@@ -50,6 +53,7 @@ export const MENUS: Menu[] = [
       { route: '/purchaseorders', label: 'nav.purchaseOrder', permission: Permission.PurchaseOrder },
       { route: '/receiving', label: 'nav.receiving', permission: Permission.Receiving },
       { route: '/return', label: 'nav.return', permission: Permission.Return },
+      { route: '/purchasing/settings', label: 'nav.purchasingSettings', permission: Permission.Settings, module: 'purchasing' },
       { route: '/importorders', label: 'nav.importOrders', permission: Permission.ImportOrder, section: 'nav.imports' },
       { route: '/importreceiving', label: 'nav.importReceiving', permission: Permission.ImportReceiving, section: 'nav.imports' },
       { route: '/landedcosts', label: 'nav.landedCosts', permission: Permission.LandedCosts, section: 'nav.imports' },
@@ -68,6 +72,7 @@ export const MENUS: Menu[] = [
       { route: '/stockalerts', label: 'nav.stockAlerts', permission: Permission.StockAlerts },
       { route: '/productledger', label: 'nav.productLedger', permission: Permission.ProductLedger },
       { route: '/seriallookup', label: 'nav.serialLookup', permission: Permission.Stock },
+      { route: '/inventory/settings', label: 'nav.inventorySettings', permission: Permission.Settings, module: 'inventory' },
     ]
   },
   {
@@ -88,6 +93,9 @@ export const MENUS: Menu[] = [
       { route: '/customerreceipts', label: 'nav.customerReceipts', permission: Permission.CustomerReceipts, section: 'nav.invoiceSection' },
       { route: '/customer/list', label: 'nav.customers', permission: Permission.Customers, section: 'nav.invoiceSection' },
       { route: '/salesreps', label: 'nav.salesReps', permission: Permission.SalesInvoices, section: 'nav.invoiceSection' },
+      { route: '/sales/settings', label: 'nav.salesSettings', permission: Permission.Settings, section: 'nav.settingsSection', module: 'sales' },
+      { route: '/shop/settings', label: 'nav.shopSettings', permission: Permission.Settings, section: 'nav.settingsSection', module: 'shop' },
+      { route: '/shopbanners', label: 'nav.shopBanners', permission: Permission.Settings, section: 'nav.settingsSection', module: 'shop' },
     ]
   },
   {
@@ -99,24 +107,28 @@ export const MENUS: Menu[] = [
       { route: '/accountingpost', label: 'nav.accountingPost', permission: Permission.AccountingPost },
       { route: '/accounts', label: 'nav.accounts', permission: Permission.Accounts, section: 'nav.accountingSettings' },
       { route: '/accountlevels', label: 'nav.accountLevels', permission: Permission.Accounts, section: 'nav.accountingSettings' },
+      { route: '/accounttypes', label: 'nav.accountTypes', permission: Permission.Accounts, section: 'nav.accountingSettings' },
       { route: '/costcenters', label: 'nav.costCenters', permission: Permission.CostCenters, section: 'nav.accountingSettings' },
-      { route: '/financialperiods', label: 'nav.financialPeriods', permission: Permission.FinancialPeriods, section: 'nav.accountingSettings' },
       { route: '/vouchertypes', label: 'nav.voucherTypes', permission: Permission.Voucher, section: 'nav.accountingSettings' },
       { route: '/chequelayouts', label: 'nav.chequeLayouts', permission: Permission.PaymentVouchers, section: 'nav.accountingSettings' },
+      { route: '/accounting/settings', label: 'nav.paymentSettings', permission: Permission.Settings, section: 'nav.accountingSettings', module: 'accounting' },
     ]
   },
   {
     // A long menu: its sections open as sub-menus beside it
     key: 'hr', label: 'nav.hr', nested: true, items: [
       { route: '/hr/employees', label: 'nav.hrEmployees', permission: Permission.HrEmployees },
-      { route: '/hr/orgchart', label: 'nav.hrOrgChart', permission: Permission.HrEmployees },
+      { route: '/hr/orgchart', label: 'nav.hrOrgChart', permission: [Permission.HrEmployees, Permission.HrSetup] },
       { route: '/hr/leaves', label: 'nav.hrLeaves', permission: Permission.HrLeaves, section: 'nav.hrLeavesSection' },
       { route: '/hr/sickleaves', label: 'nav.hrSickLeaves', permission: Permission.HrLeaves, section: 'nav.hrLeavesSection' },
       { route: '/hr/leavebalances', label: 'nav.hrLeaveBalances', permission: Permission.HrLeaves, section: 'nav.hrLeavesSection' },
+      { route: '/hr/overtime', label: 'nav.hrOvertime', permission: Permission.HrPayroll, section: 'nav.hrPayrollSection' },
+      { route: '/hr/adjustments', label: 'nav.hrAdjustments', permission: Permission.HrPayroll, section: 'nav.hrPayrollSection' },
+      { route: '/hr/loans', label: 'nav.hrLoans', permission: Permission.HrPayroll, section: 'nav.hrPayrollSection' },
+      { route: '/hr/salarychanges', label: 'nav.hrSalaryChanges', permission: Permission.HrPayroll, section: 'nav.hrPayrollSection' },
       { route: '/hr/payroll', label: 'nav.hrPayroll', permission: Permission.HrPayroll, section: 'nav.hrPayrollSection' },
       { route: '/hr/endofservice', label: 'nav.hrEndOfService', permission: Permission.HrPayroll, section: 'nav.hrPayrollSection' },
       { route: '/hr/settings', label: 'nav.hrSettings', permission: Permission.HrPayroll, section: 'nav.hrPayrollSection' },
-      { route: '/hr/setup/departments', label: 'nav.hrDepartments', permission: Permission.HrSetup, section: 'nav.hrSetupSection' },
       { route: '/hr/setup/jobs', label: 'nav.hrJobs', permission: Permission.HrSetup, section: 'nav.hrSetupSection' },
       { route: '/hr/setup/educationlevels', label: 'nav.hrEducationLevels', permission: Permission.HrSetup, section: 'nav.hrSetupSection' },
       { route: '/hr/setup/documenttypes', label: 'nav.hrDocumentTypes', permission: Permission.HrSetup, section: 'nav.hrSetupSection' },
@@ -163,9 +175,9 @@ export const MENUS: Menu[] = [
       { route: '/locations', label: 'nav.locations', permission: Permission.Locations },
       { route: '/posterminals', label: 'nav.posTerminals', permission: Permission.PosTerminals },
       { route: '/settings', label: 'nav.settings', permission: Permission.Settings },
+      { route: '/financialperiods', label: 'nav.financialPeriods', permission: Permission.FinancialPeriods },
       { route: '/countries', label: 'nav.countries', permission: Permission.Settings },
       { route: '/currencies', label: 'nav.currencies', permission: Permission.Settings },
-      { route: '/shopbanners', label: 'nav.shopBanners', permission: Permission.Settings },
       { route: '/users', label: 'nav.users', permission: Permission.Users },
       { route: '/roles', label: 'nav.roles', permission: Permission.Users },
       { route: '/license', label: 'nav.license', permission: Permission.Settings },
@@ -197,6 +209,7 @@ interface MenuEntry { label: string; route?: string; children?: { route: string;
 })
 export class Navbar implements OnInit {
   public userStateService = inject(UserStateService);
+  private readonly license = inject(LicenseService);
   private elRef = inject(ElementRef);
   private readonly router = inject(Router);
   private readonly transloco = inject(TranslocoService);
@@ -221,10 +234,15 @@ export class Navbar implements OnInit {
 
   // The menus with the pages the user's roles allow (a menu with none is not shown; the route guard and
   // the API check the permission too); a section heading comes before its first page
+  // A page's permission, or any one of a list of them
+  private canOpen(permission: string | string[]): boolean {
+    return Array.isArray(permission) ? this.userStateService.hasAnyPermission(permission) : this.userStateService.hasPermission(permission);
+  }
+
   readonly menus = computed(() => MENUS.map(menu => {
     const rows: MenuRow[] = [];
     let section: string | undefined;
-    for (const item of menu.items.filter(i => this.userStateService.hasPermission(i.permission))) {
+    for (const item of menu.items.filter(i => this.canOpen(i.permission) && this.license.hasModule(i.module))) {
       if (item.section && item.section !== section) rows.push({ label: item.section, heading: true });
       section = item.section;
       rows.push({ route: item.route, label: item.label, heading: false });
@@ -232,7 +250,7 @@ export class Navbar implements OnInit {
     // Nested menu: the pages without a section, then one entry per section
     const entries: MenuEntry[] = [];
     if (menu.nested) {
-      for (const item of menu.items.filter(i => this.userStateService.hasPermission(i.permission))) {
+      for (const item of menu.items.filter(i => this.canOpen(i.permission) && this.license.hasModule(i.module))) {
         if (!item.section) {
           entries.push({ label: item.label, route: item.route });
           continue;

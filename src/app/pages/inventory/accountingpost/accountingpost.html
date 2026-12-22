@@ -25,7 +25,7 @@
             </label>
             <div class="flex flex-col gap-1">
                 <span class="font-semibold text-gray-700">{{ t('acctPost.transactionTypes') }}</span>
-                <app-multi-select [options]="typeOptions" labelPrefix="acctPost.types." [selected]="typeList()" (selectedChange)="setTypes($event)"
+                <app-multi-select [options]="typeOptions()" labelPrefix="acctPost.types." [selected]="typeList()" (selectedChange)="setTypes($event)"
                     [allLabel]="t('acctPost.allTypes')" [placeholder]="t('acctPost.noTypes')" />
             </div>
             <button type="submit" [disabled]="isLoading()"
@@ -122,6 +122,9 @@
                                     }
                                     } @else {
                                     {{ item.problem }}
+                                    @if (isHr(item) && canEditHrAccounts) {
+                                    <a routerLink="/hr/settings" class="text-blue-600 underline">{{ t('acctPost.setHrAccounts') }}</a>
+                                    }
                                     }
                                 </div>
                             } @else {

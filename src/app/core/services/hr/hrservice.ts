@@ -5,8 +5,7 @@ import { environment } from '../../environments/environment';
 import {
   HrAccountOption, HrAttendanceRow, HrAttendanceSummary, HrDocumentExpiring, HrEmployee, HrEmployeeListItem, HrEmployeeOption,
   HrEos, HrEosCalc, HrEosSave, HrLeave, HrLeaveBalance, HrLeaveSave, HrLeaveSearch, HrLeaveType, HrLookup, HrLookupKind,
-  HrPayItem, HrPayroll, HrPayrollAdjust, HrPayrollCreate, HrPayrollListItem, HrSalaryCycle, HrSettings, HrUserOption
-} from '../../../shared/interfaces/hr';
+  HrPayItem, HrPayroll, HrPayrollAdjust, HrPayrollCreate, HrPayrollListItem, HrSalaryCycle, HrSettings, HrUserOption, HrLeavePay } from '../../../shared/interfaces/hr';
 
 // Human Resources. Rule errors are 400 { message }.
 @Injectable({
@@ -103,8 +102,9 @@ export class Hrservice {
       ? this.http.put<HrLeave>(`${this.base}/api/hrleaves/${id}`, dto)
       : this.http.post<HrLeave>(`${this.base}/api/hrleaves`, dto);
   }
-  decideLeave(id: number, approve: boolean, note: string | null): Observable<HrLeave> {
-    return this.http.post<HrLeave>(`${this.base}/api/hrleaves/${id}/decide`, { approve, note });
+  // unpaidDays: approving, the days unpaid (null: as on the request)
+  decideLeave(id: number, approve: boolean, note: string | null, unpaidDays: number | null = null): Observable<HrLeave> {
+    return this.http.post<HrLeave>(`${this.base}/api/hrleaves/${id}/decide`, { approve, note, unpaidDays });
   }
   cancelLeave(id: number): Observable<HrLeave> {
     return this.http.post<HrLeave>(`${this.base}/api/hrleaves/${id}/cancel`, {});
@@ -112,6 +112,9 @@ export class Hrservice {
   // An approved leave back to pending (to edit it)
   unapproveLeave(id: number): Observable<HrLeave> {
     return this.http.post<HrLeave>(`${this.base}/api/hrleaves/${id}/unapprove`, {});
+  }
+  leavePay(employeeId: number, leaveTypeId: number, fromDate: string, paidDays: number): Observable<HrLeavePay> {
+    return this.http.get<HrLeavePay>(`${this.base}/api/hrleaves/pay`, { params: { employeeId, leaveTypeId, fromDate, paidDays } });
   }
   leaveBalances(asOf: string | null, employeeId?: number | null): Observable<HrLeaveBalance[]> {
     const params: Record<string, string> = {};
@@ -159,6 +162,11 @@ export class Hrservice {
   approvePayroll(id: number): Observable<HrPayroll> {
     return this.http.post<HrPayroll>(`${this.base}/api/hrpayroll/${id}/approve`, {});
   }
+  // Back to draft: refused when something was posted after it
+  unapprovePayroll(id: number): Observable<HrPayroll> {
+    return this.http.post<HrPayroll>(`${this.base}/api/hrpayroll/${id}/unapprove`, {});
+  }
+
   cancelPayroll(id: number): Observable<HrPayroll> {
     return this.http.post<HrPayroll>(`${this.base}/api/hrpayroll/${id}/cancel`, {});
   }

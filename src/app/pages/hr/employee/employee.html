@@ -115,7 +115,7 @@
                     <app-date-input class="w-full" inputClass="border rounded-lg !px-3 py-2" [value]="emp().hireDate" (valueChange)="patch({ hireDate: $event })" /></div>
                 <div class="flex items-center gap-2"><span class="w-32 shrink-0 font-semibold text-gray-700">{{ t('hr.department') }}</span>
                     <app-search-select class="block w-full" [selected]="emp().departmentId" (picked)="patch({ departmentId: $event })"
-                        [options]="departments() | searchOptions:'id':'name':'code'" [noneLabel]="'—'" [placeholder]="'—'" [noResultsText]="t('common.noResults')" /></div>
+                        [options]="departments() | departmentPaths" [noneLabel]="'—'" [placeholder]="'—'" [noResultsText]="t('common.noResults')" /></div>
                 <div class="flex items-center gap-2"><span class="w-32 shrink-0 font-semibold text-gray-700">{{ t('hr.job') }}</span>
                     <app-search-select class="block w-full" [selected]="emp().jobId" (picked)="patch({ jobId: $event })"
                         [options]="jobs() | searchOptions:'id':'name':'code'" [noneLabel]="'—'" [placeholder]="'—'" [noResultsText]="t('common.noResults')" /></div>

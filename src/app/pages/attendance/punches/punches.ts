@@ -8,6 +8,7 @@ import { HrEmployeeOption, HrLookup } from '../../../shared/interfaces/hr';
 import { TaPunch, TaPunchSource } from '../../../shared/interfaces/attendance';
 import { DateInput } from '../../../shared/components/date-input/date-input';
 import { SearchSelect } from '../../../shared/components/search-select/search-select';
+import { DepartmentPathsPipe } from '../../../shared/utils/department-paths';
 import { CodeSearchOptionsPipe } from '../../../shared/components/search-select/search-options.pipe';
 import { Pager } from '../../../shared/components/pager/pager';
 import { NoticeService } from '../../../core/services/notice/notice-service';
@@ -20,7 +21,7 @@ interface PunchForm { employeeId: number | null; date: string; time: string; dir
 // /attendance/punches?date=&employeeId= opens one employee's day (from the daily sheet).
 @Component({
   selector: 'app-attendance-punches',
-  imports: [ToolbarBack, CommonModule, RouterLink, TranslocoDirective, DateInput, SearchSelect, CodeSearchOptionsPipe, Pager],
+  imports: [ToolbarBack, CommonModule, RouterLink, TranslocoDirective, DateInput, SearchSelect, CodeSearchOptionsPipe, DepartmentPathsPipe, Pager],
   templateUrl: './punches.html',
 })
 export class AttendancePunchesPage implements OnInit {

@@ -5,6 +5,8 @@ import { TranslocoDirective, TranslocoService } from '@jsverse/transloco';
 import { Hrservice } from '../../../core/services/hr/hrservice';
 import { HrDocumentExpiring, HrEmployeeListItem, HrLookup } from '../../../shared/interfaces/hr';
 import { Pager } from '../../../shared/components/pager/pager';
+import { SearchSelect } from '../../../shared/components/search-select/search-select';
+import { DepartmentPathsPipe, departmentTreeIds } from '../../../shared/utils/department-paths';
 import { PricePipe } from '../../../shared/pipes/price.pipe';
 
 import { NoticeService } from '../../../core/services/notice/notice-service';
@@ -13,7 +15,7 @@ import { ToolbarBack } from '../../../shared/components/toolbar-back/toolbar-bac
 // Delete beside each; + opens the employee page. Documents expired or expiring within 30 days are listed above.
 @Component({
   selector: 'app-hr-employees',
-  imports: [ToolbarBack, PricePipe, Pager, CommonModule, RouterLink, TranslocoDirective],
+  imports: [ToolbarBack, PricePipe, Pager, SearchSelect, DepartmentPathsPipe, CommonModule, RouterLink, TranslocoDirective],
   templateUrl: './employees.html',
 })
 export class HrEmployees implements OnInit {
@@ -37,8 +39,10 @@ export class HrEmployees implements OnInit {
   // Every word typed must be in the code, a name, the civil id, the phone, the department or the job
   readonly filtered = computed(() => {
     const words = this.search().trim().toLowerCase().split(/\s+/).filter(Boolean);
+    const id = this.departmentId();
+    const inDepartment = id === null ? null : departmentTreeIds(this.departments(), id);   // with the ones under it
     return this.employees().filter(e =>
-      (this.departmentId() === null || e.departmentId === this.departmentId()) &&
+      (!inDepartment || inDepartment.has(e.departmentId ?? 0)) &&
       (this.statusId() === null || e.statusId === this.statusId()) &&
       words.every(w => `${e.employeeCode} ${e.nameEn ?? ''} ${e.nameAr ?? ''} ${e.civilId ?? ''} ${e.phone ?? ''} ${e.departmentName ?? ''} ${e.jobName ?? ''}`
         .toLowerCase().includes(w)));

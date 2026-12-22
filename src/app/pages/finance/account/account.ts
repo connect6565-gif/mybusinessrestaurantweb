@@ -48,7 +48,7 @@ export class Account implements OnInit {
     accountReference: [''],
     accountNameAr: ['', Validators.required],
     accountNameEn: ['', Validators.required],
-    accountTypeId: [0, Validators.required],
+    accountTypeId: [0, [Validators.required, Validators.min(1)]],   // 0 = "Select type"
     accountStatusId: [1, Validators.required],
     accountBalance: [0],
     accountNote: [''],
@@ -192,7 +192,6 @@ export class Account implements OnInit {
   }
 
   addAccount(): void {
-    debugger;
 
     const currentUserId = this.userStateService.currentUser()?.userId ?? 0;
     if (!currentUserId) {
@@ -200,13 +199,12 @@ export class Account implements OnInit {
       return;
     }
 
-    if (this.accountForm.invalid) {
-      showFormProblems(this.notice, this.transloco, this.accountForm);   // names each missing / wrong field
-      return;
-    }
     // A top-level account needs its nature (its sub-accounts take it)
-    if (this.isTopLevelForm() && !this.accountForm.get('accountNatureId')?.value) {
-      this.formError = this.transloco.translate('account.messages.natureRequired');
+    const natureMissing = this.isTopLevelForm() && !this.accountForm.get('accountNatureId')?.value;
+    if (this.accountForm.invalid || natureMissing) {
+      // names each missing / wrong field (the type, the names, the nature)
+      showFormProblems(this.notice, this.transloco, this.accountForm, {},
+        natureMissing ? [this.transloco.translate('account.messages.natureRequired')] : []);
       return;
     }
 
@@ -322,7 +320,6 @@ export class Account implements OnInit {
 
   async deleteAccount(): Promise<void> {
 
-    debugger;
     this.formError = null;
 
     // 1. Resolve selected account entity reference

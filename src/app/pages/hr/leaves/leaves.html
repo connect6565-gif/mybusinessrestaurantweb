@@ -63,7 +63,8 @@
                         <td class="px-3 py-2">{{ l.typeName }} @if (l.payPercent < 100) { <span class="text-xs text-amber-700">({{ t('hr.leaves.paidPercent', { p: l.payPercent }) }})</span> }</td>
                         <td class="px-3 py-2">{{ l.fromDate | date:'dd-MM-yyyy' }}</td>
                         <td class="px-3 py-2">{{ l.toDate | date:'dd-MM-yyyy' }}</td>
-                        <td class="px-3 py-2 text-end font-mono">{{ l.days | number:'1.0-2' }}</td>
+                        <td class="px-3 py-2 text-end font-mono">{{ l.days | number:'1.0-2' }}
+                            @if (l.unpaidDays > 0) { <span class="block text-xs font-sans text-amber-700">{{ t('hr.leaves.unpaidOf', { n: (l.unpaidDays | number:'1.0-2') }) }}</span> }</td>
                         <td class="px-3 py-2 text-gray-600">{{ l.reason || '' }}</td>
                         <td class="px-3 py-2"><span class="text-xs font-semibold rounded px-2 py-0.5" [class]="statusClass(l.statusId)">{{ t('hr.leaveStatus.' + l.statusId) }}</span></td>
                         <td class="px-3 py-2 text-xs text-gray-500">{{ l.decidedByName || '' }} @if (l.decisionNote) { <span class="block italic">{{ l.decisionNote }}</span> }</td>

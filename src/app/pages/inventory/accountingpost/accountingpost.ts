@@ -4,6 +4,7 @@ import { RouterLink } from '@angular/router';
 import { TranslocoDirective, TranslocoService } from '@jsverse/transloco';
 import { Accountingpostservice } from '../../../core/services/accounting/accountingpostservice';
 import { LocationService } from '../../../core/services/location/locationservice';
+import { LicenseService } from '../../../core/services/license/licenseservice';
 import { UserStateService } from '../../../core/services/auth/user-state-service';
 import { Permission } from '../../../core/security/permissions';
 import { ILocation } from '../../../shared/interfaces/location';
@@ -17,7 +18,9 @@ import { NoticeService } from '../../../core/services/notice/notice-service';
 import { leafLocations } from '../../../shared/utils/entry-locations';
 // Till sales and sales returns are posted through their Z read (ZRD); POS is the online orders
 // JV / RV / PV: journal, receipt and payment vouchers saved but not posted yet (posting one = its own Post button).
-const ALL_TYPES: AcctTransactionType[] = ['RCV', 'LCV', 'RTN', 'TRF', 'ADJ', 'ZRD', 'POS', 'SIN', 'SIR', 'CRC', 'LPT', 'JV', 'RV', 'PV'];
+const ALL_TYPES: AcctTransactionType[] = ['RCV', 'LCV', 'RTN', 'TRF', 'ADJ', 'ZRD', 'POS', 'SIN', 'SIR', 'CRC', 'LPT', 'PRL', 'EOS', 'LON', 'JV', 'RV', 'PV'];
+// Approved in Human Resources (their accounts: HR settings); offered with the HR module
+const HR_TYPES: AcctTransactionType[] = ['PRL', 'EOS', 'LON'];
 
 // Inventory > Accounting Post: posted documents and POS sales that are not in accounting yet.
 // Load them, tick the ones to post (all ready ones by default), post: one journal voucher each.
@@ -33,12 +36,17 @@ export class Accountingpost implements OnInit {
   private readonly userState = inject(UserStateService);
   private readonly transloco = inject(TranslocoService);
 
-  readonly allTypes = ALL_TYPES;
+  private readonly license = inject(LicenseService);
+  // Without the HR module its types are left out. Computed: the license loads after the page when it is opened directly
+  readonly allTypes = computed(() => !this.license.info() || this.license.hasModule('hr') ? ALL_TYPES : ALL_TYPES.filter(x => !HR_TYPES.includes(x)));
   // The transaction types in the dropdown (labels: acctPost.types.<type>)
-  readonly typeOptions: MultiSelectOption[] = ALL_TYPES.map(id => ({ id }));
-  readonly typeList = computed(() => ALL_TYPES.filter(x => this.types().has(x)));
+  readonly typeOptions = computed<MultiSelectOption[]>(() => this.allTypes().map(id => ({ id })));
+  readonly typeList = computed(() => this.allTypes().filter(x => this.types().has(x)));
   // The location accounts are set on the Locations screen
   readonly canEditLocations = computed(() => this.userState.hasPermission(Permission.Locations));
+
+  // The accounts of payroll, end of service and loans are set in HR settings
+  readonly canEditHrAccounts = this.userState.hasPermission(Permission.HrPayroll);
 
   // ---- Filters ----
   dateFrom = signal(firstOfMonth());
@@ -75,6 +83,10 @@ export class Accountingpost implements OnInit {
     return `${item.transactionType}-${item.transactionId}-${item.kind}`;
   }
 
+  isHr(item: AcctPendingItem): boolean {
+    return HR_TYPES.includes(item.transactionType);
+  }
+
   setTypes(ids: (string | number)[]): void {
     this.types.set(new Set(ids as AcctTransactionType[]));
   }
@@ -84,7 +96,7 @@ export class Accountingpost implements OnInit {
       this.notice.say(this.transloco.translate('acctPost.messages.dateOrder'), 'warning');
       return;
     }
-    if (this.types().size === 0) {
+    if (this.typeList().length === 0) {
       this.notice.say(this.transloco.translate('acctPost.messages.chooseType'), 'warning');
       return;
     }
@@ -93,7 +105,7 @@ export class Accountingpost implements OnInit {
       dateFrom: this.dateFrom() || null,
       dateTo: this.dateTo() || null,
       locationId: this.locationId(),
-      types: [...this.types()]
+      types: this.typeList()
     }).subscribe({
       next: (items) => {
         this.isLoading.set(false);

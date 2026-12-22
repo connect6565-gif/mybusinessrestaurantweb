@@ -21,6 +21,7 @@
                 <button type="button" (click)="save()" class="toolbar-btn" [disabled]="!isDraft() || isBusy()" [title]="isNew() ? t('hr.payroll.createCalculate') : t('common.save')"><i class="fas fa-save"></i></button>
                 <button type="button" (click)="printPayslips()" class="toolbar-btn" [disabled]="isNew() || lines().length === 0" [title]="t('hr.payroll.payslips')"><i class="fas fa-print"></i></button>
                 <button type="button" (click)="approve()" class="toolbar-btn" [disabled]="isNew() || !isDraft() || isBusy() || lines().length === 0" [title]="t('common.approve')"><i class="fas fa-check-circle"></i></button>
+                <button type="button" (click)="unapprove()" class="toolbar-btn" [disabled]="run()?.statusId !== 2 || isBusy()" [title]="t('hr.payroll.unapprove')"><i class="fas fa-undo"></i></button>
                 <button type="button" (click)="cancel()" class="toolbar-btn" [disabled]="isNew() || !isDraft() || isBusy()" [title]="t('common.cancel')"><i class="fas fa-ban"></i></button>
                 <button type="button" (click)="calculate()" class="toolbar-btn" [disabled]="isNew() || !isDraft() || isBusy()" [title]="t('hr.payroll.calculate')"><i class="fa-solid fa-calculator"></i></button>
                 <button type="button" (click)="backToList()" class="toolbar-btn" [title]="t('common.back')"><i class="fa-solid fa-arrow-right-to-bracket flip-rtl"></i></button>
@@ -63,7 +64,7 @@
         @if (run(); as r) {
         <p class="text-xs text-gray-500">
             {{ t('production.createdBy', { name: r.createdByName || '—', date: (r.createdAt | date:'dd-MM-yyyy HH:mm') }) }}
-            @if (r.approvedAt) { · {{ t('hr.payroll.approvedBy', { name: r.approvedByName || '—', date: (r.approvedAt | date:'dd-MM-yyyy HH:mm'), voucher: r.voucherCode || '' }) }} }
+            @if (r.approvedAt) { · {{ t(r.voucherCode ? 'hr.payroll.approvedBy' : 'hr.payroll.approvedByNoVoucher', { name: r.approvedByName || '—', date: (r.approvedAt | date:'dd-MM-yyyy HH:mm'), voucher: r.voucherCode || '' }) }} @if (posts() && r.statusId === 2 && !r.voucherCode) { · <span class="font-semibold text-amber-700">{{ t('hr.payroll.notPosted') }}</span> } }
         </p>
         }
     </div>

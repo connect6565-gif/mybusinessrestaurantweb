@@ -23,10 +23,8 @@
             <label class="flex flex-col gap-1"><span class="text-gray-600">{{ t('attendance.schedules.onDay') }}</span>
                 <app-date-input inputClass="border rounded-lg !px-2 py-1.5" [value]="date()" (valueChange)="date.set($event); load()" /></label>
             <label class="flex flex-col gap-1"><span class="text-gray-600">{{ t('hr.department') }}</span>
-                <select class="border rounded-lg px-2 py-1.5" (change)="departmentId.set(+$any($event.target).value || null); load()">
-                    <option value="">{{ t('common.all') }}</option>
-                    @for (d of departments(); track d.id) { <option [value]="d.id">{{ d.name }}</option> }
-                </select></label>
+                <app-search-select class="block min-w-56" [selected]="departmentId()" (picked)="departmentId.set($event); load()"
+                    [options]="departments() | departmentPaths" [noneLabel]="t('common.all')" [placeholder]="t('common.all')" [noResultsText]="t('common.noResults')" /></label>
             <input type="search" class="w-56 px-3 py-1.5 border rounded-lg" [value]="search()" (input)="search.set($any($event.target).value)" [placeholder]="t('common.search')">
         </div>
         <div class="overflow-x-auto">

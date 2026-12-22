@@ -1,0 +1,104 @@
+<ng-container *transloco="let t">
+<div class="min-h-screen bg-gray-50 p-2 space-y-2">
+
+    <!-- Add / edit -->
+    <form [formGroup]="form" (ngSubmit)="save()" class="bg-white rounded-xl shadow-sm border border-gray-200 p-3 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+                <h1 class="text-2xl font-bold text-gray-800">{{ t('accountTypes.title') }}</h1>
+                <p class="text-xs text-gray-500">{{ t('accountTypes.subtitle') }}</p>
+            </div>
+            <div class="flex gap-2">
+                <button type="button" (click)="newType()" class="toolbar-btn" [title]="t('common.new')">
+                    <i class="fas fa-plus"></i>
+                </button>
+                <button type="submit" class="toolbar-btn" [disabled]="isSaving()" [title]="t('common.save')">
+                    <i class="fas" [class.fa-save]="!isSaving()" [class.fa-spinner]="isSaving()" [class.fa-spin]="isSaving()"></i>
+                </button>
+                <app-toolbar-back />
+            </div>
+        </div>
+
+        <div class="text-sm font-semibold" [class.text-blue-700]="editingId() !== 0" [class.text-gray-700]="editingId() === 0">
+            @if (editing(); as e) { {{ t('accountTypes.editTitle', { name: name(e) }) }} } @else { {{ t('accountTypes.addTitle') }} }
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-3 items-start">
+            <label class="flex flex-col gap-1 text-sm">
+                <span class="font-medium text-gray-700">{{ t('accountTypes.nameEn') }} *</span>
+                <input type="text" formControlName="accountTypeNameEn" maxlength="100" dir="ltr"
+                    class="w-full border rounded-lg px-3 py-2 focus:ring-2 focus:ring-indigo-500"
+                    [class.border-red-500]="invalid('accountTypeNameEn')">
+                @if (invalid('accountTypeNameEn')) {
+                <span class="text-red-600 text-xs">{{ t('accountTypes.nameRequired') }}</span>
+                }
+            </label>
+            <label class="flex flex-col gap-1 text-sm">
+                <span class="font-medium text-gray-700">{{ t('accountTypes.nameAr') }} *</span>
+                <input type="text" formControlName="accountTypeNameAr" maxlength="100" dir="rtl"
+                    class="w-full border rounded-lg px-3 py-2 focus:ring-2 focus:ring-indigo-500"
+                    [class.border-red-500]="invalid('accountTypeNameAr')">
+                @if (invalid('accountTypeNameAr')) {
+                <span class="text-red-600 text-xs">{{ t('accountTypes.nameRequired') }}</span>
+                }
+            </label>
+        </div>
+        @if (editing()?.isBuiltIn) {
+        <p class="text-xs text-amber-700">{{ t('accountTypes.hints.builtIn') }}</p>
+        }
+    </form>
+
+    <!-- Types -->
+    <div class="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
+        <div class="p-3 border-b flex flex-wrap items-center justify-between gap-2">
+            <span class="font-bold text-gray-700">{{ t('accountTypes.list') }}</span>
+            <input type="search" [value]="search()" (input)="search.set($any($event.target).value)"
+                [placeholder]="t('accountTypes.search')" class="border rounded-lg px-3 py-1.5 text-sm w-64 max-w-full">
+        </div>
+        <div class="overflow-x-auto">
+            <table class="w-full text-sm text-start">
+                <thead class="text-xs font-semibold text-gray-600 uppercase bg-gray-50">
+                    <tr class="border-b">
+                        <th class="px-3 py-2">#</th>
+                        <th class="px-3 py-2">{{ t('accountTypes.nameEn') }}</th>
+                        <th class="px-3 py-2">{{ t('accountTypes.nameAr') }}</th>
+                        <th class="px-3 py-2 text-end">{{ t('accountTypes.accounts') }}</th>
+                        <th class="px-3 py-2 text-end">{{ t('accountTypes.methods') }}</th>
+                        <th class="px-3 py-2 text-center">{{ t('common.actions') }}</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @for (x of shown(); track x.accountTypeId) {
+                    <tr class="border-b border-gray-100 hover:bg-gray-50 cursor-pointer" [class.bg-blue-50]="editingId() === x.accountTypeId"
+                        (click)="edit(x)">
+                        <td class="px-3 py-2 text-gray-500">{{ x.accountTypeId }}</td>
+                        <td class="px-3 py-2" dir="ltr">
+                            {{ x.accountTypeNameEn }}
+                            @if (x.isBuiltIn) {
+                            <span class="ms-1 text-xs font-semibold rounded-full px-2 py-0.5 bg-purple-100 text-purple-800"
+                                [title]="t('accountTypes.hints.builtIn')">{{ t('accountTypes.builtInBadge') }}</span>
+                            }
+                        </td>
+                        <td class="px-3 py-2" dir="rtl">{{ x.accountTypeNameAr }}</td>
+                        <td class="px-3 py-2 text-end">{{ x.accountCount ?? 0 }}</td>
+                        <td class="px-3 py-2 text-end">{{ x.methodCount ?? 0 }}</td>
+                        <td class="px-3 py-2 text-center whitespace-nowrap">
+                            <button type="button" (click)="edit(x); $event.stopPropagation()" class="text-gray-400 hover:text-blue-600 px-2" [title]="t('common.edit')"><i class="fa-solid fa-pen"></i></button>
+                            <button type="button" (click)="remove(x); $event.stopPropagation()" [title]="deleteHint(x)"
+                                class="text-gray-400 hover:text-red-600 px-2" [class.opacity-30]="!canDelete(x)">
+                                <i class="fa-solid fa-trash"></i>
+                            </button>
+                        </td>
+                    </tr>
+                    } @empty {
+                    <tr><td colspan="6" class="px-3 py-6 text-center text-gray-400">
+                        @if (isLoading()) { <i class="fa-solid fa-spinner fa-spin"></i> } @else { {{ t('accountTypes.empty') }} }
+                    </td></tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+        <p class="p-3 text-xs text-gray-500 border-t">{{ t('accountTypes.rules') }}</p>
+    </div>
+</div>
+</ng-container>

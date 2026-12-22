@@ -134,7 +134,7 @@
                     <label class="flex flex-col gap-1">
                         <span class="font-semibold text-gray-700">{{ t('reports.filters.department') }}</span>
                         <app-search-select class="block min-w-48" [selected]="departmentId()" (picked)="departmentId.set($event)"
-                            [options]="departments() | searchOptions:'id':'name'" [noneLabel]="t('reports.all')"
+                            [options]="departments() | searchOptions:'id':'name':'search'" [noneLabel]="t('reports.all')"
                             [placeholder]="t('reports.all')" [noResultsText]="t('common.noResults')" />
                     </label>
                     }

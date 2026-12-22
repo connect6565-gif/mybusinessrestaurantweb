@@ -8,6 +8,7 @@ import { HrEmployeeOption, HrLookup } from '../../../shared/interfaces/hr';
 import { TaProcessResult } from '../../../shared/interfaces/attendance';
 import { DateInput } from '../../../shared/components/date-input/date-input';
 import { SearchSelect } from '../../../shared/components/search-select/search-select';
+import { DepartmentPathsPipe, departmentTreeIds } from '../../../shared/utils/department-paths';
 import { CodeSearchOptionsPipe } from '../../../shared/components/search-select/search-options.pipe';
 import { NoticeService } from '../../../core/services/notice/notice-service';
 
@@ -16,7 +17,7 @@ import { NoticeService } from '../../../core/services/notice/notice-service';
 // days in an approved payroll never change.
 @Component({
   selector: 'app-attendance-process',
-  imports: [CommonModule, RouterLink, TranslocoDirective, DateInput, SearchSelect, CodeSearchOptionsPipe],
+  imports: [CommonModule, RouterLink, TranslocoDirective, DateInput, SearchSelect, CodeSearchOptionsPipe, DepartmentPathsPipe],
   templateUrl: './process.html',
 })
 export class AttendanceProcessPage implements OnInit {
@@ -35,7 +36,12 @@ export class AttendanceProcessPage implements OnInit {
   busy = signal(false);
   result = signal<TaProcessResult | null>(null);
 
-  readonly shownEmployees = computed(() => this.employees().filter(e => !this.departmentId() || e.departmentId === this.departmentId()));
+  readonly shownEmployees = computed(() => {
+    const id = this.departmentId();
+    if (!id) return this.employees();
+    const ids = departmentTreeIds(this.departments(), id);   // with the ones under it
+    return this.employees().filter(e => ids.has(e.departmentId ?? 0));
+  });
 
   ngOnInit(): void {
     this.hr.lookups('departments').subscribe({ next: l => this.departments.set(l ?? []), error: () => {} });

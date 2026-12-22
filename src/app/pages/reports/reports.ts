@@ -20,6 +20,7 @@ import { ReportHeader } from '../../shared/components/ui/report-header/report-he
 import { ReportColumn, ReportFilterKey, ReportGroup, ReportInfo, ReportResult } from '../../shared/interfaces/report';
 import { DateInput } from '../../shared/components/date-input/date-input';
 import { SearchSelect } from '../../shared/components/search-select/search-select';
+import { departmentPathOptions } from '../../shared/utils/department-paths';
 import { CodeSearchOptionsPipe, SearchOptionsPipe } from '../../shared/components/search-select/search-options.pipe';
 
 import { NoticeService } from '../../core/services/notice/notice-service';
@@ -228,7 +229,7 @@ export class Reports implements OnInit {
       error: fail('accounts')
     }));
     once('department', () => this.hrService.lookups('departments').subscribe({
-      next: (list) => this.departments.set(sortByName(list.map(d => ({ id: d.id, name: this.pick(d.nameEn, d.nameAr), code: d.code ?? undefined })))),
+      next: (list) => this.departments.set(departmentPathOptions(list).map(o => ({ id: Number(o.id), name: o.label, search: o.searchText }))),   // in tree order
       error: fail('departments')
     }));
     once('employee', () => this.hrService.employeeOptions().subscribe({

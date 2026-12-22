@@ -45,7 +45,7 @@ export interface FinancialPeriodStatus {
   todayOpen: boolean;     // an open period covers today
 }
 
-// Accounting > Financial periods (api/financialperiods). Changes return the list again.
+// Administration > Financial periods (api/financialperiods). Changes return the list again.
 @Injectable({
   providedIn: 'root',
 })

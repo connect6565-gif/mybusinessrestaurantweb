@@ -32,7 +32,7 @@ import { TranslocoDirective, TranslocoService } from '@jsverse/transloco';
 import { ActivatedRoute, Router } from '@angular/router';
 import { Permission } from '../../../core/security/permissions';
 import { LabelItemRequest } from '../barcodelabels/barcodelabels';
-import { forkJoin } from 'rxjs';
+import { forkJoin, of, switchMap } from 'rxjs';
 import { ImportRow, matchImportRows } from '../../../shared/utils/line-import';
 import { Purchaseorderservice } from '../../../core/services/Inventory/purchaseorderservice';
 import { PurchaseOrder } from '../../../shared/interfaces/purchase-order';
@@ -61,6 +61,10 @@ function lineQuantityRequired(group: AbstractControl) {
   const free = Number(group.get('freeQuantity')?.value) || 0;
   return paid + free > 0 ? null : { noQuantity: true };
 }
+
+// Purchase order statuses: Approved and Partially received are open for receiving
+const PO_OPEN = [2, 4];
+const PO_FULLY_RECEIVED = 5;
 
 @Component({
   selector: 'app-receiving',
@@ -222,18 +226,26 @@ export class Receiving implements OnInit {
       picker.writeValue(this.selectedPoId);
       return;
     }
-    this.loadFromPurchaseOrder(poId);
+    this.loadFromPurchaseOrder(poId, picker);
   }
 
   // Fills the receiving from the order: its supplier and location, and one line per
   // item still outstanding, in the order's unit and price. Quantities can then be lowered
   // for a partial delivery; the API refuses more than what is outstanding when posting.
-  private loadFromPurchaseOrder(poId: number): void {
-    forkJoin({
-      po: this.poService.getPurchaseOrderById(poId),
-      lines: this.poService.getOutstanding(poId)
-    }).subscribe({
+  // An order that is not open for receiving (received in full, cancelled ...) is said so, not loaded.
+  private loadFromPurchaseOrder(poId: number, picker?: SearchSelect): void {
+    this.poService.getPurchaseOrderById(poId).pipe(
+      switchMap(po => forkJoin({ po: of(po), lines: PO_OPEN.includes(po.poStatusId) ? this.poService.getOutstanding(poId) : of(null) }))
+    ).subscribe({
       next: ({ po, lines }) => {
+        if (!lines) {
+          this.notice.say(this.transloco.translate(po.poStatusId === PO_FULLY_RECEIVED ? 'receiving.messages.poFullyReceived' : 'receiving.messages.poNotOpen',
+            { code: po.poCode }), 'warning');
+          picker?.writeValue(this.selectedPoId);
+          this.loadOpenPurchaseOrders();
+          if (!picker) this.setAddress(null);
+          return;
+        }
         this.shownPurchaseOrder.set(po);
         this.receivingForm.patchValue({
           poId: po.poId,
@@ -660,7 +672,13 @@ export class Receiving implements OnInit {
     }
   }
 
+  // The address follows the document shown, so refreshing the page opens it again (and not the order it was made from)
+  private setAddress(receivingId: number | null): void {
+    this.router.navigate([], { relativeTo: this.route, queryParams: receivingId ? { id: receivingId } : {}, replaceUrl: true });
+  }
+
   createNewReceiving(): void {
+    this.setAddress(null);
     // The starting values of a new receiving (an empty reset() would clear the date, status, payment type
     // and totals too); the type is "Select type" (0), to be chosen - saving refuses 0
     this.receivingForm.reset({
@@ -977,6 +995,7 @@ export class Receiving implements OnInit {
             { queryParams: { id: fullReceiving.receivingId }, replaceUrl: true });
           return;
         }
+        this.setAddress(fullReceiving.receivingId);
         this.receivingForm.patchValue({
           receivingId: fullReceiving.receivingId,
           receivingCode: fullReceiving.receivingCode,
@@ -1285,6 +1304,7 @@ export class Receiving implements OnInit {
   }
 
   private resetValidationAndRefresh(id: number, code: string): void {
+    this.setAddress(id);
     this.receivingForm.markAsPristine();
     this.receivingForm.markAsUntouched();
     this.receivingForm.patchValue({

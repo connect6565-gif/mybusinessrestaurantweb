@@ -15,6 +15,7 @@ import { ILocation } from '../../../shared/interfaces/location';
 import { Country } from '../../../shared/interfaces/product-lookups';
 import { DateInput } from '../../../shared/components/date-input/date-input';
 import { SearchSelect } from '../../../shared/components/search-select/search-select';
+import { DepartmentPathsPipe } from '../../../shared/utils/department-paths';
 import { SearchOptionsPipe } from '../../../shared/components/search-select/search-options.pipe';
 import { PricePipe } from '../../../shared/pipes/price.pipe';
 
@@ -27,7 +28,7 @@ export type EmployeeTab = 'personal' | 'job' | 'pay' | 'education' | 'documents'
 // documents (with their expiry), leave (opening balances and the balances now).
 @Component({
   selector: 'app-hr-employee',
-  imports: [PricePipe, DateInput, SearchSelect, SearchOptionsPipe, CommonModule, TranslocoDirective],
+  imports: [PricePipe, DateInput, SearchSelect, SearchOptionsPipe, DepartmentPathsPipe, CommonModule, TranslocoDirective],
   templateUrl: './employee.html',
 })
 export class HrEmployeePage implements OnInit {

@@ -1,4 +1,5 @@
 import { Component, computed, effect, inject, OnInit, signal } from '@angular/core';
+import { ActivatedRoute } from '@angular/router';
 import { TranslocoDirective, TranslocoService } from '@jsverse/transloco';
 import { ScaleDepartment, ScaleSettings, Settingsservice, ShopSettings, TaxClass, TaxSettings, TreeLevelSetting, TreeName } from '../../core/services/settings/settingsservice';
 import { LocationService } from '../../core/services/location/locationservice';
@@ -17,12 +18,23 @@ import { VoucherPaymentMethodsPanel } from './voucher-payment-methods/voucher-pa
 import { PaymentMethodsPanel } from './payment-methods/payment-methods';
 import { ChequeNumbersPanel } from './cheque-numbers/cheque-numbers';
 import { ToolbarBack } from '../../shared/components/toolbar-back/toolbar-back';
+// Which settings a page shows: the common ones (Administration > Settings) or one module's (its own menu)
+export type SettingsGroup = 'common' | 'products' | 'purchasing' | 'inventory' | 'sales' | 'shop' | 'accounting';
+
 interface TreeLevelRow {
   tree: TreeName;
   maxLevels: number;      // edited value, 0 = unlimited
   currentDepth: number;   // deepest level that exists now
 }
 
+// One page, several menu entries (route data "group"; the "settings" permission on each):
+//   common      /settings              tree levels, decimal places, taxes, mail server, WhatsApp
+//   products    /products/settings     scale stickers and departments
+//   purchasing  /purchasing/settings   the product types each receiving type accepts
+//   inventory   /inventory/settings    stock alerts (expiry window, daily e-mail)
+//   sales       /sales/settings        the till's payment methods
+//   shop        /shop/settings         the online shop
+//   accounting  /accounting/settings   receipt / payment voucher methods, cheque numbers
 @Component({
   selector: 'app-settings',
   imports: [ToolbarBack, SearchSelect, SearchOptionsPipe, TranslocoDirective, NonNegative, WhatsAppSettingsPanel, StockAlertSettingsPanel, PaymentMethodsPanel, VoucherPaymentMethodsPanel, ChequeNumbersPanel],
@@ -34,6 +46,7 @@ export class Settings implements OnInit {
   private readonly userStateService = inject(UserStateService);
   private readonly transloco = inject(TranslocoService);
   private readonly locationService = inject(LocationService);
+  readonly group: SettingsGroup = (inject(ActivatedRoute).snapshot.data['group'] as SettingsGroup) ?? 'common';
 
   rows = signal<TreeLevelRow[]>([]);
   isLoading = signal(false);
@@ -260,11 +273,12 @@ export class Settings implements OnInit {
   }
 
   ngOnInit(): void {
-    this.load();
-    this.loadShop();
-    this.loadScale();
-    this.loadReceivingTypes();
-    this.loadTax();
+    switch (this.group) {
+      case 'common': this.load(); this.loadTax(); break;
+      case 'products': this.loadScale(); break;
+      case 'purchasing': this.loadReceivingTypes(); break;
+      case 'shop': this.loadShop(); break;
+    }
   }
 
   loadShop(): void {

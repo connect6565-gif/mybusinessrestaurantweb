@@ -1,4 +1,5 @@
 import { Component, computed, inject, OnInit, signal } from '@angular/core';
+import { LicenseService } from '../../core/services/license/licenseservice';
 import { RouterLink } from '@angular/router';
 import { TranslocoDirective } from '@jsverse/transloco';
 import { UserStateService } from '../../core/services/auth/user-state-service';
@@ -24,6 +25,7 @@ import { DEFAULT_SHORTCUTS, SHORTCUT_PAGES, ShortcutPage } from './shortcut-cata
 })
 export class Start implements OnInit {
   readonly userState = inject(UserStateService);
+  private readonly license = inject(LicenseService);
   readonly company = inject(CompanyStateService);
   private readonly dashboardService = inject(DashboardService);
   private readonly shortcutService = inject(HomeShortcutService);
@@ -35,7 +37,8 @@ export class Start implements OnInit {
   // The pages this user may open, from the menus
   readonly allowedPages = computed(() => {
     this.userState.currentUser();   // re-evaluate when the user (and permissions) arrive
-    return SHORTCUT_PAGES.filter(p => this.userState.hasPermission(p.permission));
+    return SHORTCUT_PAGES.filter(p => (Array.isArray(p.permission) ? this.userState.hasAnyPermission(p.permission) : this.userState.hasPermission(p.permission))
+      && this.license.hasModule(p.module));
   });
 
 

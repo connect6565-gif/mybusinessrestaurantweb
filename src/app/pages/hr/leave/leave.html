@@ -1,19 +1,26 @@
 <ng-container *transloco="let t">
 <div class="min-h-screen bg-gray-50 p-2 space-y-2">
 
-    <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-3 space-y-3">
+    <!-- Title, status and the toolbar -->
+    <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-3">
         <div class="flex flex-wrap items-center justify-between gap-3">
-            <div>
-                <h1 class="text-2xl font-bold text-gray-800">{{ sickOnly ? t('hr.leaves.sickPageTitle') : t('hr.leaves.pageTitle') }}
-                    @if (current(); as c) {
-                    <span class="ms-2 align-middle font-mono text-base text-gray-600" dir="ltr">#{{ c.leaveRequestId }}</span>
-                    <span class="ms-2 align-middle text-xs font-semibold rounded px-2 py-0.5" [class]="statusClass(c.statusId)">{{ t('hr.leaveStatus.' + c.statusId) }}</span>
-                    } @else {
-                    <span class="ms-2 align-middle text-xs font-semibold text-amber-700 bg-amber-50 border border-amber-200 rounded px-2 py-0.5">{{ t('hr.leaves.new') }}</span>
-                    }
-                    @if (isDirty() && current()) { <span class="ms-2 align-middle text-xs font-semibold text-blue-700 bg-blue-50 border border-blue-200 rounded px-2 py-0.5">{{ t('recipes.unsaved') }}</span> }
-                </h1>
-                <p class="text-xs text-gray-500 max-w-3xl">{{ t('hr.leaves.pageSubtitle') }}</p>
+            <div class="flex items-center gap-3 min-w-0">
+                <div class="hidden sm:flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-blue-600">
+                    <i class="fa-solid text-lg" [class.fa-plane-departure]="!sickOnly" [class.fa-notes-medical]="sickOnly"></i>
+                </div>
+                <div class="min-w-0">
+                    <h1 class="text-2xl font-bold text-gray-800 flex flex-wrap items-center gap-2">
+                        {{ sickOnly ? t('hr.leaves.sickPageTitle') : t('hr.leaves.pageTitle') }}
+                        @if (current(); as c) {
+                        <span class="font-mono text-base text-gray-500" dir="ltr">#{{ c.leaveRequestId }}</span>
+                        <span class="text-xs font-semibold rounded-full px-2.5 py-0.5" [class]="statusClass(c.statusId)">{{ t('hr.leaveStatus.' + c.statusId) }}</span>
+                        } @else {
+                        <span class="text-xs font-semibold text-amber-700 bg-amber-50 border border-amber-200 rounded-full px-2.5 py-0.5">{{ t('hr.leaves.new') }}</span>
+                        }
+                        @if (isDirty() && current()) { <span class="text-xs font-semibold text-blue-700 bg-blue-50 border border-blue-200 rounded-full px-2.5 py-0.5">{{ t('recipes.unsaved') }}</span> }
+                    </h1>
+                    <p class="text-xs text-gray-500 max-w-3xl">{{ t('hr.leaves.pageSubtitle') }}</p>
+                </div>
             </div>
             <div class="flex justify-end">
                 <button type="button" (click)="newLeave()" class="toolbar-btn" [title]="t('hr.leaves.new')"><i class="fas fa-plus"></i></button>
@@ -26,80 +33,187 @@
                 <button type="button" (click)="backToList()" class="toolbar-btn" [title]="t('common.back')"><i class="fa-solid fa-arrow-right-to-bracket flip-rtl"></i></button>
             </div>
         </div>
-
-        @if (isApproved()) {
-        <p class="text-xs text-emerald-800 bg-emerald-50 border border-emerald-200 rounded-lg px-3 py-2"><i class="fa-solid fa-lock me-1"></i>{{ t('hr.leaves.approvedLocked') }}</p>
-        }
-
-        <div class="grid grid-cols-1 md:grid-cols-3 gap-2 text-sm">
-            <div class="flex items-center gap-2 md:col-span-2">
-                <span class="w-32 shrink-0 font-semibold text-gray-700">{{ t('hr.employee') }}</span>
-                <app-search-select class="block w-full" [selected]="form().employeeId" (picked)="patch({ employeeId: $event })" [disabled]="!isPending()"
-                    [options]="activeEmployees() | searchOptions:'employeeId':'name':'employeeCode'" [noneLabel]="t('common.select')" [placeholder]="t('common.select')" [noResultsText]="t('common.noResults')" />
-            </div>
-            <label class="flex items-center gap-2">
-                <span class="w-32 shrink-0 font-semibold text-gray-700">{{ t('hr.leaveType') }}</span>
-                <select class="w-full border rounded-lg px-2 py-2 bg-white" [disabled]="!isPending()" (change)="patch({ leaveTypeId: +$any($event.target).value || null })">
-                    <option value="" [selected]="!form().leaveTypeId">{{ t('common.select') }}</option>
-                    @for (lt of formTypes(); track lt.id) { <option [value]="lt.id" [selected]="lt.id === form().leaveTypeId">{{ lt.name }}</option> }
-                </select>
-            </label>
-            <div class="flex items-center gap-2">
-                <span class="w-32 shrink-0 font-semibold text-gray-700">{{ t('hr.leaves.from') }}</span>
-                <app-date-input class="w-full" inputClass="border rounded-lg !px-3 py-2" [disabled]="!isPending()" [value]="form().fromDate" (valueChange)="patch({ fromDate: $event })" />
-            </div>
-            <div class="flex items-center gap-2">
-                <span class="w-32 shrink-0 font-semibold text-gray-700">{{ t('hr.leaves.to') }}</span>
-                <app-date-input class="w-full" inputClass="border rounded-lg !px-3 py-2" [disabled]="!isPending()" [value]="form().toDate" (valueChange)="patch({ toDate: $event })" />
-            </div>
-            <label class="flex items-center gap-2">
-                <span class="w-32 shrink-0 font-semibold text-gray-700">{{ t('hr.leaves.days') }}</span>
-                <input type="number" min="0.5" step="0.5" [max]="calendarDays()" class="w-full border rounded-lg !px-3 py-2 text-end font-mono" [disabled]="!isPending()"
-                    [placeholder]="calendarDays()" [value]="form().days ?? ''" (input)="patch({ days: +$any($event.target).value || null })">
-            </label>
-            <p class="md:col-span-3 text-xs text-gray-500 md:ps-34">{{ t('hr.leaves.daysHint', { n: calendarDays() }) }}</p>
-            <label class="flex items-center gap-2 md:col-span-3">
-                <span class="w-32 shrink-0 font-semibold text-gray-700">{{ t('hr.leaves.reason') }}</span>
-                <input type="text" maxlength="500" class="w-full border rounded-lg !px-3 py-2" [disabled]="!isPending()" [value]="form().reason" (input)="patch({ reason: $any($event.target).value })">
-            </label>
-        </div>
     </div>
 
-    <!-- The employee's balance of the leave type -->
-    <div class="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
-        <div class="p-4 border-b border-gray-100 bg-gray-50">
-            <h2 class="font-bold text-gray-700 uppercase text-sm tracking-wider">{{ t('hr.leaves.balanceTitle') }}</h2>
-        </div>
-        <div class="p-4 text-sm space-y-2">
-            @if (balance(); as b) {
-            <div class="grid grid-cols-2 md:grid-cols-5 gap-2">
-                <div class="rounded-lg border px-3 py-2"><div class="text-xs text-gray-500">{{ t('hr.leaves.entitled') }}</div><div class="font-mono text-lg">{{ b.entitled | number:'1.0-2' }}</div></div>
-                <div class="rounded-lg border px-3 py-2"><div class="text-xs text-gray-500">{{ t('hr.leaves.taken') }}</div><div class="font-mono text-lg">{{ b.taken | number:'1.0-2' }}</div></div>
-                <div class="rounded-lg border px-3 py-2"><div class="text-xs text-gray-500">{{ t('hr.leaves.pendingDays') }}</div><div class="font-mono text-lg">{{ b.pending | number:'1.0-2' }}</div></div>
-                <div class="rounded-lg border px-3 py-2"><div class="text-xs text-gray-500">{{ t('hr.leaves.balanceNow') }}</div><div class="font-mono text-lg font-bold">{{ b.balance | number:'1.0-2' }}</div></div>
-                <div class="rounded-lg border px-3 py-2" [class.border-red-200]="isPending() && requestedDays() > b.balance" [class.bg-red-50]="isPending() && requestedDays() > b.balance"
-                    [class.border-emerald-200]="!isPending() || requestedDays() <= b.balance" [class.bg-emerald-50]="!isPending() || requestedDays() <= b.balance">
-                    <div class="text-xs text-gray-500">{{ t('hr.leaves.thisRequest') }}</div><div class="font-mono text-lg">{{ requestedDays() | number:'1.0-2' }}</div></div>
-            </div>
-            @if (isPending() && requestedDays() > b.balance) { <p class="text-xs text-red-700">{{ t('hr.leaves.overBalance') }}</p> }
-            } @else if (formType()?.accrual === 'NONE') {
-            <p class="text-gray-500">{{ t('hr.leaves.noBalanceKept') }}</p>
-            } @else {
-            <p class="text-gray-400">{{ t('hr.leaves.chooseEmployeeType') }}</p>
-            }
-            @if (formType() && formType()!.payPercent < 100) {
-            <p class="text-xs text-amber-700"><i class="fa-solid fa-circle-info me-1"></i>{{ t('hr.leaves.unpaidHint', { p: formType()!.payPercent }) }}</p>
-            }
-        </div>
-    </div>
-
-    @if (current(); as c) {
-    <p class="text-xs text-gray-500 px-1">
-        {{ t('production.createdBy', { name: c.createdByName || '—', date: (c.createdAt | date:'dd-MM-yyyy HH:mm') }) }}
-        @if (c.decidedAt) { · {{ t('hr.leaves.decidedByOn', { status: t('hr.leaveStatus.' + c.statusId), name: c.decidedByName || '—', date: (c.decidedAt | date:'dd-MM-yyyy HH:mm') }) }} }
-        @if (c.decisionNote) { · <span class="italic">{{ c.decisionNote }}</span> }
-    </p>
+    <!-- What stops or limits the request -->
+    @if (isApproved()) {
+    <p class="text-sm text-emerald-800 bg-emerald-50 border border-emerald-200 rounded-xl px-4 py-2.5"><i class="fa-solid fa-lock me-2"></i>{{ t('hr.leaves.approvedLocked') }}</p>
     }
+    @if (inPaidMonth()) {
+    <p class="text-sm text-red-700 bg-red-50 border border-red-200 rounded-xl px-4 py-2.5"><i class="fa-solid fa-lock me-2"></i>{{ t('hr.leaves.pay.paidMonth', { date: (pay()!.paidTo | date:'dd-MM-yyyy') }) }}</p>
+    }
+    @if (overBalance()) {
+    <p class="text-sm text-red-700 bg-red-50 border border-red-200 rounded-xl px-4 py-2.5"><i class="fa-solid fa-triangle-exclamation me-2"></i>{{ t('hr.leaves.paidOverBalance', { paid: paidDays(), whole: wholeBalance(), balance: (balance()!.balance | number:'1.0-2') }) }}</p>
+    }
+
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-2 items-start">
+
+        <!-- The request -->
+        <div class="lg:col-span-2 bg-white rounded-xl shadow-sm border border-gray-200 divide-y divide-gray-100 text-sm">
+
+            <!-- Employee and leave type -->
+            <section class="p-4 space-y-3">
+                <h2 class="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-gray-500"><i class="fa-solid fa-user text-blue-500"></i>{{ t('hr.employee') }} · {{ t('hr.leaveType') }}</h2>
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+                    <div class="md:col-span-2">
+                        <label class="block text-xs font-semibold text-gray-600 mb-1">{{ t('hr.employee') }} <span class="text-red-500">*</span></label>
+                        <app-search-select class="block w-full" [selected]="form().employeeId" (picked)="patch({ employeeId: $event })" [disabled]="!isPending()"
+                            [options]="activeEmployees() | searchOptions:'employeeId':'name':'employeeCode'" [noneLabel]="t('common.select')" [placeholder]="t('common.select')" [noResultsText]="t('common.noResults')" />
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-gray-600 mb-1">{{ t('hr.leaveType') }} <span class="text-red-500">*</span></label>
+                        <select class="w-full border rounded-lg px-2 py-2 bg-white" [disabled]="!isPending()" (change)="patch({ leaveTypeId: +$any($event.target).value || null })">
+                            <option value="" [selected]="!form().leaveTypeId">{{ t('common.select') }}</option>
+                            @for (lt of formTypes(); track lt.id) { <option [value]="lt.id" [selected]="lt.id === form().leaveTypeId">{{ lt.name }}</option> }
+                        </select>
+                    </div>
+                </div>
+                @if (formType() && formType()!.payPercent < 100) {
+                <p class="text-xs text-amber-700"><i class="fa-solid fa-circle-info me-1"></i>{{ t('hr.leaves.unpaidHint', { p: formType()!.payPercent }) }}</p>
+                }
+            </section>
+
+            <!-- The period -->
+            <section class="p-4 space-y-3">
+                <h2 class="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-gray-500"><i class="fa-regular fa-calendar text-blue-500"></i>{{ t('hr.leaves.from') }} – {{ t('hr.leaves.to') }}</h2>
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <div>
+                        <label class="block text-xs font-semibold text-gray-600 mb-1">{{ t('hr.leaves.from') }}</label>
+                        <app-date-input class="block w-full" inputClass="border rounded-lg !px-3 py-2" [disabled]="!isPending()" [value]="form().fromDate" (valueChange)="patch({ fromDate: $event })" />
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-gray-600 mb-1">{{ t('hr.leaves.days') }}</label>
+                        <input type="number" min="1" step="1" class="w-full border rounded-lg !px-3 py-2 text-end font-mono" [disabled]="!isPending()"
+                            [value]="form().days ?? calendarDays()" (change)="patch({ days: +$any($event.target).value || null })">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-gray-600 mb-1">{{ t('hr.leaves.to') }}</label>
+                        <app-date-input class="block w-full" inputClass="border rounded-lg !px-3 py-2" [disabled]="!isPending()" [value]="form().toDate" (valueChange)="patch({ toDate: $event })" />
+                    </div>
+                </div>
+                <p class="text-xs text-gray-500">{{ t('hr.leaves.daysHint', { n: calendarDays() }) }}</p>
+            </section>
+
+            <!-- Paid and unpaid days -->
+            <section class="p-4 space-y-3">
+                <h2 class="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-gray-500"><i class="fa-solid fa-scale-balanced text-blue-500"></i>{{ t('hr.leaves.paidDays') }} · {{ t('hr.leaves.unpaidDays') }}</h2>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div [title]="t('hr.leaves.paidDaysHint')">
+                        <label class="block text-xs font-semibold text-gray-600 mb-1"><span class="inline-block h-2 w-2 rounded-full bg-emerald-500 me-1"></span>{{ t('hr.leaves.paidDays') }}</label>
+                        <input type="number" min="0" step="1" [max]="requestedDays()" class="w-full border rounded-lg !px-3 py-2 text-end font-mono" [disabled]="!isPending()"
+                            [class.!border-red-500]="overBalance()" [value]="paidDays()" (change)="setPaid(+$any($event.target).value)">
+                    </div>
+                    <div [title]="t('hr.leaves.unpaidDaysHint')">
+                        <label class="block text-xs font-semibold text-gray-600 mb-1"><span class="inline-block h-2 w-2 rounded-full bg-amber-500 me-1"></span>{{ t('hr.leaves.unpaidDays') }}</label>
+                        <input type="number" min="0" step="1" [max]="requestedDays()" class="w-full border rounded-lg !px-3 py-2 text-end font-mono" [disabled]="!isPending()"
+                            placeholder="0" [value]="form().unpaidDays ?? ''" (change)="setUnpaid(+$any($event.target).value)">
+                    </div>
+                </div>
+                <!-- the split of the days -->
+                <div>
+                    <div class="flex h-2.5 w-full overflow-hidden rounded-full bg-gray-100">
+                        <div class="bg-emerald-500 transition-all" [style.width.%]="paidShare()"></div>
+                        <div class="bg-amber-400 transition-all" [style.width.%]="100 - paidShare()" [class.hidden]="unpaidDays() === 0"></div>
+                    </div>
+                    <div class="mt-1 flex justify-between text-xs text-gray-500">
+                        <span>{{ t('hr.leaves.paidDays') }}: <b class="font-mono text-gray-700">{{ paidDays() | number:'1.0-2' }}</b></span>
+                        <span>{{ t('hr.leaves.unpaidDays') }}: <b class="font-mono text-gray-700">{{ unpaidDays() | number:'1.0-2' }}</b></span>
+                    </div>
+                </div>
+                <p class="text-xs text-gray-500">{{ t('hr.leaves.unpaidDaysHint') }}</p>
+            </section>
+
+            <!-- The reason -->
+            <section class="p-4 space-y-2">
+                <label class="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-gray-500"><i class="fa-regular fa-comment text-blue-500"></i>{{ t('hr.leaves.reason') }}</label>
+                <textarea rows="3" maxlength="500" class="w-full border !rounded-lg !px-3 !py-2 !h-auto min-h-20 resize-y" [disabled]="!isPending()" [value]="form().reason" (input)="patch({ reason: $any($event.target).value })"></textarea>
+            </section>
+        </div>
+
+        <!-- Beside it: the balance, the pay and the history -->
+        <div class="space-y-2">
+
+            <!-- The employee's balance of the leave type -->
+            <div class="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden text-sm">
+                <div class="px-4 py-3 border-b border-gray-100 bg-gray-50">
+                    <h2 class="flex items-center gap-2 font-bold text-gray-700 uppercase text-xs tracking-wider"><i class="fa-solid fa-chart-pie text-blue-500"></i>{{ t('hr.leaves.balanceTitle') }}</h2>
+                </div>
+                <div class="p-4 space-y-3">
+                    @if (balance(); as b) {
+                    <div class="flex items-end justify-between gap-2">
+                        <div>
+                            <div class="text-xs text-gray-500">{{ t('hr.leaves.balanceNow') }}</div>
+                            <div class="font-mono text-3xl font-bold" [class.text-gray-800]="b.balance > 0" [class.text-red-600]="b.balance <= 0" dir="ltr">{{ b.balance | number:'1.0-2' }}</div>
+                        </div>
+                        <div class="text-end">
+                            <div class="text-xs text-gray-500">{{ t('hr.leaves.thisRequestPaid') }}</div>
+                            <div class="font-mono text-xl font-semibold" [class.text-emerald-700]="!overBalance()" [class.text-red-600]="overBalance()" dir="ltr">{{ paidDays() | number:'1.0-2' }}</div>
+                        </div>
+                    </div>
+                    @if (usage(); as u) {
+                    <div class="flex h-2 w-full overflow-hidden rounded-full bg-gray-100">
+                        <div class="bg-blue-600" [style.width.%]="u.taken"></div>
+                        <div class="bg-amber-400" [style.width.%]="u.pending"></div>
+                    </div>
+                    }
+                    <dl class="divide-y divide-gray-100">
+                        <div class="flex justify-between py-1.5"><dt class="text-gray-600">{{ t('hr.leaves.entitled') }}</dt><dd class="font-mono">{{ b.entitled | number:'1.0-2' }}</dd></div>
+                        <div class="flex justify-between py-1.5"><dt class="text-gray-600"><span class="inline-block h-2 w-2 rounded-full bg-blue-600 me-1"></span>{{ t('hr.leaves.taken') }}</dt><dd class="font-mono">{{ b.taken | number:'1.0-2' }}</dd></div>
+                        <div class="flex justify-between py-1.5"><dt class="text-gray-600"><span class="inline-block h-2 w-2 rounded-full bg-amber-400 me-1"></span>{{ t('hr.leaves.pendingDays') }}</dt><dd class="font-mono">{{ pendingShown() | number:'1.0-2' }}</dd></div>
+                    </dl>
+                    @if (isPending() && !overBalance() && b.balance > (wholeBalance() ?? 0)) { <p class="text-xs text-gray-500">{{ t('hr.leaves.fractionKept', { whole: wholeBalance(), balance: (b.balance | number:'1.0-2') }) }}</p> }
+                    } @else if (formType()?.accrual === 'NONE') {
+                    <p class="text-gray-500">{{ t('hr.leaves.noBalanceKept') }}</p>
+                    } @else {
+                    <p class="text-gray-400">{{ t('hr.leaves.chooseEmployeeType') }}</p>
+                    }
+                </div>
+            </div>
+
+            <!-- What the employee receives -->
+            @if (pay(); as p) {
+            <div class="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden text-sm">
+                <div class="px-4 py-3 border-b border-gray-100 bg-gray-50">
+                    <h2 class="flex items-center gap-2 font-bold text-gray-700 uppercase text-xs tracking-wider"><i class="fa-solid fa-money-bill-wave text-blue-500"></i>{{ t('hr.leaves.pay.title') }}</h2>
+                    <p class="mt-0.5 text-xs text-gray-500">{{ t('hr.leaves.pay.wage', { monthly: (p.monthlyWage | number:'1.3-3'), daily: (p.dailyWage | number:'1.3-3') }) }}</p>
+                </div>
+                <div class="p-4 space-y-3">
+                    <div class="flex justify-between gap-3">
+                        <span class="text-gray-600">{{ t('hr.leaves.pay.leaveAmount', { days: p.paidDays, daily: (p.dailyWage | number:'1.3-3'), p: p.payPercent }) }}</span>
+                        <span class="font-mono shrink-0">{{ p.leaveAmount | number:'1.3-3' }}</span>
+                    </div>
+                    <div class="flex justify-between gap-3">
+                        <span class="text-gray-600">
+                            @if (p.workedDays > 0) { {{ t('hr.leaves.pay.worked', { days: p.workedDays, from: (p.workFrom | date:'dd-MM-yyyy'), to: (p.workTo | date:'dd-MM-yyyy') }) }}
+                                <span class="block text-xs text-gray-400">{{ t('hr.leaves.pay.workedHint', { days: p.workedDays, month: p.monthDays }) }}</span> }
+                            @else { {{ t('hr.leaves.pay.noWorked') }} }
+                            @if (p.paidTo) { <span class="block text-xs text-gray-400">{{ t('hr.leaves.pay.paidTo', { date: (p.paidTo | date:'dd-MM-yyyy') }) }}</span> }
+                        </span>
+                        <span class="font-mono shrink-0">{{ p.workedAmount | number:'1.3-3' }}</span>
+                    </div>
+                    <div class="flex items-center justify-between rounded-lg bg-emerald-50 border border-emerald-200 px-3 py-2">
+                        <span class="font-semibold text-emerald-900">{{ t('hr.leaves.pay.total') }}</span>
+                        <span class="font-mono text-lg font-bold text-emerald-800">{{ p.totalAmount | number:'1.3-3' }}</span>
+                    </div>
+                    <p class="text-xs text-gray-400">{{ t('hr.leaves.pay.hint') }}</p>
+                </div>
+            </div>
+            }
+
+            <!-- The history -->
+            @if (current(); as c) {
+            <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-4 text-xs text-gray-600 space-y-2">
+                <div class="flex gap-2"><i class="fa-regular fa-clock mt-0.5 text-gray-400"></i>
+                    <span>{{ t('production.createdBy', { name: c.createdByName || '—', date: (c.createdAt | date:'dd-MM-yyyy HH:mm') }) }}</span></div>
+                @if (c.decidedAt) {
+                <div class="flex gap-2"><i class="fa-solid fa-user-check mt-0.5 text-gray-400"></i>
+                    <span>{{ t('hr.leaves.decidedByOn', { status: t('hr.leaveStatus.' + c.statusId), name: c.decidedByName || '—', date: (c.decidedAt | date:'dd-MM-yyyy HH:mm') }) }}
+                        @if (c.decisionNote) { <span class="block italic text-gray-500">{{ c.decisionNote }}</span> }</span></div>
+                }
+            </div>
+            }
+        </div>
+    </div>
 </div>
 
 <!-- Reject: the note -->

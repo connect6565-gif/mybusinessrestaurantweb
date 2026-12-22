@@ -1,0 +1,94 @@
+<ng-container *transloco="let t">
+<div class="min-h-screen bg-gray-50 p-2 space-y-2">
+    <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-3">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+            <div>
+                <h1 class="text-2xl font-bold text-gray-800">{{ t('hrOt.title') }}
+                    @if (draftCount() > 0) { <span class="ms-2 align-middle text-xs font-semibold text-amber-800 bg-amber-100 rounded px-2 py-0.5">{{ t('hrTx.draftCount', { n: draftCount() }) }}</span> }
+                </h1>
+                <p class="text-xs text-gray-500 max-w-3xl">{{ t('hrOt.subtitle') }}</p>
+                @if (settings()?.overtimeSource === 'ATTENDANCE') {
+                <p class="mt-1 text-xs font-semibold text-amber-800 bg-amber-50 border border-amber-200 rounded px-2 py-1 inline-block">
+                    <i class="fa-solid fa-triangle-exclamation me-1"></i>{{ t('hrTx.overtime.sourceAttendance') }} <a routerLink="/hr/settings" class="underline">{{ t('nav.hrSettings') }}</a></p>
+                }
+            </div>
+            <div class="flex items-center">
+                <a routerLink="/hr/overtime/new" class="toolbar-btn" [title]="t('hrOt.new')"><i class="fas fa-plus"></i></a>
+                <app-toolbar-back />
+            </div>
+        </div>
+    </div>
+
+    <div class="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
+        <form class="p-3 border-b flex flex-wrap items-end gap-2 text-sm" (submit)="$event.preventDefault(); search()">
+            <label class="flex flex-col gap-1"><span class="text-gray-600">{{ t('common.dateFrom') }}</span>
+                <app-date-input inputClass="border rounded-lg !px-2 py-1.5" [value]="dateFrom()" (valueChange)="dateFrom.set($event)" /></label>
+            <label class="flex flex-col gap-1"><span class="text-gray-600">{{ t('common.dateTo') }}</span>
+                <app-date-input inputClass="border rounded-lg !px-2 py-1.5" [value]="dateTo()" (valueChange)="dateTo.set($event)" /></label>
+            <label class="flex flex-col gap-1"><span class="text-gray-600">{{ t('hr.employee') }}</span>
+                <app-search-select class="block min-w-56" [selected]="employeeId()" (picked)="employeeId.set($event)"
+                    [options]="employees() | searchOptions:'employeeId':'name':'employeeCode'" [noneLabel]="t('common.all')" [placeholder]="t('common.all')" [noResultsText]="t('common.noResults')" /></label>
+            <label class="flex flex-col gap-1"><span class="text-gray-600">{{ t('common.status') }}</span>
+                <select class="border rounded-lg px-2 py-1.5" (change)="statusId.set(+$any($event.target).value || null)">
+                    <option value="">{{ t('common.all') }}</option>
+                    @for (s of [1, 2, 3, 5, 4]; track s) { <option [value]="s">{{ t('hrTx.filter.overtime.' + s) }}</option> }
+                </select></label>
+            <button type="submit" class="bg-blue-600 text-white px-4 py-1.5 rounded-lg font-semibold hover:bg-blue-700"><i class="fa-solid fa-magnifying-glass me-1"></i>{{ t('common.search') }}</button>
+        </form>
+        <div class="overflow-x-auto">
+            <table class="w-full text-sm text-start">
+                <thead class="text-xs font-semibold text-gray-600 uppercase bg-gray-50">
+                    <tr class="border-b">
+                        <th class="px-3 py-2">{{ t('hrTx.code') }}</th>
+                        <th class="px-3 py-2">{{ t('common.date') }}</th>
+                        <th class="px-3 py-2 text-end">{{ t('hrOt.employees') }}</th>
+                        <th class="px-3 py-2 text-end">{{ t('hrOt.kinds.working') }}</th>
+                        <th class="px-3 py-2 text-end">{{ t('hrOt.kinds.rest') }}</th>
+                        <th class="px-3 py-2 text-end">{{ t('hrOt.kinds.holiday') }}</th>
+                        <th class="px-3 py-2 text-end">{{ t('hrOt.totalTime') }}</th>
+                        <th class="px-3 py-2 text-end" [title]="t('hrTx.overtime.amountHint')">{{ t('hrTx.amount') }} <i class="fa-regular fa-circle-question text-gray-400"></i></th>
+                        <th class="px-3 py-2">{{ t('hrTx.notes') }}</th>
+                        <th class="px-3 py-2">{{ t('common.status') }}</th>
+                        <th class="px-3 py-2 text-center w-32">{{ t('common.actions') }}</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @for (x of rows(); track x.id) {
+                    <tr class="border-b border-gray-100 hover:bg-gray-50">
+                        <td class="px-3 py-2 font-mono" dir="ltr"><a [routerLink]="['/hr/overtime', x.id]" class="hover:underline hover:text-green-700">{{ x.code }}</a></td>
+                        <td class="px-3 py-2 whitespace-nowrap">{{ x.overtimeDate | date:'dd-MM-yyyy' }}</td>
+                        <td class="px-3 py-2 text-end font-mono">{{ x.lineCount }}</td>
+                        <td class="px-3 py-2 text-end font-mono" dir="ltr">{{ hhmm(x.minutesWorking) }}</td>
+                        <td class="px-3 py-2 text-end font-mono" dir="ltr">{{ hhmm(x.minutesRest) }}</td>
+                        <td class="px-3 py-2 text-end font-mono" dir="ltr">{{ hhmm(x.minutesHoliday) }}</td>
+                        <td class="px-3 py-2 text-end font-mono font-semibold" dir="ltr">{{ hhmm(x.minutesWorking + x.minutesRest + x.minutesHoliday) }}</td>
+                        <td class="px-3 py-2 text-end font-mono">{{ x.amount | number:'1.3-3' }}</td>
+                        <td class="px-3 py-2 text-gray-600 max-w-64 truncate" [title]="x.notes || ''">{{ x.notes || '' }}</td>
+                        <td class="px-3 py-2"><span class="text-xs font-semibold rounded px-2 py-0.5" [class]="statusClass(x.statusId)">{{ t(statusLabel(x)) }}</span></td>
+                        <td class="px-3 py-2">
+                            <div class="flex items-center justify-center gap-3 whitespace-nowrap">
+                                <a [routerLink]="['/hr/overtime', x.id]" class="text-blue-700 hover:text-blue-900" [title]="x.statusId === 1 ? t('common.edit') : t('common.view')">
+                                    <i class="fa" [class.fa-edit]="x.statusId === 1" [class.fa-eye]="x.statusId !== 1"></i></a>
+                                @if (x.statusId === 1) {
+                                <button type="button" (click)="act(x, 'approve')" [disabled]="busyId() !== null" class="text-gray-500 hover:text-green-700" [title]="t('common.approve')"><i class="fas fa-check-circle"></i></button>
+                                }
+                                @if (x.statusId === 2 && x.paidLines === 0) {
+                                <button type="button" (click)="act(x, 'unapprove')" [disabled]="busyId() !== null" class="text-gray-500 hover:text-amber-700" [title]="t('hrTx.unapprove')"><i class="fas fa-undo"></i></button>
+                                }
+                                @if (x.statusId !== 3 && x.paidLines === 0) {
+                                <button type="button" (click)="act(x, 'cancel')" [disabled]="busyId() !== null" class="text-gray-500 hover:text-red-600" [title]="t('common.cancel')"><i class="fas fa-ban"></i></button>
+                                }
+                                @if (busyId() === x.id) { <i class="fa-solid fa-spinner fa-spin text-gray-400"></i> }
+                            </div>
+                        </td>
+                    </tr>
+                    } @empty {
+                    <tr><td colspan="11" class="px-3 py-6 text-center text-gray-400">{{ loading() ? t('common.loading') : t('common.noResults') }}</td></tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+        <app-pager [total]="list().length" [(page)]="page" [(pageSize)]="pageSize" />
+    </div>
+</div>
+</ng-container>

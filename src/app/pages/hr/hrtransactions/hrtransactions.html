@@ -1,0 +1,258 @@
+<ng-container *transloco="let t">
+<div class="min-h-screen bg-gray-50 p-2 space-y-2">
+
+    <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-3">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+            <div>
+                <h1 class="text-2xl font-bold text-gray-800">{{ t('hrTx.' + kind + '.title') }}
+                    @if (draftCount() > 0) { <span class="ms-2 align-middle text-xs font-semibold text-amber-800 bg-amber-100 rounded px-2 py-0.5">{{ t('hrTx.draftCount', { n: draftCount() }) }}</span> }
+                </h1>
+                <p class="text-xs text-gray-500 max-w-3xl">{{ t('hrTx.' + kind + '.subtitle') }}</p>
+            </div>
+            <div class="flex items-center">
+                <button type="button" (click)="openNew()" class="toolbar-btn" [title]="t('hrTx.new')"><i class="fas fa-plus"></i></button>
+                <app-toolbar-back />
+            </div>
+        </div>
+    </div>
+
+    <div class="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
+        <form class="p-3 border-b flex flex-wrap items-end gap-2 text-sm" (submit)="$event.preventDefault(); search()">
+            <label class="flex flex-col gap-1"><span class="text-gray-600">{{ t('common.dateFrom') }}</span>
+                <app-date-input inputClass="border rounded-lg !px-2 py-1.5" [value]="dateFrom()" (valueChange)="dateFrom.set($event)" /></label>
+            <label class="flex flex-col gap-1"><span class="text-gray-600">{{ t('common.dateTo') }}</span>
+                <app-date-input inputClass="border rounded-lg !px-2 py-1.5" [value]="dateTo()" (valueChange)="dateTo.set($event)" /></label>
+            <label class="flex flex-col gap-1"><span class="text-gray-600">{{ t('hr.employee') }}</span>
+                <app-search-select class="block min-w-56" [selected]="employeeId()" (picked)="employeeId.set($event)"
+                    [options]="employees() | searchOptions:'employeeId':'name':'employeeCode'" [noneLabel]="t('common.all')" [placeholder]="t('common.all')" [noResultsText]="t('common.noResults')" /></label>
+            <label class="flex flex-col gap-1"><span class="text-gray-600">{{ t('common.status') }}</span>
+                <select class="border rounded-lg px-2 py-1.5" (change)="statusId.set(+$any($event.target).value || null)">
+                    <option value="">{{ t('common.all') }}</option>
+                    @for (s of [1, 2, 3, 5, 4]; track s) { <option [value]="s">{{ t('hrTx.filter.' + kind + '.' + s) }}</option> }
+                </select></label>
+            <button type="submit" class="bg-blue-600 text-white px-4 py-1.5 rounded-lg font-semibold hover:bg-blue-700">
+                <i class="fa-solid fa-magnifying-glass me-1"></i>{{ t('common.search') }}</button>
+        </form>
+
+        <div class="overflow-x-auto">
+            <table class="w-full text-sm text-start">
+                <thead class="text-xs font-semibold text-gray-600 uppercase bg-gray-50">
+                    <tr class="border-b">
+                        <th class="px-3 py-2">{{ t('hrTx.code') }}</th>
+                        <th class="px-3 py-2">{{ t('hr.employee') }}</th>
+                        <th class="px-3 py-2">{{ t('hrTx.' + kind + '.date') }}</th>
+                        @switch (kind) {
+                        @case ('adjustments') {
+                        <th class="px-3 py-2">{{ t('hrTx.payItem') }}</th>
+                        <th class="px-3 py-2 text-end">{{ t('hrTx.amount') }}</th>
+                        <th class="px-3 py-2">{{ t('hrTx.payroll') }}</th>
+                        }
+                        @case ('loans') {
+                        <th class="px-3 py-2 text-end">{{ t('hrTx.amount') }}</th>
+                        <th class="px-3 py-2 text-end">{{ t('hrTx.installment') }}</th>
+                        <th class="px-3 py-2">{{ t('hrTx.startDate') }}</th>
+                        <th class="px-3 py-2 text-end">{{ t('hrTx.recovered') }}</th>
+                        <th class="px-3 py-2 text-end">{{ t('hrTx.balance') }}</th>
+                        @if (hasAccounting()) { <th class="px-3 py-2">{{ t('hrTx.voucher') }}</th> }
+                        }
+                        @case ('salarychanges') {
+                        <th class="px-3 py-2 text-end">{{ t('hrTx.oldSalary') }}</th>
+                        <th class="px-3 py-2 text-end">{{ t('hrTx.newSalary') }}</th>
+                        <th class="px-3 py-2 text-end">{{ t('hrTx.change') }}</th>
+                        }
+                        }
+                        <th class="px-3 py-2">{{ t('hrTx.notes') }}</th>
+                        <th class="px-3 py-2">{{ t('common.status') }}</th>
+                        <th class="px-3 py-2 text-center w-32">{{ t('common.actions') }}</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @for (x of rows(); track x.id) {
+                    <tr class="border-b border-gray-100 hover:bg-gray-50">
+                        <td class="px-3 py-2 font-mono text-xs">{{ x.code }}</td>
+                        <td class="px-3 py-2"><span class="font-mono text-xs text-gray-500">{{ x.employeeCode }}</span> {{ x.employeeName }}</td>
+                        <td class="px-3 py-2 whitespace-nowrap">{{ x.txDate | date:'dd-MM-yyyy' }}</td>
+                        @switch (kind) {
+                        @case ('adjustments') {
+                        <td class="px-3 py-2"><span class="text-xs font-semibold rounded px-1.5 py-0.5 me-1" [class]="x.kind === 'D' ? 'bg-red-50 text-red-700' : 'bg-emerald-50 text-emerald-700'">{{ t(x.kind === 'D' ? 'hrTx.deduction' : 'hrTx.addition') }}</span>{{ x.itemName }}</td>
+                        <td class="px-3 py-2 text-end font-mono" [class.text-red-700]="x.kind === 'D'">{{ x.kind === 'D' ? '-' : '' }}{{ x.amount | number:'1.3-3' }}</td>
+                        <td class="px-3 py-2 font-mono text-xs">@if (x.payrollRunId) { <a [routerLink]="['/hr/payroll', x.payrollRunId]" class="text-blue-700 hover:underline">{{ x.payrollCode }}</a> }</td>
+                        }
+                        @case ('loans') {
+                        <td class="px-3 py-2 text-end font-mono">{{ x.amount | number:'1.3-3' }}</td>
+                        <td class="px-3 py-2 text-end font-mono">{{ x.installment | number:'1.3-3' }}</td>
+                        <td class="px-3 py-2 whitespace-nowrap">{{ x.startDate | date:'dd-MM-yyyy' }}</td>
+                        <td class="px-3 py-2 text-end font-mono">{{ x.recovered | number:'1.3-3' }}</td>
+                        <td class="px-3 py-2 text-end font-mono font-semibold">{{ x.balance | number:'1.3-3' }}</td>
+                        @if (hasAccounting()) { <td class="px-3 py-2 text-xs">@if (x.voucherCode) { <span class="font-mono">{{ x.voucherCode }}</span> } @else if (x.statusId === 2) { <span class="text-amber-700">{{ t('hr.payroll.notPosted') }}</span> }</td> }
+                        }
+                        @case ('salarychanges') {
+                        <td class="px-3 py-2 text-end font-mono">{{ x.oldSalary | number:'1.3-3' }}</td>
+                        <td class="px-3 py-2 text-end font-mono font-semibold">{{ x.newSalary | number:'1.3-3' }}</td>
+                        <td class="px-3 py-2 text-end font-mono" [class.text-emerald-700]="(x.newSalary ?? 0) > (x.oldSalary ?? 0)" [class.text-red-700]="(x.newSalary ?? 0) < (x.oldSalary ?? 0)">
+                            {{ (x.newSalary ?? 0) - (x.oldSalary ?? 0) > 0 ? '+' : '' }}{{ (x.newSalary ?? 0) - (x.oldSalary ?? 0) | number:'1.3-3' }}</td>
+                        }
+                        }
+                        <td class="px-3 py-2 text-gray-600">{{ x.notes || '' }}</td>
+                        <td class="px-3 py-2 whitespace-nowrap"><span class="text-xs font-semibold rounded px-2 py-0.5" [class]="statusClass(x)">{{ t(statusLabel(x)) }}</span></td>
+                        <td class="px-3 py-2">
+                            <div class="flex items-center justify-center gap-3 whitespace-nowrap">
+                                <button type="button" (click)="open(x)" [disabled]="busyId() !== null" class="text-blue-700 hover:text-blue-900" [title]="t(x.statusId === 1 ? 'common.edit' : 'hrTx.open')"><i class="fa" [class.fa-edit]="x.statusId === 1" [class.fa-eye]="x.statusId !== 1"></i></button>
+                                @if (x.statusId === 1) {
+                                <button type="button" (click)="act(x, 'approve')" [disabled]="busyId() !== null" class="text-gray-500 hover:text-green-700" [title]="t('common.approve')"><i class="fas fa-check-circle"></i></button>
+                                <button type="button" (click)="act(x, 'cancel')" [disabled]="busyId() !== null" class="text-gray-500 hover:text-red-600" [title]="t('common.cancel')"><i class="fas fa-ban"></i></button>
+                                }
+                                @if (x.statusId === 2 && !locked(x)) {
+                                <button type="button" (click)="act(x, 'unapprove')" [disabled]="busyId() !== null" class="text-gray-500 hover:text-amber-700" [title]="t('hrTx.unapprove')"><i class="fa-solid fa-rotate-left"></i></button>
+                                }
+                                @if (busyId() === x.id) { <i class="fa-solid fa-spinner fa-spin text-gray-400"></i> }
+                            </div>
+                        </td>
+                    </tr>
+                    } @empty {
+                    <tr><td colspan="12" class="px-3 py-6 text-center text-gray-400">{{ loading() ? t('common.loading') : t('common.noResults') }}</td></tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+        <app-pager [total]="list().length" [(page)]="page" [(pageSize)]="pageSize" />
+    </div>
+</div>
+
+<!-- The form: a new row or a draft -->
+@if (form(); as f) {
+<div class="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4" (click)="close()">
+    <div class="bg-white rounded-xl shadow-xl w-full max-w-lg p-4 space-y-3 text-sm max-h-[95vh] overflow-y-auto" (click)="$event.stopPropagation()">
+        <h2 class="text-lg font-bold text-gray-800">{{ t('hrTx.' + kind + '.one') }} @if (f.id) { <span class="font-mono text-sm text-gray-500">· {{ f.code }}</span> }</h2>
+
+        <label class="flex flex-col gap-1"><span class="font-semibold text-gray-700">{{ t('hr.employee') }} <span class="text-red-500">*</span></span>
+            <app-search-select class="block" [class.ring-2]="invalid('employeeId')" [class.ring-red-400]="invalid('employeeId')" [class.rounded-lg]="invalid('employeeId')"
+                [selected]="f.employeeId" (picked)="patch({ employeeId: $event })"
+                [options]="employees() | searchOptions:'employeeId':'name':'employeeCode'" [placeholder]="t('hrTx.chooseEmployee')" [noResultsText]="t('common.noResults')" /></label>
+
+        <label class="flex flex-col gap-1"><span class="font-semibold text-gray-700">{{ t('hrTx.' + kind + '.date') }} <span class="text-red-500">*</span></span>
+            <app-date-input [inputClass]="'border rounded-lg !px-3 py-2 w-full' + (invalid('txDate') ? ' !border-red-500' : '')" [value]="f.txDate" (valueChange)="patch({ txDate: $event })" />
+            @if (kind === 'salarychanges') { <span class="text-xs text-gray-500">{{ t('hrTx.salarychanges.dateHint') }}</span> }</label>
+
+        @switch (kind) {
+        @case ('adjustments') {
+        <label class="flex flex-col gap-1"><span class="font-semibold text-gray-700">{{ t('hrTx.payItem') }} <span class="text-red-500">*</span></span>
+            <select class="border rounded-lg px-3 py-2" [class.!border-red-500]="invalid('payItemId')" (change)="patch({ payItemId: +$any($event.target).value || null })">
+                <option value="">{{ t('hrTx.choosePayItem') }}</option>
+                <optgroup [label]="t('hrTx.additions')">
+                    @for (p of adjustItems(); track p.id) { @if (p.kind === 'A') { <option [value]="p.id" [selected]="p.id === f.payItemId">{{ p.name }}</option> } }
+                </optgroup>
+                <optgroup [label]="t('hrTx.deductions')">
+                    @for (p of adjustItems(); track p.id) { @if (p.kind === 'D') { <option [value]="p.id" [selected]="p.id === f.payItemId">{{ p.name }}</option> } }
+                </optgroup>
+            </select>
+            <span class="text-xs text-gray-500">{{ t('hrTx.adjustments.itemHint') }}</span></label>
+        <label class="flex flex-col gap-1"><span class="font-semibold text-gray-700">{{ t('hrTx.amount') }} <span class="text-red-500">*</span></span>
+            <input type="number" min="0" step="0.001" class="border rounded-lg !px-3 py-2" [class.!border-red-500]="invalid('amount')"
+                [value]="f.amount ?? ''" (input)="patch({ amount: num($any($event.target).value) })"></label>
+        }
+        @case ('loans') {
+        <div class="grid grid-cols-2 gap-3">
+            <label class="flex flex-col gap-1"><span class="font-semibold text-gray-700">{{ t('hrTx.amount') }} <span class="text-red-500">*</span></span>
+                <input type="number" min="0" step="0.001" class="border rounded-lg !px-3 py-2" [class.!border-red-500]="invalid('amount')"
+                    [value]="f.amount ?? ''" (input)="patch({ amount: num($any($event.target).value) })"></label>
+            <label class="flex flex-col gap-1"><span class="font-semibold text-gray-700">{{ t('hrTx.installment') }} <span class="text-red-500">*</span></span>
+                <input type="number" min="0" step="0.001" class="border rounded-lg !px-3 py-2" [class.!border-red-500]="invalid('installment')"
+                    [value]="f.installment ?? ''" (input)="patch({ installment: num($any($event.target).value) })"></label>
+        </div>
+        @if (f.amount && f.installment && f.installment > 0) {
+        <p class="text-xs text-gray-500">{{ t('hrTx.loans.months', { n: (f.amount / f.installment) | number:'1.0-0':'en' }) }}</p>
+        }
+        <label class="flex flex-col gap-1"><span class="font-semibold text-gray-700">{{ t('hrTx.startDate') }} <span class="text-red-500">*</span></span>
+            <app-date-input [inputClass]="'border rounded-lg !px-3 py-2 w-full' + (invalid('startDate') ? ' !border-red-500' : '')" [value]="f.startDate" (valueChange)="patch({ startDate: $event })" />
+            <span class="text-xs text-gray-500">{{ t('hrTx.loans.startHint') }}</span></label>
+        @if (hasAccounting()) {
+        <label class="flex flex-col gap-1"><span class="font-semibold text-gray-700">{{ t('hrTx.paidFrom') }}</span>
+            <app-search-select class="block"
+                [selected]="f.paidFromAccountId" (picked)="patch({ paidFromAccountId: $event })"
+                [options]="accounts() | searchOptions:'accountId':'accountName':'accountCode'" [placeholder]="t('hrTx.choosePaidFrom')" [noResultsText]="t('common.noResults')" />
+            <span class="text-xs text-gray-500">{{ t('hrTx.loans.paidFromHint') }}</span></label>
+        }
+        }
+        @case ('salarychanges') {
+        <label class="flex flex-col gap-1"><span class="font-semibold text-gray-700">{{ t('hrTx.newSalary') }} <span class="text-red-500">*</span></span>
+            <input type="number" min="0" step="0.001" class="border rounded-lg !px-3 py-2" [class.!border-red-500]="invalid('newSalary')"
+                [value]="f.newSalary ?? ''" (input)="patch({ newSalary: num($any($event.target).value) })">
+            <span class="text-xs text-gray-500">{{ t('hrTx.salarychanges.salaryHint') }}</span></label>
+        }
+        }
+
+        <label class="flex flex-col gap-1"><span class="font-semibold text-gray-700">{{ t('hrTx.notes') }}</span>
+            <input type="text" maxlength="300" class="border rounded-lg !px-3 py-2" [value]="f.notes" (input)="patch({ notes: $any($event.target).value })"></label>
+
+        <div class="flex justify-end gap-2 pt-1">
+            <button type="button" (click)="close()" class="px-4 py-2 rounded-lg border hover:bg-gray-50">{{ t('common.close') }}</button>
+            <button type="button" (click)="save()" [disabled]="saving()" class="px-4 py-2 rounded-lg bg-blue-600 text-white font-semibold hover:bg-blue-700 disabled:opacity-50">
+                @if (saving()) { <i class="fa-solid fa-spinner fa-spin me-1"></i> }{{ t('common.save') }}</button>
+        </div>
+    </div>
+</div>
+}
+
+<!-- An approved or cancelled row (a loan: with its installments) -->
+@if (viewing(); as v) { @if (!form()) {
+<div class="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4" (click)="close()">
+    <div class="bg-white rounded-xl shadow-xl w-full max-w-lg p-4 space-y-3 text-sm max-h-[95vh] overflow-y-auto" (click)="$event.stopPropagation()">
+        <h2 class="text-lg font-bold text-gray-800">{{ t('hrTx.' + kind + '.one') }} <span class="font-mono text-sm text-gray-500">· {{ v.code }}</span>
+            <span class="ms-2 align-middle text-xs font-semibold rounded px-2 py-0.5" [class]="statusClass(v)">{{ t(statusLabel(v)) }}</span></h2>
+        <dl class="grid grid-cols-2 gap-x-4 gap-y-2">
+            <dt class="text-gray-500">{{ t('hr.employee') }}</dt><dd>{{ v.employeeCode }} {{ v.employeeName }}</dd>
+            <dt class="text-gray-500">{{ t('hrTx.' + kind + '.date') }}</dt><dd>{{ v.txDate | date:'dd-MM-yyyy' }}</dd>
+            @switch (kind) {
+            @case ('adjustments') {
+            <dt class="text-gray-500">{{ t('hrTx.payItem') }}</dt><dd>{{ v.itemName }} ({{ t(v.kind === 'D' ? 'hrTx.deduction' : 'hrTx.addition') }})</dd>
+            <dt class="text-gray-500">{{ t('hrTx.amount') }}</dt><dd class="font-mono">{{ v.amount | number:'1.3-3' }}</dd>
+            <dt class="text-gray-500">{{ t('hrTx.payroll') }}</dt><dd class="font-mono">{{ v.payrollCode || '-' }}</dd>
+            }
+            @case ('loans') {
+            <dt class="text-gray-500">{{ t('hrTx.amount') }}</dt><dd class="font-mono">{{ v.amount | number:'1.3-3' }}</dd>
+            <dt class="text-gray-500">{{ t('hrTx.installment') }}</dt><dd class="font-mono">{{ v.installment | number:'1.3-3' }}</dd>
+            <dt class="text-gray-500">{{ t('hrTx.startDate') }}</dt><dd>{{ v.startDate | date:'dd-MM-yyyy' }}</dd>
+            @if (hasAccounting()) {
+            <dt class="text-gray-500">{{ t('hrTx.paidFrom') }}</dt><dd>{{ v.paidFromAccountName || '-' }}</dd>
+            <dt class="text-gray-500">{{ t('hrTx.voucher') }}</dt><dd class="font-mono">{{ v.voucherCode || '-' }}</dd>
+            }
+            <dt class="text-gray-500">{{ t('hrTx.recovered') }}</dt><dd class="font-mono">{{ v.recovered | number:'1.3-3' }}</dd>
+            <dt class="text-gray-500">{{ t('hrTx.balance') }}</dt><dd class="font-mono font-semibold">{{ v.balance | number:'1.3-3' }}</dd>
+            }
+            @case ('salarychanges') {
+            <dt class="text-gray-500">{{ t('hrTx.oldSalary') }}</dt><dd class="font-mono">{{ v.oldSalary | number:'1.3-3' }}</dd>
+            <dt class="text-gray-500">{{ t('hrTx.newSalary') }}</dt><dd class="font-mono font-semibold">{{ v.newSalary | number:'1.3-3' }}</dd>
+            }
+            }
+            @if (v.notes) { <dt class="text-gray-500">{{ t('hrTx.notes') }}</dt><dd>{{ v.notes }}</dd> }
+        </dl>
+        @if (kind === 'loans') {
+        <div>
+            <h3 class="font-semibold text-gray-700 mb-1">{{ t('hrTx.loans.installments') }}</h3>
+            <table class="w-full text-sm">
+                <thead class="text-xs text-gray-500 bg-gray-50"><tr><th class="px-2 py-1 text-start">{{ t('hrTx.payroll') }}</th><th class="px-2 py-1 text-start">{{ t('hrTx.loans.period') }}</th><th class="px-2 py-1 text-end">{{ t('hrTx.amount') }}</th></tr></thead>
+                <tbody>
+                    @for (i of v.installments ?? []; track i.payrollRunId) {
+                    <tr class="border-b border-gray-100">
+                        <td class="px-2 py-1 font-mono text-xs"><a [routerLink]="['/hr/payroll', i.payrollRunId]" class="text-blue-700 hover:underline">{{ i.payrollCode }}</a></td>
+                        <td class="px-2 py-1 whitespace-nowrap">{{ i.periodFrom | date:'dd-MM-yyyy' }} – {{ i.periodTo | date:'dd-MM-yyyy' }}</td>
+                        <td class="px-2 py-1 text-end font-mono">{{ i.amount | number:'1.3-3' }}</td>
+                    </tr>
+                    } @empty {
+                    <tr><td colspan="3" class="px-2 py-3 text-center text-gray-400">{{ t('hrTx.loans.noInstallments') }}</td></tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+        }
+        <div class="flex justify-end gap-2 pt-1">
+            @if (v.statusId === 2 && !locked(v)) {
+            <button type="button" (click)="act(v, 'unapprove')" [disabled]="busyId() !== null" class="px-4 py-2 rounded-lg border text-amber-700 hover:bg-amber-50"><i class="fa-solid fa-rotate-left me-1"></i>{{ t('hrTx.unapprove') }}</button>
+            }
+            <button type="button" (click)="close()" class="px-4 py-2 rounded-lg border hover:bg-gray-50">{{ t('common.close') }}</button>
+        </div>
+    </div>
+</div>
+} }
+</ng-container>

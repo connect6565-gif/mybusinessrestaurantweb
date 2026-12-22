@@ -7,7 +7,8 @@ export interface ShortcutPage {
   route: string;
   label: string;          // i18n key
   icon: string;           // Font Awesome solid icon
-  permission: string;
+  permission: string | string[];   // a list: any one of them
+  module?: string;        // also needs this module (MenuItem.module)
   group: string;          // i18n key of its menu
 }
 
@@ -25,13 +26,14 @@ const ICONS: Record<string, string> = {
   '/stockalerts': 'fa-bell', '/productledger': 'fa-book', '/seriallookup': 'fa-barcode',
   '/category': 'fa-sitemap', '/brandlist': 'fa-copyright', '/products': 'fa-box', '/productlookups': 'fa-list-ul', '/specialprices': 'fa-tags',
   '/voucher': 'fa-book', '/receiptvoucher': 'fa-file-import', '/paymentvoucher': 'fa-file-export', '/accountingpost': 'fa-paper-plane',
-  '/accounts': 'fa-folder-tree', '/costcenters': 'fa-diagram-project', '/financialperiods': 'fa-calendar-days',
-  '/hr/employees': 'fa-id-badge', '/hr/orgchart': 'fa-sitemap', '/hr/leaves': 'fa-plane-departure', '/hr/payroll': 'fa-money-check-dollar',
+  '/accounts': 'fa-folder-tree', '/accounttypes': 'fa-tags', '/costcenters': 'fa-diagram-project', '/financialperiods': 'fa-calendar-days',
+  '/hr/employees': 'fa-id-badge', '/hr/orgchart': 'fa-sitemap', '/hr/leaves': 'fa-plane-departure', '/hr/payroll': 'fa-money-check-dollar', '/hr/overtime': 'fa-business-time', '/hr/adjustments': 'fa-scale-balanced', '/hr/loans': 'fa-hand-holding-dollar', '/hr/salarychanges': 'fa-arrow-trend-up',
   '/attendance/clock': 'fa-fingerprint', '/attendance/daily': 'fa-calendar-check',
   '/assets': 'fa-building', '/assetdepreciation': 'fa-arrow-trend-down',
   '/reports/inventory': 'fa-chart-column', '/reports/sales': 'fa-chart-line', '/reports/accounting': 'fa-chart-pie',
   '/reports/management': 'fa-chart-area', '/reports/hr': 'fa-chart-bar', '/reports/attendance': 'fa-chart-gantt', '/reports/assets': 'fa-chart-simple',
   '/company': 'fa-building-user', '/locations': 'fa-location-dot', '/posterminals': 'fa-display', '/settings': 'fa-gear', '/users': 'fa-user-shield',
+  '/products/settings': 'fa-scale-balanced', '/purchasing/settings': 'fa-truck-ramp-box', '/inventory/settings': 'fa-bell', '/sales/settings': 'fa-credit-card', '/shop/settings': 'fa-globe', '/accounting/settings': 'fa-money-check',
 };
 const MENU_ICONS: Record<string, string> = {
   products: 'fa-box', purchasing: 'fa-cart-shopping', inventory: 'fa-warehouse', sales: 'fa-cash-register', accounting: 'fa-book',
@@ -48,7 +50,7 @@ export const SHORTCUT_PAGES: ShortcutPage[] = (() => {
   for (const menu of MENUS) {
     for (const item of menu.items) {
       if (list.some(p => p.route === item.route)) continue;
-      list.push({ route: item.route, label: item.label, permission: item.permission, group: menu.label,
+      list.push({ route: item.route, label: item.label, permission: item.permission, module: item.module, group: menu.label,
                   icon: ICONS[item.route] ?? MENU_ICONS[menu.key] ?? 'fa-circle' });
     }
   }
