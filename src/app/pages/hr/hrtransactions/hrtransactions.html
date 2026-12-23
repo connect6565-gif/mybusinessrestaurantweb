@@ -43,7 +43,7 @@
                         <th class="px-3 py-2">{{ t('hrTx.' + kind + '.date') }}</th>
                         @switch (kind) {
                         @case ('adjustments') {
-                        <th class="px-3 py-2">{{ t('hrTx.payItem') }}</th>
+                        <th class="px-3 py-2">{{ t('hrTx.reason') }}</th>
                         <th class="px-3 py-2 text-end">{{ t('hrTx.amount') }}</th>
                         <th class="px-3 py-2">{{ t('hrTx.payroll') }}</th>
                         }
@@ -136,9 +136,9 @@
 
         @switch (kind) {
         @case ('adjustments') {
-        <label class="flex flex-col gap-1"><span class="font-semibold text-gray-700">{{ t('hrTx.payItem') }} <span class="text-red-500">*</span></span>
+        <label class="flex flex-col gap-1"><span class="font-semibold text-gray-700">{{ t('hrTx.reason') }} <span class="text-red-500">*</span></span>
             <select class="border rounded-lg px-3 py-2" [class.!border-red-500]="invalid('payItemId')" (change)="patch({ payItemId: +$any($event.target).value || null })">
-                <option value="">{{ t('hrTx.choosePayItem') }}</option>
+                <option value="">{{ t('hrTx.chooseReason') }}</option>
                 <optgroup [label]="t('hrTx.additions')">
                     @for (p of adjustItems(); track p.id) { @if (p.kind === 'A') { <option [value]="p.id" [selected]="p.id === f.payItemId">{{ p.name }}</option> } }
                 </optgroup>
@@ -146,7 +146,7 @@
                     @for (p of adjustItems(); track p.id) { @if (p.kind === 'D') { <option [value]="p.id" [selected]="p.id === f.payItemId">{{ p.name }}</option> } }
                 </optgroup>
             </select>
-            <span class="text-xs text-gray-500">{{ t('hrTx.adjustments.itemHint') }}</span></label>
+            @if (adjustItems().length) { <span class="text-xs text-gray-500">{{ t('hrTx.adjustments.itemHint') }}</span> } @else { <span class="text-xs text-amber-700">{{ t('hrTx.noReasons') }}</span> }</label>
         <label class="flex flex-col gap-1"><span class="font-semibold text-gray-700">{{ t('hrTx.amount') }} <span class="text-red-500">*</span></span>
             <input type="number" min="0" step="0.001" class="border rounded-lg !px-3 py-2" [class.!border-red-500]="invalid('amount')"
                 [value]="f.amount ?? ''" (input)="patch({ amount: num($any($event.target).value) })"></label>
@@ -205,7 +205,7 @@
             <dt class="text-gray-500">{{ t('hrTx.' + kind + '.date') }}</dt><dd>{{ v.txDate | date:'dd-MM-yyyy' }}</dd>
             @switch (kind) {
             @case ('adjustments') {
-            <dt class="text-gray-500">{{ t('hrTx.payItem') }}</dt><dd>{{ v.itemName }} ({{ t(v.kind === 'D' ? 'hrTx.deduction' : 'hrTx.addition') }})</dd>
+            <dt class="text-gray-500">{{ t('hrTx.reason') }}</dt><dd>{{ v.itemName }} ({{ t(v.kind === 'D' ? 'hrTx.deduction' : 'hrTx.addition') }})</dd>
             <dt class="text-gray-500">{{ t('hrTx.amount') }}</dt><dd class="font-mono">{{ v.amount | number:'1.3-3' }}</dd>
             <dt class="text-gray-500">{{ t('hrTx.payroll') }}</dt><dd class="font-mono">{{ v.payrollCode || '-' }}</dd>
             }

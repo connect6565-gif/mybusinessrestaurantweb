@@ -44,6 +44,12 @@
                         }
                         <th class="px-3 py-2 text-center">{{ t('hr.setup.inIndemnity') }}</th>
                         }
+                        @case ('adjustmentreasons') {
+                        <th class="px-3 py-2">{{ t('hr.setup.kind') }}</th>
+                        @if (posts()) {
+                        <th class="px-3 py-2 min-w-64">{{ t('hr.setup.account') }}</th>
+                        }
+                        }
                         @case ('salarycycles') {
                         <th class="px-3 py-2">{{ t('hr.setup.frequency') }}</th>
                         <th class="px-3 py-2 w-24 text-end">{{ t('hr.setup.payDay') }}</th>
@@ -68,7 +74,7 @@
                         @switch (tab()) {
                         @case ('leavetypes') {
                         <td class="px-3 py-1.5">
-                            <select class="border rounded px-1 py-1" [disabled]="!canEdit" (change)="set(r.id, 'accrual', $any($event.target).value)">
+                            <select class="border rounded px-1 py-1 min-w-36" [disabled]="!canEdit" (change)="set(r.id, 'accrual', $any($event.target).value)">
                                 @for (a of ['ACCRUE', 'YEARLY', 'NONE']; track a) { <option [value]="a" [selected]="r.accrual === a">{{ t('hr.setup.accruals.' + a) }}</option> }
                             </select>
                         </td>
@@ -79,7 +85,7 @@
                         <td class="px-3 py-1.5 text-center"><input type="checkbox" class="w-4" [disabled]="!canEdit" [checked]="r.isSick" (change)="set(r.id, 'isSick', $any($event.target).checked)"></td>
                         <td class="px-3 py-1.5 text-center"><input type="checkbox" class="w-4" [disabled]="!canEdit" [checked]="r.isAnnual" (change)="set(r.id, 'isAnnual', $any($event.target).checked)"></td>
                         <td class="px-3 py-1.5">
-                            <select class="border rounded px-1 py-1" [disabled]="!canEdit" (change)="set(r.id, 'gender', $any($event.target).value || null)">
+                            <select class="border rounded px-1 py-1 min-w-36" [disabled]="!canEdit" (change)="set(r.id, 'gender', $any($event.target).value || null)">
                                 <option value="" [selected]="!r.gender">{{ t('hr.setup.genders.all') }}</option>
                                 <option value="M" [selected]="r.gender === 'M'">{{ t('hr.setup.genders.M') }}</option>
                                 <option value="F" [selected]="r.gender === 'F'">{{ t('hr.setup.genders.F') }}</option>
@@ -88,7 +94,7 @@
                         }
                         @case ('payitems') {
                         <td class="px-3 py-1.5">
-                            <select class="border rounded px-1 py-1" [disabled]="!canEdit" (change)="set(r.id, 'kind', $any($event.target).value)">
+                            <select class="border rounded px-1 py-1 min-w-36" [disabled]="!canEdit" (change)="set(r.id, 'kind', $any($event.target).value)">
                                 <option value="A" [selected]="r.kind === 'A'">{{ t('hr.setup.kinds.A') }}</option>
                                 <option value="D" [selected]="r.kind === 'D'">{{ t('hr.setup.kinds.D') }}</option>
                             </select>
@@ -106,9 +112,28 @@
                         }
                         <td class="px-3 py-1.5 text-center"><input type="checkbox" class="w-4" [disabled]="!canEdit || r.kind === 'D'" [checked]="r.inIndemnity && r.kind === 'A'" (change)="set(r.id, 'inIndemnity', $any($event.target).checked)"></td>
                         }
+                        @case ('adjustmentreasons') {
+                        <td class="px-3 py-1.5">
+                            <select class="border rounded px-1 py-1 min-w-36" [disabled]="!canEdit" (change)="set(r.id, 'kind', $any($event.target).value)">
+                                <option value="A" [selected]="r.kind === 'A'">{{ t('hr.setup.adjustmentKinds.A') }}</option>
+                                <option value="D" [selected]="r.kind === 'D'">{{ t('hr.setup.adjustmentKinds.D') }}</option>
+                            </select>
+                        </td>
+                        @if (posts()) {
+                        <td class="px-3 py-1.5">
+                            @if (accounts().length) {
+                            <app-search-select class="block min-w-60" [selected]="r.accountId ?? null" (picked)="set(r.id, 'accountId', $event)" [disabled]="!canEdit"
+                                [options]="accounts() | codeSearchOptions:'accountId':'accountCode':'accountNameEn':'accountNameAr'"
+                                [noneLabel]="t('hr.setup.defaultAccount')" [placeholder]="t('hr.setup.defaultAccount')" [noResultsText]="t('common.noResults')" />
+                            } @else {
+                            <span class="text-gray-500">{{ r.accountCode ? r.accountCode + ' - ' + r.accountName : t('hr.setup.defaultAccount') }}</span>
+                            }
+                        </td>
+                        }
+                        }
                         @case ('salarycycles') {
                         <td class="px-3 py-1.5">
-                            <select class="border rounded px-1 py-1" [disabled]="!canEdit" (change)="set(r.id, 'frequency', $any($event.target).value)">
+                            <select class="border rounded px-1 py-1 min-w-36" [disabled]="!canEdit" (change)="set(r.id, 'frequency', $any($event.target).value)">
                                 @for (f of ['MONTHLY', 'BIWEEKLY', 'WEEKLY']; track f) { <option [value]="f" [selected]="r.frequency === f">{{ t('hr.setup.frequencies.' + f) }}</option> }
                             </select>
                         </td>

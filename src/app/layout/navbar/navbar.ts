@@ -135,6 +135,7 @@ export const MENUS: Menu[] = [
       { route: '/hr/setup/banks', label: 'nav.hrBanks', permission: Permission.HrSetup, section: 'nav.hrSetupSection' },
       { route: '/hr/setup/leavetypes', label: 'nav.hrLeaveTypes', permission: Permission.HrSetup, section: 'nav.hrSetupSection' },
       { route: '/hr/setup/payitems', label: 'nav.hrPayItems', permission: Permission.HrSetup, section: 'nav.hrSetupSection' },
+      { route: '/hr/setup/adjustmentreasons', label: 'nav.hrAdjustmentReasons', permission: Permission.HrSetup, section: 'nav.hrSetupSection' },
       { route: '/hr/setup/salarycycles', label: 'nav.hrSalaryCycles', permission: Permission.HrSetup, section: 'nav.hrSetupSection' },
     ]
   },

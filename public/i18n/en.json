@@ -90,6 +90,7 @@
     "hrDocumentTypes": "Document types",
     "hrLeaveTypes": "Leave types",
     "hrPayItems": "Allowances & deductions",
+    "hrAdjustmentReasons": "Adjustment reasons",
     "hrSalaryCycles": "Salary cycles",
     "offers": "Offers",
     "importProducts": "Import products",
@@ -3517,6 +3518,7 @@
         "documenttypes": "Document types",
         "leavetypes": "Leave types",
         "payitems": "Allowances & deductions",
+        "adjustmentreasons": "Adjustment reasons",
         "salarycycles": "Salary cycles",
         "banks": "Banks"
       },
@@ -3526,6 +3528,7 @@
         "documenttypes": "Civil ID, passport, residency ...: their expiry dates are followed on the Employees page.",
         "leavetypes": "Earned day by day: annual leave (30 days a year, carried over). Each year: a number of days every calendar year (sick leave). No balance: unpaid leave. Pay %: what the employee is paid on such a day (under 100% is deducted in payroll). Annual: paid out at the end of service.",
         "payitems": "Allowances are added to the salary, deductions taken off, each month. The account: where it is posted (empty = the HR settings' account). In indemnity: the allowance counts in the end-of-service wage.",
+        "adjustmentreasons": "Why a salary adjustment is made: one-off additions (bonus, salary arrears) and deductions (penalty, damage). They are chosen on the Salary adjustments page only; what an employee gets or pays every month is under Allowances & deductions. The account: where it is posted (empty = the HR settings' account).",
         "salarycycles": "How often employees are paid. Monthly pays a calendar month; every two weeks and weekly pay 14 and 7 days. Pay day: the day of the month salaries are paid.",
         "banks": "The banks the salaries are paid to; picked on the employee's Salary tab. Code: the bank's short name (e.g. NBK)."
       },
@@ -3542,6 +3545,10 @@
       "kind": "Kind",
       "kinds": {
         "A": "Allowance",
+        "D": "Deduction"
+      },
+      "adjustmentKinds": {
+        "A": "Addition",
         "D": "Deduction"
       },
       "account": "Account",
@@ -5619,6 +5626,7 @@
     "amount": "Amount",
     "payroll": "Payroll",
     "payItem": "Pay item",
+    "reason": "Reason",
     "installment": "Monthly installment",
     "startDate": "First installment",
     "recovered": "Recovered",
@@ -5636,6 +5644,8 @@
     "deductions": "Deductions",
     "chooseEmployee": "Choose the employee",
     "choosePayItem": "Choose a pay item",
+    "chooseReason": "Choose the reason",
+    "noReasons": "There are no adjustment reasons yet: add them in Human Resources > Adjustment reasons.",
     "choosePaidFrom": "Choose the cash or bank account",
     "paidFrom": "Paid from",
     "saved": "{{code}} saved as a draft. Approve it so the payroll takes it.",
@@ -5697,7 +5707,7 @@
       "one": "Salary adjustment",
       "subtitle": "One-off additions (bonus, arrears) and deductions (penalty, damage). Approved ones are paid by the next payroll calculated.",
       "date": "Date",
-      "itemHint": "The payroll shows it under this pay item and posts it to the item's account."
+      "itemHint": "The payroll shows it under this reason and posts it to the reason's account. The list is in Human Resources > Adjustment reasons."
     },
     "loans": {
       "title": "Loans & advances",
@@ -5724,6 +5734,7 @@
       "date": "Date: enter it.",
       "hours": "Hours: more than 0 and at most 24.",
       "payItem": "Pay item: choose one.",
+      "reason": "Reason: choose one.",
       "amount": "Amount: more than 0.",
       "installment": "Monthly installment: more than 0 and not more than the amount.",
       "startDate": "First installment: enter a date on or after the loan date.",

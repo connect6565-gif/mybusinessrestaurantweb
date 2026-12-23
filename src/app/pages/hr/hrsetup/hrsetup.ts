@@ -13,14 +13,14 @@ import { Permission } from '../../../core/security/permissions';
 
 import { NoticeService } from '../../../core/services/notice/notice-service';
 // The departments are on the organization chart (/hr/orgchart)
-export type HrSetupTab = Exclude<HrLookupKind, 'departments'> | 'leavetypes' | 'payitems' | 'salarycycles';
-export const HR_SETUP_TABS: HrSetupTab[] = ['jobs', 'educationlevels', 'documenttypes', 'banks', 'leavetypes', 'payitems', 'salarycycles'];
+export type HrSetupTab = Exclude<HrLookupKind, 'departments'> | 'leavetypes' | 'payitems' | 'adjustmentreasons' | 'salarycycles';
+export const HR_SETUP_TABS: HrSetupTab[] = ['jobs', 'educationlevels', 'documenttypes', 'banks', 'leavetypes', 'payitems', 'adjustmentreasons', 'salarycycles'];
 
 // A row of any of the lists (the extra fields belong to leave types, allowances / deductions and salary cycles)
 type SetupRow = HrLookup & Partial<HrLeaveType> & Partial<HrPayItem> & Partial<HrSalaryCycle>;
 
 // Human Resources > setup lists, one tab each (/hr/setup/<tab>): jobs, education levels, document
-// types, leave types, allowances and deductions, salary cycles. Edited in the table: the first row adds one.
+// types, leave types, allowances and deductions, adjustment reasons, salary cycles. Edited in the table: the first row adds one.
 @Component({
   selector: 'app-hrsetup',
   imports: [SearchSelect, CodeSearchOptionsPipe, RouterLink, TranslocoDirective],
@@ -80,6 +80,7 @@ export class HrSetup implements OnInit {
     const row: SetupRow = { id: 0, code: '', nameEn: '', nameAr: '', isActive: true };
     if (tab === 'leavetypes') Object.assign(row, { accrual: 'YEARLY', daysPerYear: 0, payPercent: 100, isSick: false, isAnnual: false, gender: null });
     if (tab === 'payitems') Object.assign(row, { kind: 'A', accountId: null, inIndemnity: true });
+    if (tab === 'adjustmentreasons') Object.assign(row, { kind: 'A', accountId: null, inIndemnity: false });
     if (tab === 'salarycycles') Object.assign(row, { frequency: 'MONTHLY', payDay: null });
     return row;
   }
@@ -88,6 +89,7 @@ export class HrSetup implements OnInit {
     switch (this.tab()) {
       case 'leavetypes': return this.service.leaveTypes();
       case 'payitems': return this.service.payItems();
+      case 'adjustmentreasons': return this.service.adjustmentReasons();
       case 'salarycycles': return this.service.salaryCycles();
       default: return this.service.lookups(this.tab() as HrLookupKind);
     }
@@ -114,6 +116,7 @@ export class HrSetup implements OnInit {
     switch (this.tab()) {
       case 'leavetypes': request = this.service.saveLeaveType(row as HrLeaveType); break;
       case 'payitems': request = this.service.savePayItem(row as HrPayItem); break;
+      case 'adjustmentreasons': request = this.service.saveAdjustmentReason(row as HrPayItem); break;
       case 'salarycycles': request = this.service.saveSalaryCycle(row as HrSalaryCycle); break;
       default: request = this.service.saveLookup(this.tab() as HrLookupKind, row);
     }
@@ -126,6 +129,7 @@ export class HrSetup implements OnInit {
     switch (this.tab()) {
       case 'leavetypes': request = this.service.deleteLeaveType(row.id); break;
       case 'payitems': request = this.service.deletePayItem(row.id); break;
+      case 'adjustmentreasons': request = this.service.deleteAdjustmentReason(row.id); break;
       case 'salarycycles': request = this.service.deleteSalaryCycle(row.id); break;
       default: request = this.service.deleteLookup(this.tab() as HrLookupKind, row.id);
     }

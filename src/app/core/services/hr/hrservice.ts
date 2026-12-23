@@ -52,6 +52,19 @@ export class Hrservice {
     return this.http.delete<HrPayItem[]>(`${this.base}/api/hrsetup/payitems/${id}`);
   }
 
+  // Reasons of the one-off salary adjustments (bonus, penalty ...), apart from the monthly allowances and deductions
+  adjustmentReasons(): Observable<HrPayItem[]> {
+    return this.http.get<HrPayItem[]>(`${this.base}/api/hrsetup/adjustmentreasons`);
+  }
+  saveAdjustmentReason(row: HrPayItem): Observable<HrPayItem[]> {
+    return row.id
+      ? this.http.put<HrPayItem[]>(`${this.base}/api/hrsetup/adjustmentreasons/${row.id}`, row)
+      : this.http.post<HrPayItem[]>(`${this.base}/api/hrsetup/adjustmentreasons`, row);
+  }
+  deleteAdjustmentReason(id: number): Observable<HrPayItem[]> {
+    return this.http.delete<HrPayItem[]>(`${this.base}/api/hrsetup/adjustmentreasons/${id}`);
+  }
+
   salaryCycles(): Observable<HrSalaryCycle[]> {
     return this.http.get<HrSalaryCycle[]>(`${this.base}/api/hrsetup/salarycycles`);
   }

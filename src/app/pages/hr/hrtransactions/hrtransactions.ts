@@ -51,11 +51,11 @@ export class HrTransactions implements OnInit {
   readonly hasAccounting = computed(() => this.license.hasModule('accounting'));
 
   employees = signal<HrEmployeeOption[]>([]);
-  payItems = signal<HrPayItem[]>([]);
+  reasons = signal<HrPayItem[]>([]);
   accounts = signal<HrAccountOption[]>([]);
   settings = signal<HrTxSettings | null>(null);
-  // Pay items an adjustment can use: active, not the loan installment
-  readonly adjustItems = computed(() => this.payItems().filter(p => p.isActive && p.id !== this.settings()?.loanPayItemId));
+  // The reasons an adjustment can use (HR setup > Adjustment reasons)
+  readonly adjustItems = computed(() => this.reasons().filter(p => p.isActive));
 
   // Filters
   dateFrom = signal(`${new Date().getFullYear()}-01-01`);
@@ -86,7 +86,7 @@ export class HrTransactions implements OnInit {
 
   ngOnInit(): void {
     this.hr.employeeOptions().subscribe({ next: l => this.employees.set(l ?? []), error: () => {} });
-    if (this.kind === 'adjustments') this.hr.payItems().subscribe({ next: l => this.payItems.set(l ?? []), error: () => {} });
+    if (this.kind === 'adjustments') this.hr.adjustmentReasons().subscribe({ next: l => this.reasons.set(l ?? []), error: () => {} });
     this.service.settings().subscribe({ next: s => this.settings.set(s), error: () => {} });
     this.search();
   }
@@ -164,7 +164,7 @@ export class HrTransactions implements OnInit {
     need(!!f.txDate, 'txDate', 'hrTx.problems.date');
     switch (this.kind) {
       case 'adjustments':
-        need(!!f.payItemId, 'payItemId', 'hrTx.problems.payItem');
+        need(!!f.payItemId, 'payItemId', 'hrTx.problems.reason');
         need(f.amount !== null && f.amount > 0, 'amount', 'hrTx.problems.amount');
         break;
       case 'loans':
