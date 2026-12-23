@@ -12,7 +12,7 @@ import { SearchSelect } from '../../../shared/components/search-select/search-se
 import { SearchOptionsPipe } from '../../../shared/components/search-select/search-options.pipe';
 
 import { NoticeService } from '../../../core/services/notice/notice-service';
-import { round2, unpaidOver, wholeDays } from '../leaves/leaves';
+import { earnOf, paidLimit, round2, unpaidOver, wholeDays } from '../leaves/leaves';
 // The request on the page
 interface LeaveForm {
   employeeId: number | null;
@@ -75,8 +75,11 @@ export class HrLeavePage implements OnInit {
   readonly requestedDays = computed(() => Number(this.form().days) || this.calendarDays());
   readonly unpaidDays = computed(() => Math.min(Number(this.form().unpaidDays) || 0, this.requestedDays()));
   readonly paidDays = computed(() => round2(this.requestedDays() - this.unpaidDays()));
-  // The whole days of the balance: the most paid days (null: the leave type keeps no balance)
-  readonly wholeBalance = computed(() => wholeDays(this.balance()?.balance));
+  // The leave one unpaid day of this request does not earn
+  private readonly earn = computed(() => this.requestedDays() > 0
+    ? (Number(this.balance()?.earnPerDay) || 0) * this.calendarDays() / this.requestedDays() : 0);
+  // The most paid days: the whole days of the balance, less what the unpaid days do not earn (null: no balance kept)
+  readonly wholeBalance = computed(() => paidLimit(this.balance()?.balance, this.unpaidDays(), this.earn()));
   // A new request, or its dates / days / employee / type changed: the paid and unpaid days are filled in from the
   // balance (paid = up to its whole days, the rest unpaid); typing the paid or unpaid days stops it
   private autoSplit = true;
@@ -107,7 +110,7 @@ export class HrLeavePage implements OnInit {
     const to = this.pay()?.paidTo;
     return this.isPending() && !!to && to.substring(0, 10) >= this.form().fromDate;
   });
-  readonly overBalance = computed(() => this.isPending() && this.wholeBalance() !== null && this.paidDays() > this.wholeBalance()!);
+  readonly overBalance = computed(() => this.isPending() && this.wholeBalance() !== null && this.paidDays() > 0 && this.paidDays() > this.wholeBalance()!);
 
   // What the employee receives (the paid days + the days worked in the month not paid yet), as on the page
   pay = signal<HrLeavePay | null>(null);
@@ -224,8 +227,7 @@ export class HrLeavePage implements OnInit {
   private split(): void {
     if (!this.autoSplit || !this.isPending()) return;
     const days = this.requestedDays();
-    const whole = this.wholeBalance();
-    const unpaid = whole === null ? 0 : Math.max(0, days - whole);
+    const unpaid = unpaidOver(days, 0, this.balance()?.balance, this.earn()) ?? 0;
     if ((Number(this.form().unpaidDays) || 0) !== unpaid) this.form.update(f => ({ ...f, unpaidDays: unpaid || null }));
   }
 
@@ -278,7 +280,7 @@ export class HrLeavePage implements OnInit {
       return false;
     }
     const whole = this.wholeBalance();
-    if (whole !== null && this.paidDays() > whole) {
+    if (whole !== null && this.paidDays() > 0 && this.paidDays() > whole) {
       this.notice.say(this.transloco.translate('hr.leaves.paidOverBalance', { paid: this.paidDays(), whole, balance: this.balance()?.balance }), 'warning');
       return false;
     }
@@ -302,7 +304,7 @@ export class HrLeavePage implements OnInit {
     const before = this.isDirty() || wasNew ? this.saveRequest() : null;
     // Saved first; then asked (with the balance the server counts): more paid days than the balance, the days over it unpaid
     const decide = async (l: HrLeave) => {
-      const unpaid = unpaidOver(Number(l.days), Number(l.unpaidDays), l.balance);
+      const unpaid = unpaidOver(Number(l.days), Number(l.unpaidDays), l.balance, earnOf(l));
       const question = unpaid === null
         ? this.transloco.translate('hr.leaves.confirmApprove', { name, days: Number(l.days) })
         : this.transloco.translate('hr.leaves.confirmApproveSplit', { name, days: Number(l.days), balance: wholeDays(l.balance), paid: round2(l.days - unpaid), unpaid });

@@ -50,6 +50,8 @@ export interface HrSettings {
   eosExpenseAccountId: number | null;
   eosPayableAccountId: number | null;
   loanPaidFromAccountId: number | null;   // employee loans without an account of their own
+  excludeUnpaidLeave: boolean;   // days not counted in the service (indemnity and leave earned)
+  excludeAbsence: boolean;
 }
 
 export interface HrAccountOption {
@@ -137,6 +139,7 @@ export interface HrPayItemAmount {
 export interface HrLeaveDays {
   leaveTypeId: number;
   days: number;
+  asOfDate: string | null;   // days = what was left at the end of this date; null: added to what is earned from the hire date
 }
 
 export interface HrEmployee {
@@ -170,6 +173,9 @@ export interface HrEmployee {
   terminationDate: string | null;
   terminationReason: string | null;
   notes: string | null;
+  unpaidDaysBefore: number;           // before the system: calendar days of unpaid leave, not counted in the service
+  indemnityPaid: number;              // and indemnity already paid, deducted at the end of service
+  indemnityPaidDate: string | null;
   endOfServiceId?: number | null;
   createdByName?: string | null;
   createdAt?: string | null;
@@ -207,6 +213,7 @@ export interface HrLeave {
   days: number;
   unpaidDays: number;           // not taken from the balance, deducted in the payroll (the last days of the leave)
   balance: number | null;       // a pending request: the balance left before it (null: none kept)
+  earnPerDay: number;           // the leave days one unpaid calendar day does not earn (0: it earns)
   reason: string | null;
   statusId: number;
   decisionNote: string | null;
@@ -264,6 +271,7 @@ export interface HrLeaveBalance {
   taken: number;
   pending: number;
   balance: number;
+  earnPerDay: number;           // the leave days one unpaid calendar day does not earn (0: it earns)
 }
 
 // ---- Attendance (statusId: 1 Present, 2 Absent, 3 Late, 4 Day off; null = nothing entered) ----
@@ -391,13 +399,16 @@ export interface HrEosCalc {
   endDate: string;
   reason: 'RESIGN' | 'END';
   hireDate: string;
-  serviceDays: number;
-  serviceYears: number;
+  serviceDays: number;     // every day from the hire date
+  unpaidDays: number;      // of them not counted: unpaid leave
+  absenceDays: number;     // and absences (HR settings)
+  serviceYears: number;    // of the days counted
   monthlyWage: number;
   dailyWage: number;
   fullIndemnity: number;
   entitlementPercent: number;
   indemnity: number;
+  paidBefore: number;      // indemnity already paid, deducted
   leaveDays: number;
   leaveAmount: number;
 }

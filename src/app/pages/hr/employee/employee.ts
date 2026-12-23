@@ -9,7 +9,7 @@ import { ProductLookupService } from '../../../core/services/product/productlook
 import { UserStateService } from '../../../core/services/auth/user-state-service';
 import { Permission } from '../../../core/security/permissions';
 import {
-  HrDocument, HrEducation, HrEmployee, HrEmployeeOption, HrLeaveBalance, HrLeaveType, HrLookup, HrPayItem, HrSalaryCycle, HrUserOption
+  HrDocument, HrEducation, HrEmployee, HrEmployeeOption, HrLeaveBalance, HrLeaveDays, HrLeaveType, HrLookup, HrPayItem, HrSalaryCycle, HrUserOption
 } from '../../../shared/interfaces/hr';
 import { ILocation } from '../../../shared/interfaces/location';
 import { Country } from '../../../shared/interfaces/product-lookups';
@@ -113,7 +113,7 @@ export class HrEmployeePage implements OnInit {
       employeeId: 0, employeeCode: '', nameEn: '', nameAr: '', gender: null, birthDate: null, nationalityId: null, maritalStatus: null,
       civilId: '', passportNo: '', phone: '', email: '', address: '', hireDate: today(), departmentId: null, jobId: null,
       locationId: null, managerId: null, userId: null, salaryCycleId: null, basicSalary: 0, paymentMethod: 'BANK', bankId: null, bankName: '',
-      iban: '', statusId: 1, terminationDate: null, terminationReason: '', notes: '',
+      iban: '', statusId: 1, terminationDate: null, terminationReason: '', notes: '', unpaidDaysBefore: 0, indemnityPaid: 0, indemnityPaidDate: null,
       education: [], documents: [], payItems: [], openingBalances: [],
     };
   }
@@ -147,6 +147,8 @@ export class HrEmployeePage implements OnInit {
       hireDate: (e.hireDate ?? '').substring(0, 10),
       birthDate: e.birthDate ? e.birthDate.substring(0, 10) : null,
       terminationDate: e.terminationDate ? e.terminationDate.substring(0, 10) : null,
+      indemnityPaidDate: e.indemnityPaidDate ? e.indemnityPaidDate.substring(0, 10) : null,
+      openingBalances: e.openingBalances.map(b => ({ ...b, asOfDate: b.asOfDate?.substring(0, 10) ?? null })),
       documents: e.documents.map(d => ({ ...d, issueDate: d.issueDate?.substring(0, 10) ?? null, expiryDate: d.expiryDate?.substring(0, 10) ?? null })),
     };
     this.emp.set(shown);
@@ -222,14 +224,23 @@ export class HrEmployeePage implements OnInit {
     return Math.round(ms / 86400000);
   }
 
-  opening(leaveTypeId: number): number {
-    return this.emp().openingBalances.find(b => b.leaveTypeId === leaveTypeId)?.days ?? 0;
+  // The leave days left when the system started: the days and the date they were counted (one row a leave type).
+  // A row without a date is the older way: its days are added to what is earned from the hire date.
+  opening(leaveTypeId: number): HrLeaveDays | null {
+    return this.emp().openingBalances.find(b => b.leaveTypeId === leaveTypeId) ?? null;
   }
 
-  setOpening(leaveTypeId: number, value: string): void {
-    const days = Number(value) || 0;
-    const others = this.emp().openingBalances.filter(b => b.leaveTypeId !== leaveTypeId);
-    this.patch({ openingBalances: days ? [...others, { leaveTypeId, days }] : others });
+  setOpening(leaveTypeId: number, change: { days?: number; asOfDate?: string | null }): void {
+    const row = this.opening(leaveTypeId);
+    if (!row && !change.days && !change.asOfDate) return;
+    const next: HrLeaveDays = { ...(row ?? { leaveTypeId, days: 0, asOfDate: today() }), ...change };
+    this.patch({ openingBalances: row
+      ? this.emp().openingBalances.map(b => b.leaveTypeId === leaveTypeId ? next : b)
+      : [...this.emp().openingBalances, next] });
+  }
+
+  clearOpening(leaveTypeId: number): void {
+    this.patch({ openingBalances: this.emp().openingBalances.filter(b => b.leaveTypeId !== leaveTypeId) });
   }
 
   // ---- Toolbar ----
@@ -271,6 +282,12 @@ export class HrEmployeePage implements OnInit {
       this.notice.say(this.transloco.translate('hr.employeePage.amountsRequired'), 'warning');
       return;
     }
+    const before = this.beforeSystemProblem(e);
+    if (before) {
+      this.tab.set('leave');
+      this.notice.say(this.transloco.translate('hr.employeePage.' + before), 'warning');
+      return;
+    }
     const wasNew = !e.employeeId;
     this.isSaving.set(true);
     this.service.saveEmployee({
@@ -278,6 +295,9 @@ export class HrEmployeePage implements OnInit {
       birthDate: e.birthDate || null,
       terminationDate: e.statusId === 3 ? (e.terminationDate || null) : null,
       basicSalary: Number(e.basicSalary) || 0,
+      unpaidDaysBefore: Number(e.unpaidDaysBefore) || 0,
+      indemnityPaid: Number(e.indemnityPaid) || 0,
+      indemnityPaidDate: Number(e.indemnityPaid) > 0 ? (e.indemnityPaidDate || null) : null,
       payItems: e.payItems.map(p => ({ payItemId: p.payItemId, amount: Number(p.amount) || 0 })),
     }).subscribe({
       next: (r) => {
@@ -288,6 +308,14 @@ export class HrEmployeePage implements OnInit {
       },
       error: (err) => { this.isSaving.set(false); this.showError(err); }
     });
+  }
+
+  // What was brought from before the system: the text of the first problem, or null
+  private beforeSystemProblem(e: HrEmployee): string | null {
+    if (e.openingBalances.some(b => b.asOfDate && b.asOfDate < e.hireDate)) return 'openingDateBeforeHire';
+    if (Number(e.unpaidDaysBefore) < 0 || Number(e.indemnityPaid) < 0) return 'beforeNegative';
+    if (Number(e.indemnityPaid) > 0 && !e.indemnityPaidDate) return 'indemnityDateRequired';
+    return null;
   }
 
   async remove(): Promise<void> {

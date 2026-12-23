@@ -71,6 +71,12 @@
                         <app-date-input [value]="dateTo()" (valueChange)="dateTo.set($event)" inputClass="w-full px-3" />
                     </label>
                     }
+                    @if (uses('asof')) {
+                    <label class="flex flex-col gap-1">
+                        <span class="font-semibold text-gray-700">{{ t('reports.filters.asOf') }}</span>
+                        <app-date-input [value]="dateTo()" (valueChange)="dateTo.set($event)" inputClass="w-full px-3" />
+                    </label>
+                    }
                     @if (uses('location')) {
                     <label class="flex flex-col gap-1">
                         <span class="font-semibold text-gray-700">{{ t('common.location') }}</span>

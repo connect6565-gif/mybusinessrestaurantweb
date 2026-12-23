@@ -3,7 +3,7 @@
 
 export type ReportGroup = 'inventory' | 'sales' | 'accounting' | 'management' | 'hr' | 'attendance' | 'assets';
 
-export type ReportFilterKey = 'date' | 'location' | 'supplier' | 'customer' | 'category' | 'product' | 'brand' | 'account'
+export type ReportFilterKey = 'date' | 'asof' | 'location' | 'supplier' | 'customer' | 'category' | 'product' | 'brand' | 'account'
   | 'department' | 'employee' | 'leavetype'    // human resources reports
   | 'assetcategory';                           // fixed assets reports
 

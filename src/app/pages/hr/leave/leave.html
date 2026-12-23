@@ -161,7 +161,8 @@
                         <div class="flex justify-between py-1.5"><dt class="text-gray-600"><span class="inline-block h-2 w-2 rounded-full bg-blue-600 me-1"></span>{{ t('hr.leaves.taken') }}</dt><dd class="font-mono">{{ b.taken | number:'1.0-2' }}</dd></div>
                         <div class="flex justify-between py-1.5"><dt class="text-gray-600"><span class="inline-block h-2 w-2 rounded-full bg-amber-400 me-1"></span>{{ t('hr.leaves.pendingDays') }}</dt><dd class="font-mono">{{ pendingShown() | number:'1.0-2' }}</dd></div>
                     </dl>
-                    @if (isPending() && !overBalance() && b.balance > (wholeBalance() ?? 0)) { <p class="text-xs text-gray-500">{{ t('hr.leaves.fractionKept', { whole: wholeBalance(), balance: (b.balance | number:'1.0-2') }) }}</p> }
+                    @if (isPending() && !overBalance() && b.earnPerDay > 0 && unpaidDays() > 0) { <p class="text-xs text-gray-500">{{ t('hr.leaves.unpaidEarnsNothing', { whole: wholeBalance() }) }}</p> }
+                    @else if (isPending() && !overBalance() && b.balance > (wholeBalance() ?? 0)) { <p class="text-xs text-gray-500">{{ t('hr.leaves.fractionKept', { whole: wholeBalance(), balance: (b.balance | number:'1.0-2') }) }}</p> }
                     } @else if (formType()?.accrual === 'NONE') {
                     <p class="text-gray-500">{{ t('hr.leaves.noBalanceKept') }}</p>
                     } @else {

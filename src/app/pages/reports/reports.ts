@@ -306,7 +306,7 @@ export class Reports implements OnInit {
     this.isRunning.set(true);
     this.reportService.run(report.key, {
       dateFrom: use('date', this.dateFrom() || null),
-      dateTo: use('date', this.dateTo() || null),
+      dateTo: use('date', this.dateTo() || null) ?? use('asof', this.dateTo() || null),
       locationId: use('location', this.locationId()),
       supplierId: use('supplier', this.supplierId()),
       customerId: use('customer', this.customerId()),
@@ -398,6 +398,7 @@ export class Reports implements OnInit {
     if (this.uses('date')) {
       parts.push(`${t('common.dateFrom')}: ${this.dateFrom() || '—'}`, `${t('common.dateTo')}: ${this.dateTo() || '—'}`);
     }
+    if (this.uses('asof')) parts.push(`${t('reports.filters.asOf')}: ${this.dateTo() || today()}`);
     if (this.uses('location')) parts.push(`${t('common.location')}: ${name(this.locations(), this.locationId()) || t('reports.all')}`);
     if (this.uses('supplier') && this.supplierId()) parts.push(`${t('reports.filters.supplier')}: ${name(this.suppliers(), this.supplierId())}`);
     if (this.uses('customer') && this.customerId()) parts.push(`${t('reports.filters.customer')}: ${name(this.customers(), this.customerId())}`);
@@ -452,7 +453,7 @@ export class Reports implements OnInit {
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
-    link.download = `${report.key}${this.uses('date') ? `_${this.dateFrom()}_${this.dateTo()}` : ''}.csv`;
+    link.download = `${report.key}${this.uses('date') ? `_${this.dateFrom()}_${this.dateTo()}` : this.uses('asof') ? `_${this.dateTo() || today()}` : ''}.csv`;
     document.body.appendChild(link);
     link.click();
     link.remove();

@@ -69,7 +69,10 @@
             <table class="w-full">
                 <tbody>
                     <tr class="border-b"><td class="py-1.5 text-gray-600">{{ t('hr.employees.hireDate') }}</td><td class="py-1.5 text-end">{{ f.hireDate | date:'dd-MM-yyyy' }}</td></tr>
-                    <tr class="border-b"><td class="py-1.5 text-gray-600">{{ t('hr.eos.service') }}</td><td class="py-1.5 text-end font-mono">{{ f.serviceDays }} {{ t('hr.eos.daysWord') }} ({{ f.serviceYears | number:'1.2-2' }} {{ t('hr.eos.yearsWord') }})</td></tr>
+                    @if (f.unpaidDays || f.absenceDays) { <tr class="border-b"><td class="py-1.5 text-gray-600">{{ t('hr.eos.totalDays') }}</td><td class="py-1.5 text-end font-mono">{{ f.serviceDays | number }}</td></tr> }
+                    @if (f.unpaidDays) { <tr class="border-b"><td class="py-1.5 text-gray-600">{{ t('hr.eos.unpaidDays') }}</td><td class="py-1.5 text-end font-mono">− {{ f.unpaidDays | number:'1.0-2' }}</td></tr> }
+                    @if (f.absenceDays) { <tr class="border-b"><td class="py-1.5 text-gray-600">{{ t('hr.eos.absenceDays') }}</td><td class="py-1.5 text-end font-mono">− {{ f.absenceDays | number:'1.0-2' }}</td></tr> }
+                    <tr class="border-b"><td class="py-1.5 text-gray-600">{{ t(f.unpaidDays || f.absenceDays ? 'hr.eos.countedService' : 'hr.eos.service') }}</td><td class="py-1.5 text-end font-mono">{{ countedDays(f) | number:'1.0-2' }} {{ t('hr.eos.daysWord') }} ({{ f.serviceYears | number:'1.2-2' }} {{ t('hr.eos.yearsWord') }})</td></tr>
                     <tr class="border-b"><td class="py-1.5 text-gray-600">{{ t('hr.eos.monthlyWage') }}</td><td class="py-1.5 text-end font-mono">{{ f.monthlyWage | price }}</td></tr>
                     <tr class="border-b"><td class="py-1.5 text-gray-600">{{ t('hr.eos.dailyWage') }}</td><td class="py-1.5 text-end font-mono">{{ f.dailyWage | price }}</td></tr>
                 </tbody>
@@ -79,6 +82,7 @@
                     <tr class="border-b"><td class="py-1.5 text-gray-600">{{ t('hr.eos.fullIndemnity') }}</td><td class="py-1.5 text-end font-mono">{{ f.fullIndemnity | price }}</td></tr>
                     <tr class="border-b"><td class="py-1.5 text-gray-600">{{ t('hr.eos.entitlement') }}</td><td class="py-1.5 text-end font-mono">{{ f.entitlementPercent | number:'1.0-2' }}%</td></tr>
                     <tr class="border-b"><td class="py-1.5 text-gray-600">{{ t('hr.eos.indemnity') }}</td><td class="py-1.5 text-end font-mono">{{ f.indemnity | price }}</td></tr>
+                    @if (f.paidBefore) { <tr class="border-b"><td class="py-1.5 text-gray-600">{{ t('hr.eos.paidBefore') }}</td><td class="py-1.5 text-end font-mono">− {{ f.paidBefore | price }}</td></tr> }
                     <tr class="border-b"><td class="py-1.5 text-gray-600">{{ t('hr.eos.leavePay') }} ({{ f.leaveDays | number:'1.0-2' }} {{ t('hr.eos.daysWord') }})</td><td class="py-1.5 text-end font-mono">{{ f.leaveAmount | price }}</td></tr>
                     <tr class="border-b"><td class="py-1.5 text-gray-600">{{ t('hr.payroll.otherAdditions') }}</td><td class="py-1.5 text-end font-mono">{{ form().otherAdditions | price }}</td></tr>
                     <tr class="border-b"><td class="py-1.5 text-gray-600">{{ t('hr.payroll.otherDeductions') }}</td><td class="py-1.5 text-end font-mono">− {{ form().otherDeductions | price }}</td></tr>

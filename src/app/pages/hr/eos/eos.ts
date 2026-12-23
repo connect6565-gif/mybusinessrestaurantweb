@@ -53,8 +53,13 @@ export class HrEosPage implements OnInit {
   readonly total = computed(() => {
     const f = this.figures();
     if (!f) return 0;
-    return round3(f.indemnity + f.leaveAmount + (Number(this.form().otherAdditions) || 0) - (Number(this.form().otherDeductions) || 0));
+    return round3(f.indemnity - (Number(f.paidBefore) || 0) + f.leaveAmount + (Number(this.form().otherAdditions) || 0) - (Number(this.form().otherDeductions) || 0));
   });
+
+  // The days counted in the service: those since the hire date, less unpaid leave and absences (HR settings)
+  countedDays(f: HrEosCalc): number {
+    return Math.max(0, round3(Number(f.serviceDays) - (Number(f.unpaidDays) || 0) - (Number(f.absenceDays) || 0)));
+  }
 
   ngOnInit(): void {
     this.company.ensureLoaded();
@@ -184,7 +189,10 @@ export class HrEosPage implements OnInit {
         ${row(t('hr.employees.hireDate'), d(f.hireDate))}
         ${row(t('hr.eos.endDate'), d(f.endDate))}
         ${row(t('hr.eos.reason'), esc(t('hr.eos.reasons.' + f.reason)))}
-        ${row(t('hr.eos.service'), `${f.serviceDays} ${esc(t('hr.eos.daysWord'))} (${(+f.serviceYears).toFixed(2)} ${esc(t('hr.eos.yearsWord'))})`)}
+        ${f.unpaidDays || f.absenceDays ? row(t('hr.eos.totalDays'), String(f.serviceDays)) : ''}
+        ${f.unpaidDays ? row(t('hr.eos.unpaidDays'), '- ' + f.unpaidDays) : ''}
+        ${f.absenceDays ? row(t('hr.eos.absenceDays'), '- ' + f.absenceDays) : ''}
+        ${row(t(f.unpaidDays || f.absenceDays ? 'hr.eos.countedService' : 'hr.eos.service'), `${this.countedDays(f)} ${esc(t('hr.eos.daysWord'))} (${(+f.serviceYears).toFixed(2)} ${esc(t('hr.eos.yearsWord'))})`)}
         ${row(t('hr.eos.monthlyWage'), m(f.monthlyWage))}
         ${row(t('hr.eos.dailyWage'), m(f.dailyWage))}
       </table>
@@ -192,6 +200,7 @@ export class HrEosPage implements OnInit {
         ${row(t('hr.eos.fullIndemnity'), m(f.fullIndemnity))}
         ${row(t('hr.eos.entitlement'), (+f.entitlementPercent).toFixed(2) + '%')}
         ${row(t('hr.eos.indemnity'), m(f.indemnity))}
+        ${f.paidBefore ? row(t('hr.eos.paidBefore'), '- ' + m(f.paidBefore)) : ''}
         ${row(t('hr.eos.leavePay') + ` (${f.leaveDays} ${t('hr.eos.daysWord')})`, m(f.leaveAmount))}
         ${row(t('hr.payroll.otherAdditions'), m(this.form().otherAdditions))}
         ${row(t('hr.payroll.otherDeductions'), m(this.form().otherDeductions))}

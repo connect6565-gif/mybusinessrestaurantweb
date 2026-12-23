@@ -71,7 +71,7 @@ export class HrLeaves implements OnInit {
   async decide(l: HrLeave, approve: boolean): Promise<void> {
     if (!approve) { this.rejecting.set({ leave: l, note: '' }); return; }
     // More paid days than the balance: offer the days over it as unpaid
-    const unpaid = unpaidOver(l.days, l.unpaidDays, l.balance);
+    const unpaid = unpaidOver(l.days, l.unpaidDays, l.balance, earnOf(l));
     const t = (k: string, p: object) => this.transloco.translate(k, p);
     const question = unpaid === null
       ? t('hr.leaves.confirmApprove', { name: l.employeeName, days: l.days })
@@ -135,11 +135,25 @@ export function wholeDays(balance: number | null | undefined): number | null {
   return balance === null || balance === undefined ? null : Math.max(0, Math.floor(Number(balance) + 1e-9));
 }
 
-// The unpaid days that let a request be approved when its paid days are more than the whole balance (null: it fits)
-export function unpaidOver(days: number, unpaidDays: number, balance: number | null): number | null {
-  const whole = wholeDays(balance);
-  if (whole === null || days - unpaidDays <= whole) return null;
-  return Math.max(0, days - whole);
+// The most paid days of a leave with these unpaid days, as the server checks: the whole days of the balance at its end,
+// less the leave its own unpaid days do not earn (earn: for one unpaid day; 0: they earn)
+export function paidLimit(balance: number | null | undefined, unpaidDays: number, earn = 0): number | null {
+  return balance === null || balance === undefined ? null : wholeDays(round2(Number(balance) - round2(unpaidDays * earn)));
+}
+
+// The leave one unpaid day of a request does not earn (its days may be fewer than the calendar days)
+export function earnOf(l: { fromDate: string; toDate: string; days: number; earnPerDay: number }): number {
+  const calendar = Math.round((Date.parse(l.toDate.substring(0, 10)) - Date.parse(l.fromDate.substring(0, 10))) / 86400000) + 1;
+  return l.days > 0 ? (Number(l.earnPerDay) || 0) * calendar / l.days : 0;
+}
+
+// The unpaid days that let a request be approved when its paid days are more than the balance allows (null: it fits)
+export function unpaidOver(days: number, unpaidDays: number, balance: number | null | undefined, earn = 0): number | null {
+  const fits = (unpaid: number) => days - unpaid <= 0 || days - unpaid <= paidLimit(balance, unpaid, earn)!;
+  if (balance === null || balance === undefined || fits(unpaidDays)) return null;
+  let unpaid = Math.max(unpaidDays, Math.ceil(days - wholeDays(balance)!));
+  while (unpaid < days && !fits(unpaid)) unpaid++;
+  return Math.min(unpaid, days);
 }
 export function round2(n: number): number { return Math.round(n * 100) / 100; }
 
