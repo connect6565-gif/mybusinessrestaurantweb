@@ -5,6 +5,7 @@ export type ReportGroup = 'inventory' | 'sales' | 'accounting' | 'management' | 
 
 export type ReportFilterKey = 'date' | 'asof' | 'location' | 'supplier' | 'customer' | 'category' | 'product' | 'brand' | 'account'
   | 'department' | 'employee' | 'leavetype'    // human resources reports
+  | 'costcenter'                               // budget reports
   | 'assetcategory';                           // fixed assets reports
 
 // text, i18n (row has <key>En and <key>Ar), int, qty, money, percent, date, datetime, bool
@@ -34,6 +35,7 @@ export interface ReportFilters {
     productId?: number | null;
     brandId?: number | null;
     accountId?: number | null;
+    costCenterId?: number | null;   // budget reports
     departmentId?: number | null;   // human resources reports
     employeeId?: number | null;
     leaveTypeId?: number | null;

@@ -144,7 +144,8 @@
     "hrOvertime": "Overtime",
     "hrAdjustments": "Salary adjustments",
     "hrLoans": "Loans & advances",
-    "hrSalaryChanges": "Salary changes"
+    "hrSalaryChanges": "Salary changes",
+    "budgets": "Budgets"
   },
   "common": {
     "save": "Save",
@@ -1550,6 +1551,36 @@
       "checkTitle": "The payment methods were not saved",
       "saved": "The payment methods are saved.",
       "confirmDelete": "Delete the payment method {{name}}?"
+    },
+    "statements": {
+      "title": "Financial statements",
+      "hint": "The accounts behind the profit and loss, cash flow and financial position reports. A chosen account takes everything under it, so choosing headings is enough. Changes are saved at once.",
+      "suggested": "Suggested by name",
+      "useSuggestion": "Use the suggestion",
+      "none": "No accounts",
+      "add": "Add an account or a heading",
+      "sections": {
+        "Cash": {
+          "name": "Cash and banks",
+          "hint": "The cash the cash flow explains."
+        },
+        "CostOfSales": {
+          "name": "Cost of sales",
+          "hint": "Taken from revenue to give the gross profit."
+        },
+        "Depreciation": {
+          "name": "Accumulated depreciation",
+          "hint": "Added back in the cash flow: no cash was paid."
+        },
+        "Investing": {
+          "name": "Investing activities",
+          "hint": "Fixed assets and long-term investments."
+        },
+        "Financing": {
+          "name": "Financing activities",
+          "hint": "Loans and other financing liabilities. Equity accounts are always included."
+        }
+      }
     }
   },
   "permissions": {
@@ -1617,7 +1648,8 @@
     "importreceiving": "Import receiving",
     "loyalty": "Loyalty members",
     "loyaltysetup": "Loyalty setup",
-    "stockalerts": "Stock alerts"
+    "stockalerts": "Stock alerts",
+    "budgets": "Budgets"
   },
   "users": {
     "title": "Users",
@@ -1718,7 +1750,8 @@
       "employee": "Employee",
       "leaveType": "Leave type",
       "asOf": "As of",
-      "assetCategory": "Asset category"
+      "assetCategory": "Asset category",
+      "costCenter": "Cost center"
     },
     "messages": {
       "dateRequired": "Please choose the date range.",
@@ -1971,6 +2004,38 @@
       "tax-details": {
         "title": "Tax by document",
         "description": "Each sale, invoice and return of the period with its taxable amount and tax (returns negative)."
+      },
+      "income-statement": {
+        "title": "Profit and Loss",
+        "description": "Revenue, cost of sales, expenses and the net profit of a period, next to the same dates of last year."
+      },
+      "income-by-cost-center": {
+        "title": "Profit and Loss by Cost Center",
+        "description": "Revenue, gross profit, expenses and net profit of each cost center."
+      },
+      "financial-position": {
+        "title": "Financial Position (Balance Sheet)",
+        "description": "Assets, liabilities and equity on a date, next to the end of the year before."
+      },
+      "cash-flow": {
+        "title": "Cash Flow Statement",
+        "description": "From the net profit to the change in cash: operating, investing and financing activities."
+      },
+      "cash-movement": {
+        "title": "Cash and Bank Movement",
+        "description": "Opening balance, money in, money out and closing balance of each cash and bank account. Transfers between them count in both."
+      },
+      "budget-vs-actual": {
+        "title": "Budget and Actual",
+        "description": "The profit and loss next to the budget, with the variance and how much of the budget is used."
+      },
+      "budget-by-cost-center": {
+        "title": "Budget and Actual by Cost Center",
+        "description": "Revenue, costs and net result of each cost center against its budget."
+      },
+      "budget-by-month": {
+        "title": "Budget and Actual by Month",
+        "description": "Revenue, costs and net result of each month against the budget."
       }
     },
     "cols": {
@@ -2210,8 +2275,35 @@
       "TaxableAmount": "Taxable amount",
       "TaxAmount": "Tax",
       "GrossAmount": "Total with tax",
-      "PricesIncludeTax": "Prices incl. tax"
-    }
+      "PricesIncludeTax": "Prices incl. tax",
+      "RevenuePercent": "% of revenue",
+      "SameDatesLastYear": "Same dates last year",
+      "Change": "Change",
+      "PreviousYearEnd": "End of last year",
+      "CostCenterName": "Cost center",
+      "Revenue": "Revenue",
+      "CostOfSales": "Cost of sales",
+      "GrossProfit": "Gross profit",
+      "Expenses": "Expenses",
+      "NetProfit": "Net profit",
+      "MoneyIn": "Money in",
+      "MoneyOut": "Money out",
+      "Budget": "Budget",
+      "Actual": "Actual",
+      "Variance": "Variance (+ better)",
+      "BudgetUsed": "% of budget",
+      "MonthName": "Month",
+      "RevenueBudget": "Revenue budget",
+      "RevenueActual": "Actual revenue",
+      "CostBudget": "Cost budget",
+      "CostActual": "Actual costs",
+      "NetBudget": "Net budget",
+      "NetActual": "Actual net",
+      "NetVariance": "Net variance (+ better)"
+    },
+    "detail": "Detail",
+    "allAccounts": "All accounts",
+    "upToLevel": "Up to level {{n}}"
   },
   "accountingRoles": {
     "Inventory": "Inventory",
@@ -5942,6 +6034,53 @@
       "notActive": "The employee is not active.",
       "badTime": "A time is not hours:minutes (02:30) or a number of hours.",
       "tooLong": "A time is more than 744:00."
+    }
+  },
+  "budgets": {
+    "title": "Budgets",
+    "subtitle": "What each account should earn or spend in each month of a financial year. Compare it with the entries in Reports > Accounting.",
+    "new": "New budget",
+    "year": "Financial year",
+    "costCenter": "Cost center",
+    "general": "General (no cost center)",
+    "account": "Account",
+    "yearTotal": "Year total",
+    "yearTotalHint": "Write the amount of the year: it is spread evenly over the months.",
+    "hint": "Write a month, or the year total to spread it evenly. Costs are written above 0; accounts that reduce revenue or costs (returns, discounts) below 0. The company budget is all the budgets of the year together, so write an amount in one budget only.",
+    "search": "Account code or name",
+    "onlyWithAmounts": "Only accounts with amounts",
+    "notSaved": "Not saved yet",
+    "net": "Net result",
+    "costs": "Costs",
+    "changed": "Last change",
+    "empty": "No budgets yet. Press + to add one.",
+    "toList": "All budgets",
+    "excel": "Export to Excel (also the template to fill in)",
+    "importTitle": "Import from Excel",
+    "excelSavedOnly": "The file has the saved amounts: your changes are not in it until you save.",
+    "blocks": {
+      "R": "Revenue",
+      "C": "Cost of sales",
+      "E": "Expenses"
+    },
+    "noYears": "Add a financial year first (Administration > Financial periods).",
+    "yearRequired": "Choose the financial year.",
+    "noAmounts": "Write at least one amount.",
+    "leave": "The budget has changes that are not saved. Leave them?",
+    "saved": "Budget {{name}} saved.",
+    "confirmDelete": "Delete the budget {{name}}? This cannot be undone.",
+    "row": "Row {{n}}:",
+    "moreProblems": "and {{n}} more.",
+    "nothing": "No row of the file could be used.",
+    "partial": "{{n}} account(s) are ready. These rows have a problem and will be left out. Continue?",
+    "imported": "{{n}} account(s) filled in. Check the budget, then save it.",
+    "import": {
+      "noHeader": "The columns were not found: the file needs Account code and the months written as {{month}}. Export the budget to Excel and fill in that file.",
+      "otherYear": "The file has the month {{month}}, which is not in this financial year.",
+      "noCode": "No account code.",
+      "notFound": "{{code}} is not a revenue or expense account of the last level.",
+      "totalDiffers": "The year total is not the sum of the months: leave one of them empty.",
+      "twice": "{{code}} is in the file twice."
     }
   }
 }

@@ -11,6 +11,7 @@ import { Supplierservice } from '../../core/services/supplier/supplierservice';
 import { Customerservice } from '../../core/services/customer/customerservice';
 import { Categoryservice } from '../../core/services/category/categoryservice';
 import { Brandservice } from '../../core/services/brand/brandservice';
+import { Costcenterservice } from '../../core/services/finance/costcenterservice';
 import { Accountservice } from '../../core/services/finance/accountservice';
 import { Hrservice } from '../../core/services/hr/hrservice';
 import { AssetService } from '../../core/services/asset/assetservice';
@@ -58,6 +59,7 @@ export class Reports implements OnInit {
   private readonly categoryService = inject(Categoryservice);
   private readonly brandService = inject(Brandservice);
   private readonly accountService = inject(Accountservice);
+  private readonly costCenterService = inject(Costcenterservice);
   private readonly hrService = inject(Hrservice);
   private readonly assetService = inject(AssetService);
   private readonly productService = inject(Productservice);
@@ -78,6 +80,7 @@ export class Reports implements OnInit {
   categoryId = signal<number | null>(null);
   brandId = signal<number | null>(null);
   accountId = signal<number | null>(null);
+  costCenterId = signal<number | null>(null);
   departmentId = signal<number | null>(null);
   employeeId = signal<number | null>(null);
   leaveTypeId = signal<number | null>(null);
@@ -92,6 +95,7 @@ export class Reports implements OnInit {
   categories = signal<Option[]>([]);
   brands = signal<Option[]>([]);
   accounts = signal<Option[]>([]);
+  costCenters = signal<Option[]>([]);
   departments = signal<Option[]>([]);
   employees = signal<Option[]>([]);
   leaveTypes = signal<Option[]>([]);
@@ -107,9 +111,20 @@ export class Reports implements OnInit {
   sortKey = signal<string | null>(null);
   sortDesc = signal(false);
 
+  // Financial statements: the API sends the rows in their order with RowStyle, Indent and RowLevel (level of the
+  // chart of accounts), so they are not sorted; the details can be folded up to a level
+  readonly isStatement = computed(() => !!this.result()?.rows.length && 'RowStyle' in this.result()!.rows[0]);
+  readonly levels = computed(() => this.isStatement()
+    ? [...new Set(this.result()!.rows.map(r => r['RowLevel'] as number | null).filter((l): l is number => !!l))].sort((a, b) => a - b) : []);
+  maxLevel = signal<number | null>(null);
+
   readonly sortedRows = computed(() => {
     const result = this.result();
     if (!result) return [];
+    if (this.isStatement()) {
+      const max = this.maxLevel();
+      return max ? result.rows.filter(r => !r['RowLevel'] || r['RowLevel'] <= max) : result.rows;
+    }
     const key = this.sortKey();
     if (!key) return result.rows;
     const column = result.columns.find(c => c.key === key);
@@ -228,6 +243,10 @@ export class Reports implements OnInit {
         .map(a => ({ id: a.accountId, name: `${a.accountCode ?? ''} - ${this.pick(a.accountNameEn, a.accountNameAr)}` }))),
       error: fail('accounts')
     }));
+    once('costcenter', () => this.costCenterService.getAll().subscribe({
+      next: (list) => this.costCenters.set(sortByName(list.map(c => ({ id: c.costCenterId, name: this.pick(c.costCenterNameEn, c.costCenterNameAr) })))),
+      error: fail('cost centers')
+    }));
     once('department', () => this.hrService.lookups('departments').subscribe({
       next: (list) => this.departments.set(departmentPathOptions(list).map(o => ({ id: Number(o.id), name: o.label, search: o.searchText }))),   // in tree order
       error: fail('departments')
@@ -270,6 +289,7 @@ export class Reports implements OnInit {
     this.categoryId.set(null);
     this.brandId.set(null);
     this.accountId.set(null);
+    this.costCenterId.set(null);
     this.departmentId.set(null);
     this.employeeId.set(null);
     this.leaveTypeId.set(null);
@@ -314,6 +334,7 @@ export class Reports implements OnInit {
       productId: use('product', this.productId()),
       brandId: use('brand', this.brandId()),
       accountId: use('account', this.accountId()),
+      costCenterId: use('costcenter', this.costCenterId()),
       departmentId: use('department', this.departmentId()),
       employeeId: use('employee', this.employeeId()),
       leaveTypeId: use('leavetype', this.leaveTypeId()),
@@ -340,6 +361,7 @@ export class Reports implements OnInit {
   // ---- Table ----
 
   sortBy(column: ReportColumn): void {
+    if (this.isStatement()) return;
     if (this.sortKey() === column.key) {
       this.sortDesc.set(!this.sortDesc());
     } else {
@@ -385,6 +407,7 @@ export class Reports implements OnInit {
   }
 
   cell(column: ReportColumn, row: Record<string, any>): string {
+    if (this.isStatement() && (row[column.key] ?? '') === '' && column.type !== 'i18n') return '';   // headings have no figures
     return this.format(column, this.rawValue(column, row));
   }
 
@@ -404,6 +427,7 @@ export class Reports implements OnInit {
     if (this.uses('customer') && this.customerId()) parts.push(`${t('reports.filters.customer')}: ${name(this.customers(), this.customerId())}`);
     if (this.uses('category') && this.categoryId()) parts.push(`${t('reports.filters.category')}: ${name(this.categories(), this.categoryId())}`);
     if (this.uses('brand') && this.brandId()) parts.push(`${t('reports.filters.brand')}: ${name(this.brands(), this.brandId())}`);
+    if (this.uses('costcenter') && this.costCenterId()) parts.push(`${t('reports.filters.costCenter')}: ${name(this.costCenters(), this.costCenterId())}`);
     if (this.uses('product') && this.productId()) parts.push(`${t('reports.filters.product')}: ${this.productText()}`);
     if (this.uses('account') && this.accountId()) parts.push(`${t('reports.filters.account')}: ${name(this.accounts(), this.accountId())}`);
     if (this.uses('department') && this.departmentId()) parts.push(`${t('reports.filters.department')}: ${name(this.departments(), this.departmentId())}`);
@@ -440,7 +464,8 @@ export class Reports implements OnInit {
       ...this.filterSummary().map(escape),
       '',
       result.columns.map(c => escape(this.transloco.translate('reports.cols.' + c.key))).join(','),
-      ...this.sortedRows().map(row => result.columns.map(c => escape(plain(c, this.rawValue(c, row)))).join(','))
+      ...this.sortedRows().map(row => result.columns.map(c => escape(
+        (c.type === 'i18n' && row['Indent'] ? '    '.repeat(row['Indent']) : '') + plain(c, this.rawValue(c, row)))).join(','))
     ];
     const totals = this.totals();
     if (totals) {

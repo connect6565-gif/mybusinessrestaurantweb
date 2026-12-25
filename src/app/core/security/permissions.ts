@@ -32,6 +32,7 @@ export const Permission = {
   Stock: 'stock',
   ProductLedger: 'productledger',
   StockAlerts: 'stockalerts',        // low / out / negative / over stock, lots expiring (and the navbar bell)
+  Budgets: 'budgets',
   AccountingPost: 'accountingpost',   // post inventory / POS transactions to accounting
   BarcodeLabels: 'barcodelabels',     // print barcode labels of products
   // Sales

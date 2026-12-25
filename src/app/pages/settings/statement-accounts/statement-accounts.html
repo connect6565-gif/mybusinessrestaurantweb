@@ -1,0 +1,37 @@
+<ng-container *transloco="let t">
+<div class="bg-white rounded-xl shadow-sm border border-gray-200">
+    <div class="px-4 py-3 bg-gray-50 border-b border-gray-200 rounded-t-xl">
+        <h2 class="font-bold text-gray-700"><i class="fa-solid fa-scale-balanced text-blue-600 me-2"></i>{{ t('settings.statements.title') }}</h2>
+        <p class="text-xs text-gray-500 mt-1">{{ t('settings.statements.hint') }}</p>
+    </div>
+    <div class="p-4 text-sm divide-y divide-gray-100">
+        @for (g of groups(); track g.section) {
+        <div class="py-3 first:pt-0 last:pb-0 space-y-2">
+            <div class="flex flex-wrap items-center gap-2">
+                <span class="font-semibold text-gray-700">{{ t('settings.statements.sections.' + g.section + '.name') }}</span>
+                @if (g.isDefault) {
+                <span class="text-xs rounded-full bg-amber-50 text-amber-800 px-2 py-0.5">{{ t('settings.statements.suggested') }}</span>
+                } @else {
+                <button type="button" (click)="suggest(g)" [disabled]="busy()" class="text-xs text-blue-700 underline">{{ t('settings.statements.useSuggestion') }}</button>
+                }
+            </div>
+            <p class="text-xs text-gray-500">{{ t('settings.statements.sections.' + g.section + '.hint') }}</p>
+            <div class="flex flex-wrap gap-2">
+                @for (a of g.accounts; track a.accountId) {
+                <span class="inline-flex items-center gap-2 rounded-full border border-blue-200 bg-blue-50 text-blue-900 px-3 py-1">
+                    <span><span class="font-mono text-xs" dir="ltr">{{ a.accountCode }}</span> {{ name(a) }}</span>
+                    <button type="button" (click)="remove(g, a.accountId)" [disabled]="busy()" class="text-blue-400 hover:text-red-600" [title]="t('common.delete')"><i class="fa-solid fa-xmark"></i></button>
+                </span>
+                } @empty { <span class="text-gray-400">{{ t('settings.statements.none') }}</span> }
+            </div>
+            <div class="w-full sm:w-[32rem]">
+                @for (n of [g.accounts.length]; track n) {   <!-- a new, empty box after every change -->
+                <app-search-select [options]="options()[g.section] ?? []" [selected]="null" (picked)="add(g, $event)" [disabled]="busy()"
+                    [placeholder]="t('settings.statements.add')" [noResultsText]="t('common.noResults')" />
+                }
+            </div>
+        </div>
+        }
+    </div>
+</div>
+</ng-container>

@@ -1,0 +1,144 @@
+<ng-container *transloco="let t">
+<div class="min-h-screen bg-gray-50 p-2 space-y-2">
+
+    <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-3 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+                <h1 class="text-2xl font-bold text-gray-800">{{ t('budgets.title') }}</h1>
+                <p class="text-xs text-gray-500">{{ t('budgets.subtitle') }}</p>
+            </div>
+            <div class="flex gap-2">
+                <button type="button" (click)="newBudget()" class="toolbar-btn" [title]="t('budgets.new')"><i class="fas fa-plus"></i></button>
+                @if (isOpen()) {
+                <button type="button" (click)="save()" class="toolbar-btn" [disabled]="isBusy()" [title]="t('common.save')">
+                    <i class="fas" [class.fa-save]="!isBusy()" [class.fa-spinner]="isBusy()" [class.fa-spin]="isBusy()"></i>
+                </button>
+                <button type="button" (click)="downloadExcel()" class="toolbar-btn" [title]="t('budgets.excel')"><i class="fas fa-file-export"></i></button>
+                <button type="button" (click)="file.click()" class="toolbar-btn" [disabled]="isBusy()" [title]="t('budgets.importTitle')"><i class="fas fa-file-excel"></i></button>
+                <input #file type="file" class="hidden" accept=".xlsx,.csv" (change)="importExcel(file)">
+                <button type="button" (click)="closeBudget()" class="toolbar-btn" [title]="t('budgets.toList')"><i class="fas fa-list"></i></button>
+                }
+                <app-toolbar-back />
+            </div>
+        </div>
+
+        @if (isOpen()) {
+        <div class="grid grid-cols-1 md:grid-cols-4 gap-3 text-sm">
+            <label class="flex flex-col gap-1">
+                <span class="font-semibold text-gray-700">{{ t('budgets.year') }} *</span>
+                <select (change)="setYear(+$any($event.target).value)">
+                    @for (y of options().years; track y.financialYearId) {
+                    <option [value]="y.financialYearId" [selected]="y.financialYearId === yearId()">{{ y.yearName }}</option>
+                    }
+                </select>
+            </label>
+            <label class="flex flex-col gap-1">
+                <span class="font-semibold text-gray-700">{{ t('budgets.costCenter') }}</span>
+                <select (change)="setCostCenter($any($event.target).value)">
+                    <option value="" [selected]="costCenterId() === null">{{ t('budgets.general') }}</option>
+                    @for (c of costCenters(); track c.costCenterId) {
+                    <option [value]="c.costCenterId" [selected]="c.costCenterId === costCenterId()">{{ pick(c.costCenterNameEn, c.costCenterNameAr) }}</option>
+                    }
+                </select>
+            </label>
+            <label class="flex flex-col gap-1 md:col-span-2">
+                <span class="font-semibold text-gray-700">{{ t('common.note') }}</span>
+                <input type="text" maxlength="500" class="px-3" [value]="notes()" (input)="notes.set($any($event.target).value); changed.set(true)">
+            </label>
+        </div>
+        <p class="text-xs text-gray-500">{{ t('budgets.hint') }}</p>
+        }
+    </div>
+
+    @if (isOpen()) {
+    <div class="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
+        <div class="p-3 border-b flex flex-wrap items-center gap-3 text-sm">
+            <input type="search" class="w-64 px-3 py-1.5" [value]="search()" (input)="search.set($any($event.target).value)" [placeholder]="t('budgets.search')">
+            <label class="flex items-center gap-2 text-gray-600">
+                <input type="checkbox" [checked]="onlyWithAmounts()" (change)="onlyWithAmounts.set($any($event.target).checked)">
+                {{ t('budgets.onlyWithAmounts') }}
+            </label>
+            @if (changed()) { <span class="ms-auto text-xs font-semibold text-amber-800 bg-amber-50 rounded-full px-3 py-1">{{ t('budgets.notSaved') }}</span> }
+        </div>
+        <div class="overflow-auto max-h-[70vh]">
+            <table class="text-sm text-start w-full">
+                <thead class="text-xs font-semibold text-gray-600 bg-gray-50 sticky top-0 z-20">
+                    <tr class="border-b">
+                        <th class="px-3 py-2 sticky start-0 bg-gray-50 min-w-64">{{ t('budgets.account') }}</th>
+                        <th class="px-2 py-2 text-end">{{ t('budgets.yearTotal') }}</th>
+                        @for (m of months(); track m) { <th class="px-2 py-2 text-end whitespace-nowrap" dir="ltr">{{ m }}</th> }
+                    </tr>
+                </thead>
+                <tbody>
+                    @for (b of blocks(); track b.key) {
+                    <tr class="bg-gray-100 font-bold border-b">
+                        <td class="px-3 py-2 sticky start-0 bg-gray-100">{{ t('budgets.blocks.' + b.key) }}</td>
+                        <td class="px-2 py-2 text-end font-mono" dir="ltr">{{ total(b.totals) / 1000 | number:'1.3-3' }}</td>
+                        @for (v of b.totals; track $index) { <td class="px-2 py-2 text-end font-mono" dir="ltr">{{ v / 1000 | number:'1.3-3' }}</td> }
+                    </tr>
+                    @for (a of b.rows; track a.accountId) {
+                    <tr class="border-b border-gray-100 hover:bg-gray-50">
+                        <td class="px-3 py-1 sticky start-0 bg-white"><span class="font-mono text-xs text-gray-500" dir="ltr">{{ a.accountCode }}</span><span class="ms-2">{{ pick(a.accountNameEn, a.accountNameAr) }}</span></td>
+                        <td class="px-1 py-1 text-end">
+                            <input type="text" inputmode="decimal" dir="ltr" class="!w-28 px-2 py-1 !text-end font-semibold !bg-indigo-50" [title]="t('budgets.yearTotalHint')"
+                                [value]="text(rowTotal(a.accountId))" (change)="setAmount(a.accountId, -1, $any($event.target))">
+                        </td>
+                        @for (m of months(); track m; let i = $index) {
+                        <td class="px-1 py-1 text-end">
+                            <input type="text" inputmode="decimal" dir="ltr" class="!w-24 px-2 py-1 !text-end" [value]="text(amount(a.accountId, i))"
+                                [attr.aria-label]="a.accountCode + ' ' + m" (change)="setAmount(a.accountId, i, $any($event.target))">
+                        </td>
+                        }
+                    </tr>
+                    }
+                    }
+                </tbody>
+                <tfoot class="sticky bottom-0 z-10">
+                    <tr class="bg-blue-50 font-bold border-t-2 border-gray-300">
+                        <td class="px-3 py-2 sticky start-0 bg-blue-50">{{ t('budgets.net') }}</td>
+                        <td class="px-2 py-2 text-end font-mono" dir="ltr" [class.text-red-600]="total(net()) < 0">{{ total(net()) / 1000 | number:'1.3-3' }}</td>
+                        @for (v of net(); track $index) { <td class="px-2 py-2 text-end font-mono" dir="ltr" [class.text-red-600]="v < 0">{{ v / 1000 | number:'1.3-3' }}</td> }
+                    </tr>
+                </tfoot>
+            </table>
+        </div>
+    </div>
+    } @else {
+    <div class="bg-white rounded-xl shadow-sm border border-gray-200 overflow-x-auto">
+        <table class="w-full text-sm text-start">
+            <thead class="text-xs font-semibold text-gray-600 bg-gray-50">
+                <tr class="border-b">
+                    <th class="px-3 py-2">{{ t('budgets.year') }}</th>
+                    <th class="px-3 py-2">{{ t('budgets.costCenter') }}</th>
+                    <th class="px-3 py-2 text-end">{{ t('budgets.blocks.R') }}</th>
+                    <th class="px-3 py-2 text-end">{{ t('budgets.costs') }}</th>
+                    <th class="px-3 py-2 text-end">{{ t('budgets.net') }}</th>
+                    <th class="px-3 py-2">{{ t('common.note') }}</th>
+                    <th class="px-3 py-2">{{ t('budgets.changed') }}</th>
+                    <th class="px-3 py-2 text-center">{{ t('common.actions') }}</th>
+                </tr>
+            </thead>
+            <tbody>
+                @for (b of budgets(); track b.budgetId) {
+                <tr class="border-b border-gray-100 hover:bg-gray-50 cursor-pointer" (click)="openBudget(b)">
+                    <td class="px-3 py-2 font-semibold">{{ b.yearName }}</td>
+                    <td class="px-3 py-2">{{ pick(b.costCenterNameEn, b.costCenterNameAr) || t('budgets.general') }}</td>
+                    <td class="px-3 py-2 text-end font-mono" dir="ltr">{{ b.revenue | number:'1.3-3' }}</td>
+                    <td class="px-3 py-2 text-end font-mono" dir="ltr">{{ b.costs | number:'1.3-3' }}</td>
+                    <td class="px-3 py-2 text-end font-mono" dir="ltr" [class.text-red-600]="b.revenue < b.costs">{{ b.revenue - b.costs | number:'1.3-3' }}</td>
+                    <td class="px-3 py-2">{{ b.notes }}</td>
+                    <td class="px-3 py-2 text-xs text-gray-500"><span dir="ltr">{{ b.changedAt | date:'dd-MM-yyyy HH:mm' }}</span> {{ b.changedByName }}</td>
+                    <td class="px-3 py-2 text-center whitespace-nowrap" (click)="$event.stopPropagation()">
+                        <button type="button" (click)="openBudget(b)" class="text-gray-400 hover:text-blue-600 px-2" [title]="t('common.edit')"><i class="fa-solid fa-pen"></i></button>
+                        <button type="button" (click)="remove(b)" class="text-gray-400 hover:text-red-600 px-2" [title]="t('common.delete')"><i class="fa-solid fa-trash"></i></button>
+                    </td>
+                </tr>
+                } @empty {
+                <tr><td colspan="8" class="px-3 py-10 text-center text-gray-400">{{ isLoading() ? t('common.loading') : t('budgets.empty') }}</td></tr>
+                }
+            </tbody>
+        </table>
+    </div>
+    }
+</div>
+</ng-container>

@@ -107,6 +107,7 @@ export const routes: Routes = [
                 { path: 'accounts', loadComponent: () => import('./pages/finance/account/account').then((c) => c.Account), title: 'Accounts', data: { permission: Permission.Accounts } },
                 { path: 'accounttypes', loadComponent: () => import('./pages/finance/accounttypes/accounttypes').then((c) => c.AccountTypes), title: 'Account Types', data: { permission: Permission.Accounts } },
                 { path: 'accountlevels', loadComponent: () => import('./pages/account-level/account-level').then((c) => c.AccountLevel), title: 'Account Levels', data: { permission: Permission.Accounts } },
+                { path: 'budgets', loadComponent: () => import('./pages/finance/budgets/budgets').then((c) => c.Budgets), title: 'Budgets', data: { permission: Permission.Budgets } },
                 { path: 'costcenters', loadComponent: () => import('./pages/finance/costcenter/costcenter').then((c) => c.Costcenterpage), title: 'Cost Centers', data: { permission: Permission.CostCenters } },
                 { path: 'financialperiods', loadComponent: () => import('./pages/finance/financialperiods/financialperiods').then((c) => c.Financialperiods), title: 'Financial Periods', data: { permission: Permission.FinancialPeriods } },
                 { path: 'purchaseorders', loadComponent: () => import('./pages/inventory/purchaseorders/purchaseorders').then((c) => c.Purchaseorders), title: 'Purchase Orders', data: { permission: Permission.PurchaseOrder } },

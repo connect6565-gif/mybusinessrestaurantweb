@@ -105,6 +105,7 @@ export const MENUS: Menu[] = [
       { route: '/receiptvoucher', label: 'nav.receiptVouchers', permission: Permission.ReceiptVouchers },
       { route: '/paymentvoucher', label: 'nav.paymentVouchers', permission: Permission.PaymentVouchers },
       { route: '/accountingpost', label: 'nav.accountingPost', permission: Permission.AccountingPost },
+      { route: '/budgets', label: 'nav.budgets', permission: Permission.Budgets },
       { route: '/accounts', label: 'nav.accounts', permission: Permission.Accounts, section: 'nav.accountingSettings' },
       { route: '/accountlevels', label: 'nav.accountLevels', permission: Permission.Accounts, section: 'nav.accountingSettings' },
       { route: '/accounttypes', label: 'nav.accountTypes', permission: Permission.Accounts, section: 'nav.accountingSettings' },

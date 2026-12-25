@@ -25,7 +25,7 @@ const ICONS: Record<string, string> = {
   '/stocktaking-devices': 'fa-mobile-screen', '/production': 'fa-industry', '/recipes': 'fa-book-open', '/stock': 'fa-boxes-stacked',
   '/stockalerts': 'fa-bell', '/productledger': 'fa-book', '/seriallookup': 'fa-barcode',
   '/category': 'fa-sitemap', '/brandlist': 'fa-copyright', '/products': 'fa-box', '/productlookups': 'fa-list-ul', '/specialprices': 'fa-tags',
-  '/voucher': 'fa-book', '/receiptvoucher': 'fa-file-import', '/paymentvoucher': 'fa-file-export', '/accountingpost': 'fa-paper-plane',
+  '/voucher': 'fa-book', '/receiptvoucher': 'fa-file-import', '/paymentvoucher': 'fa-file-export', '/accountingpost': 'fa-paper-plane', '/budgets': 'fa-scale-balanced',
   '/accounts': 'fa-folder-tree', '/accounttypes': 'fa-tags', '/costcenters': 'fa-diagram-project', '/financialperiods': 'fa-calendar-days',
   '/hr/employees': 'fa-id-badge', '/hr/orgchart': 'fa-sitemap', '/hr/leaves': 'fa-plane-departure', '/hr/payroll': 'fa-money-check-dollar', '/hr/overtime': 'fa-business-time', '/hr/adjustments': 'fa-scale-balanced', '/hr/loans': 'fa-hand-holding-dollar', '/hr/salarychanges': 'fa-arrow-trend-up',
   '/attendance/clock': 'fa-fingerprint', '/attendance/daily': 'fa-calendar-check',

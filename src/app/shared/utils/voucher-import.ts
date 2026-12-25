@@ -39,7 +39,7 @@ const COLUMNS: Record<'code' | 'name' | 'debit' | 'credit' | 'costCenter' | 'des
 type Why = (key: string, params?: object) => string;
 
 // '' = 0; "1,250.500" and "1,250,000" = thousands; "12,5" = 12.5; "1,250" can be either: refused
-function amountOf(text: string, why: Why): { value: number; problem: string | null } {
+export function amountOf(text: string, why: Why, allowNegative = false): { value: number; problem: string | null } {
   const fail = (key: string) => ({ value: 0, problem: why(key, { text }) });
   const v = latinDigits(text).replace(/٫/g, '.').replace(/٬/g, ',').replace(/[\s\u00a0\u200e\u200f]/g, '');
   if (v === '' || v === '-') return { value: 0, problem: null };
@@ -51,7 +51,7 @@ function amountOf(text: string, why: Why): { value: number; problem: string | nu
   const value = Math.round(n * 1000) / 1000;
   // A calculated cell can end in 0.30000000000000004: the same amount. A real fourth decimal is not
   if (Math.abs(n - value) > 0.000001) return fail('decimals');
-  return value < 0 ? fail('negative') : { value, problem: null };
+  return value < 0 && !allowNegative ? fail('negative') : { value, problem: null };
 }
 
 export function matchVoucherRows(sheet: string[][], accounts: IAccount[], costCenters: Costcenter[], why: Why):

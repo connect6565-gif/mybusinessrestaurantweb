@@ -136,6 +136,14 @@
                             [placeholder]="isRequired('account') ? t('reports.chooseAccount') : t('reports.all')" [noResultsText]="t('common.noResults')" />
                     </label>
                     }
+                    @if (uses('costcenter')) {
+                    <label class="flex flex-col gap-1">
+                        <span class="font-semibold text-gray-700">{{ t('reports.filters.costCenter') }}</span>
+                        <app-search-select class="block min-w-48" [selected]="costCenterId()" (picked)="costCenterId.set($event)"
+                            [options]="costCenters() | searchOptions:'id':'name'" [noneLabel]="t('reports.all')"
+                            [placeholder]="t('reports.all')" [noResultsText]="t('common.noResults')" />
+                    </label>
+                    }
                     @if (uses('department')) {
                     <label class="flex flex-col gap-1">
                         <span class="font-semibold text-gray-700">{{ t('reports.filters.department') }}</span>
@@ -186,12 +194,24 @@
                     {{ t('reports.messages.truncated', { max: r.maxRows }) }}
                 </div>
                 }
+                @if (levels().length > 1) {
+                <label class="no-print flex items-center gap-2 text-sm border-b border-gray-200 p-2">
+                    <span class="font-semibold text-gray-700">{{ t('reports.detail') }}</span>
+                    <select class="!w-auto" [value]="maxLevel() ?? ''" (change)="maxLevel.set(numberOrNull($any($event.target).value))">
+                        <option value="">{{ t('reports.allAccounts') }}</option>
+                        @for (l of levels(); track l; let last = $last) {
+                        @if (!last) { <option [value]="l" [selected]="maxLevel() === l">{{ t('reports.upToLevel', { n: l }) }}</option> }
+                        }
+                    </select>
+                </label>
+                }
                 <div class="overflow-x-auto">
                     <table class="w-full text-sm text-start">
                         <thead class="text-xs font-semibold text-gray-600 uppercase bg-gray-50">
                             <tr class="border-b border-gray-200">
                                 @for (column of r.columns; track column.key) {
-                                <th class="px-3 py-2 whitespace-nowrap cursor-pointer select-none hover:text-gray-900"
+                                <th class="px-3 py-2 whitespace-nowrap select-none"
+                                    [class.cursor-pointer]="!isStatement()" [class.hover:text-gray-900]="!isStatement()"
                                     [class.text-end]="isNumeric(column)" (click)="sortBy(column)">
                                     {{ t('reports.cols.' + column.key) }}
                                     @if (sortKey() === column.key) {
@@ -203,9 +223,12 @@
                         </thead>
                         <tbody>
                             @for (row of sortedRows(); track $index) {
-                            <tr class="border-b border-gray-100 hover:bg-gray-50">
+                            <tr class="border-b border-gray-100 hover:bg-gray-50" [class.font-bold]="row['RowStyle'] === 'head' || row['RowStyle'] === 'total' || row['RowStyle'] === 'grand'"
+                                [class.font-semibold]="row['RowStyle'] === 'group' || row['RowStyle'] === 'sub'" [class.bg-gray-50]="row['RowStyle'] === 'head' || row['RowStyle'] === 'total'"
+                                [class.bg-blue-50]="row['RowStyle'] === 'grand'">
                                 @for (column of r.columns; track column.key) {
                                 <td class="px-3 py-1.5" [class.text-end]="isNumeric(column)" [class.whitespace-nowrap]="isNumeric(column) || column.type === 'date' || column.type === 'datetime'"
+                                    [style.padding-inline-start.rem]="column.type === 'i18n' && row['Indent'] ? 0.75 + row['Indent'] * 1.25 : null"
                                     [class.text-red-600]="isNumeric(column) && rawValue(column, row) < 0">
                                     {{ cell(column, row) }}
                                 </td>
