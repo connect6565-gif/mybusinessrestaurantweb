@@ -1,9 +1,13 @@
 import { Component, computed, inject, OnInit, signal } from '@angular/core';
-import { DatePipe } from '@angular/common';
+import { DatePipe, DecimalPipe } from '@angular/common';
 import { TranslocoDirective, TranslocoService } from '@jsverse/transloco';
 import { Observable } from 'rxjs';
 import { FinancialPeriod, FinancialPeriodService, FinancialYear, GenerateResult } from '../../../core/services/finance/financialperiodservice';
 import { DateInput } from '../../../shared/components/date-input/date-input';
+import { UserStateService } from '../../../core/services/auth/user-state-service';
+import { YearClosingService } from '../../../core/services/finance/yearclosingservice';
+import { Permission } from '../../../core/security/permissions';
+import { YearClosing } from './year-closing/year-closing';
 
 import { NoticeService } from '../../../core/services/notice/notice-service';
 // Administration > Financial periods: the date ranges users may work in. Receiving, supplier returns, transfers,
@@ -11,7 +15,7 @@ import { NoticeService } from '../../../core/services/notice/notice-service';
 // or cancelled only when their date is in an open period. The database enforces it for every screen and device.
 @Component({
   selector: 'app-financialperiods',
-  imports: [DateInput, TranslocoDirective, DatePipe],
+  imports: [DateInput, TranslocoDirective, DatePipe, DecimalPipe, YearClosing],
   templateUrl: './financialperiods.html',
 })
 export class Financialperiods implements OnInit {
@@ -101,6 +105,36 @@ export class Financialperiods implements OnInit {
       this.newPeriod.update(p => ({ ...p, financialYearId: this.defaultMaster() }));
       this.notice.say(this.transloco.translate('periods.messages.masterDeleted', { name: m.yearName }), 'success');
     });
+  }
+
+  // Year-end closing: it makes a journal voucher, so it needs that permission too (also: accounting is licensed)
+  private readonly closingService = inject(YearClosingService);
+  readonly canCloseYear = inject(UserStateService).hasPermission(Permission.Voucher);
+  closingYear = signal<FinancialYear | null>(null);
+
+  // The months of a closed year stay closed until the closing is undone
+  isYearClosed(id: number | null | undefined): boolean {
+    return this.masters().some(m => m.financialYearId === id && !!m.closedAt);
+  }
+
+  yearClosed(): void {
+    this.closingYear.set(null);
+    this.reload();
+  }
+
+  async reopenYear(m: FinancialYear): Promise<void> {
+    if (!(await this.notice.ask(this.transloco.translate(m.closingVoucherCode ? 'periods.closing.confirmUndo' : 'periods.closing.confirmUndoEmpty',
+      { name: m.yearName, code: m.closingVoucherCode }), { danger: true }))) return;
+    this.run(this.closingService.reopen(m.financialYearId), () => {
+      this.notice.say(this.transloco.translate('periods.closing.undone', { name: m.yearName }), 'success');
+      this.reload();
+    });
+  }
+
+  private reload(): void {
+    this.service.list().subscribe({ next: (list) => this.periods.set(this.normalize(list)), error: (err) => this.showError(err) });
+    this.loadMasters();
+    this.service.refreshStatus();
   }
 
   private loadMasters(): void {

@@ -29,6 +29,11 @@ export interface FinancialYear {
   dateTo: string;
   periods: number;
   openPeriods: number;
+  closedAt?: string | null;            // closed at year end: nothing dated up to its last day can be saved
+  closedByName?: string | null;
+  closingNet?: number | null;          // + profit, - loss
+  closingVoucherId?: number | null;
+  closingVoucherCode?: string | null;  // none: there was nothing to close
 }
 
 export interface GenerateResult {

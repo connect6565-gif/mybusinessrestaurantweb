@@ -1504,6 +1504,15 @@
       "cheque": "Cheque",
       "chequeHint": "Vouchers paid by it have a cheque number and date; payment vouchers also a payee and print the cheque."
     },
+    "closing": {
+      "title": "Year-end closing",
+      "hint": "The equity account the profit or loss of a closed year goes to (Administration > Financial periods > Close the year).",
+      "account": "Retained earnings account",
+      "placeholder": "Search by code or name",
+      "required": "Choose the retained earnings account.",
+      "suggested": "Suggested: press Save to use it.",
+      "none": "No equity account takes entries yet: add one on the last level of the chart of accounts, under Equity (for example Retained Earnings), then choose it here."
+    },
     "chequeNumbers": {
       "title": "Cheque numbers",
       "hint": "The cheque book of each bank account: payment vouchers get the next number automatically, or the number is typed.",
@@ -1790,6 +1799,10 @@
       "trial-balance": {
         "title": "Trial Balance",
         "description": "Opening balance, period debit and credit, and closing balance per account."
+      },
+      "trial-balance-before-closing": {
+        "title": "Trial Balance Before Closing",
+        "description": "The trial balance without the year-end closing entries: what revenue and expenses were."
       },
       "account-statement": {
         "title": "Account Statement",
@@ -3082,6 +3095,56 @@
     "symbol": "Symbol"
   },
   "periods": {
+    "closing": {
+      "button": "Close the year",
+      "title": "Close the year {{name}}",
+      "hint": "One closing voucher on the last day of the year brings revenue and expenses to zero and moves the net result to retained earnings. The year and its months are then closed.",
+      "first": "Do this first:",
+      "open": "Open the page",
+      "profit": "Net profit",
+      "loss": "Net loss",
+      "goesTo": "Goes to",
+      "retained": "Retained earnings (not chosen yet)",
+      "nothing": "Revenue and expenses have no balance: the year is closed without a voucher.",
+      "total": "Total",
+      "recheck": "Check again",
+      "close": "Close the year",
+      "confirm": "Close the year {{name}}? Nothing dated up to its last day can be saved, changed or cancelled any more. You can undo the closing later.",
+      "closed": "The year {{name}} is closed. Closing voucher: {{code}}.",
+      "closedEmpty": "The year {{name}} is closed. There was nothing to move, so no voucher was made.",
+      "isClosed": "The year {{name}} is closed",
+      "voucher": "Closing voucher",
+      "undo": "Undo the closing",
+      "confirmUndo": "Undo the closing of {{name}}? The closing voucher {{code}} is cancelled and the months it closed are opened again.",
+      "confirmUndoEmpty": "Undo the closing of {{name}}? The months it closed are opened again.",
+      "undone": "The closing of {{name}} was undone.",
+      "problems": {
+        "closed": "This year is closed already.",
+        "notEnded": "The year has not ended: it can be closed from {{detail}} on.",
+        "laterClosed": "A later year is closed already: {{detail}}.",
+        "earlierOpen": "An earlier year is not closed yet: {{detail}}. Years are closed in order.",
+        "noAccount": "Choose the retained earnings account in the accounting settings.",
+        "noLastPeriod": "No period covers the last day of the year ({{detail}}): add it.",
+        "saved": "Saved, not posted – {{detail}}: {{n}}. Post or cancel them.",
+        "savedBefore": "Vouchers dated before this year that are saved, not posted: {{n}}. Post or cancel them.",
+        "noZRead": "Till sales and returns of the year that no Z read has closed: {{n}}. Close the Z read, then post it.",
+        "badAccount": "Accounts with a balance that take no entries (not active, or not on the last level): {{detail}}. Activate them until the year is closed.",
+        "noNature": "Accounts with entries but without a nature: {{detail}}. Set the nature of their top-level account.",
+        "before": "{{n}} voucher(s) dated before this year have revenue or expenses that were never closed: this closing includes them.",
+        "pending": "Not posted to accounting yet – {{detail}}: {{n}}."
+      },
+      "documents": {
+        "receiving": "Receiving",
+        "supplierreturn": "Supplier returns",
+        "transfer": "Transfers",
+        "stockadjustment": "Stock adjustments",
+        "production": "Production",
+        "voucher": "Vouchers",
+        "salesinvoice": "Sales invoices",
+        "customerreceipt": "Customer receipts",
+        "salesinvoicereturn": "Sales invoice returns"
+      }
+    },
     "title": "Financial periods",
     "subtitle": "Users can work only in the dates of an open period: receiving, supplier returns, transfers, stock adjustments, production, vouchers, sales invoices, customer receipts, POS and shop sales and sales returns cannot be saved, changed, posted, unposted or cancelled unless an open period covers their date. A period cannot be closed while it still has saved (not posted) documents.",
     "year": "Year",

@@ -111,6 +111,11 @@
     <app-cheque-numbers />
     }
 
+    @if (group === 'accounting') {
+    <!-- Year-end closing: the retained earnings account -->
+    <app-closing-account />
+    }
+
     @if (group === 'common') {
     <!-- Decimal places of prices: entered and shown with these everywhere -->
     <div class="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">

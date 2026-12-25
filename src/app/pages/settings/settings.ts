@@ -17,6 +17,7 @@ import { StockAlertSettingsPanel } from './stockalert-settings/stockalert-settin
 import { VoucherPaymentMethodsPanel } from './voucher-payment-methods/voucher-payment-methods';
 import { PaymentMethodsPanel } from './payment-methods/payment-methods';
 import { ChequeNumbersPanel } from './cheque-numbers/cheque-numbers';
+import { ClosingAccountPanel } from './closing-account/closing-account';
 import { ToolbarBack } from '../../shared/components/toolbar-back/toolbar-back';
 // Which settings a page shows: the common ones (Administration > Settings) or one module's (its own menu)
 export type SettingsGroup = 'common' | 'products' | 'purchasing' | 'inventory' | 'sales' | 'shop' | 'accounting';
@@ -37,7 +38,7 @@ interface TreeLevelRow {
 //   accounting  /accounting/settings   receipt / payment voucher methods, cheque numbers
 @Component({
   selector: 'app-settings',
-  imports: [ToolbarBack, SearchSelect, SearchOptionsPipe, TranslocoDirective, NonNegative, WhatsAppSettingsPanel, StockAlertSettingsPanel, PaymentMethodsPanel, VoucherPaymentMethodsPanel, ChequeNumbersPanel],
+  imports: [ToolbarBack, SearchSelect, SearchOptionsPipe, TranslocoDirective, NonNegative, WhatsAppSettingsPanel, StockAlertSettingsPanel, PaymentMethodsPanel, VoucherPaymentMethodsPanel, ChequeNumbersPanel, ClosingAccountPanel],
   templateUrl: './settings.html',
 })
 export class Settings implements OnInit {
