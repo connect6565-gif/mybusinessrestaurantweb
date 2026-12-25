@@ -49,6 +49,8 @@
                         <button type="button" (click)="openSearchModal()" class="toolbar-btn" [title]="t('common.search')">
                             <i class="fas fa-search"></i>
                         </button>
+                        <button type="button" (click)="openImport()" class="toolbar-btn" [disabled]="isReadOnly()"
+                            [title]="isReadOnly() ? readOnlyMessage() : t('voucher.import.title')"><i class="fas fa-file-excel"></i></button>
                         <app-toolbar-back />
                     </div>
                 </div>
@@ -233,13 +235,6 @@
                                             <!-- The hidden ID inside this specific row -->
                                             <input type="hidden" formControlName="accountId" />
 
-                                            <datalist id="accountDataList">
-                                                @for (account of filteredAccounts; track account.accountId) {
-                                                <option [value]="account.accountCode + ' - ' + account.accountNameEn">
-                                                    {{ account.accountNameAr }}
-                                                </option>
-                                                }
-                                            </datalist>
                                         </td>
 
                                         <!-- Cost Center -->
@@ -311,6 +306,83 @@
         <app-voucher-attachments [voucherId]="savedVoucherId()" [cancelled]="isCancelled()" />
     </form>
 </div>
+
+<!-- The accounts offered while typing: one list for all the lines -->
+<datalist id="accountDataList">
+    @for (account of filteredAccounts; track account.accountId) {
+    <option [value]="account.accountCode + ' - ' + account.accountNameEn">{{ account.accountNameAr }}</option>
+    }
+</datalist>
+
+<!-- Lines from Excel: check the file, then add the lines it matched -->
+@if (importOpen()) {
+<div class="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4" (click)="importOpen.set(false)">
+    <div class="bg-white rounded-xl shadow-xl w-full max-w-5xl p-4 space-y-3 text-sm max-h-[92vh] flex flex-col" (click)="$event.stopPropagation()">
+        <div class="flex items-center justify-between">
+            <h2 class="text-lg font-bold text-gray-800"><i class="fas fa-file-excel me-2 text-green-700"></i>{{ t('voucher.import.title') }}</h2>
+            <button type="button" (click)="importOpen.set(false)" class="text-gray-400 hover:text-gray-700" [title]="t('common.close')"><i class="fa-solid fa-xmark text-lg"></i></button>
+        </div>
+        <p class="text-xs text-gray-500">{{ t('voucher.import.hint') }}</p>
+        <div class="flex flex-wrap items-center gap-2">
+            <label class="cursor-pointer bg-blue-600 text-white px-4 py-2 rounded-lg font-semibold hover:bg-blue-700">
+                <i class="fa-solid me-1" [class.fa-folder-open]="!importBusy()" [class.fa-spinner]="importBusy()" [class.fa-spin]="importBusy()"></i>{{ t('receiving.import.choose') }}
+                <input #importFile type="file" class="hidden" accept=".xlsx,.csv" [disabled]="importBusy()" (change)="readImportFile(importFile)">
+            </label>
+            @if (importFileName()) { <span class="text-gray-600"><i class="fa-regular fa-file me-1"></i>{{ importFileName() }}</span> }
+            <span class="ms-auto text-xs text-gray-500">{{ t('receiving.import.template') }}:</span>
+            <button type="button" (click)="downloadImportTemplate('en')" class="px-3 py-1.5 rounded-lg border hover:bg-gray-50">English</button>
+            <button type="button" (click)="downloadImportTemplate('ar')" class="px-3 py-1.5 rounded-lg border hover:bg-gray-50">عربي</button>
+        </div>
+        @if (importRows().length > 0) {
+        <div class="flex flex-wrap items-center gap-3 text-xs font-semibold">
+            <span class="text-emerald-700 bg-emerald-50 rounded-full px-3 py-1">{{ t('voucher.import.okCount', { n: importOk().length }) }}</span>
+            @if (importProblems().length > 0) { <span class="text-red-700 bg-red-50 rounded-full px-3 py-1">{{ t('voucher.import.problemCount', { n: importProblems().length }) }}</span> }
+            @if (importSkipped() > 0) { <span class="text-gray-600 bg-gray-100 rounded-full px-3 py-1">{{ t('voucher.import.skipped', { n: importSkipped() }) }}</span> }
+            <span class="ms-auto text-gray-600">{{ t('voucher.totalDebit') }}: <span class="font-mono text-gray-900">{{ importDebit() | number:'1.3-3' }}</span></span>
+            <span class="text-gray-600">{{ t('voucher.totalCredit') }}: <span class="font-mono text-gray-900">{{ importCredit() | number:'1.3-3' }}</span></span>
+            <span [class.text-red-700]="importDifference() !== 0" [class.text-gray-600]="importDifference() === 0">{{ t('voucher.difference') }}: <span class="font-mono" dir="ltr">{{ importDifference() | number:'1.3-3' }}</span></span>
+        </div>
+        <div class="overflow-auto border rounded-lg flex-1 min-h-0">
+            <table class="w-full text-start">
+                <thead class="text-xs font-semibold text-gray-600 uppercase bg-gray-50 sticky top-0">
+                    <tr class="border-b">
+                        <th class="px-2 py-2 text-end">#</th>
+                        <th class="px-2 py-2">{{ t('voucher.account') }}</th>
+                        <th class="px-2 py-2 text-end">{{ t('voucher.debit') }}</th>
+                        <th class="px-2 py-2 text-end">{{ t('voucher.credit') }}</th>
+                        <th class="px-2 py-2">{{ t('voucher.costCenter') }}</th>
+                        <th class="px-2 py-2">{{ t('common.description') }}</th>
+                        <th class="px-2 py-2">{{ t('common.status') }}</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @for (r of importRows(); track r.rowNo) {
+                    <tr class="border-b border-gray-100" [class.bg-red-50]="!!r.problem">
+                        <td class="px-2 py-1.5 text-end font-mono text-xs text-gray-500">{{ r.rowNo }}</td>
+                        <td class="px-2 py-1.5"><span class="font-mono text-xs" dir="ltr">{{ r.account?.accountCode || r.code }}</span><span class="ms-2">{{ importAccountName(r) }}</span></td>
+                        <td class="px-2 py-1.5 text-end font-mono" dir="ltr">{{ r.problem ? r.debitText : (r.debit ? (r.debit | number:'1.3-3') : '') }}</td>
+                        <td class="px-2 py-1.5 text-end font-mono" dir="ltr">{{ r.problem ? r.creditText : (r.credit ? (r.credit | number:'1.3-3') : '') }}</td>
+                        <td class="px-2 py-1.5">{{ importCostCenterName(r) || t('voucher.generalCostCenter') }}</td>
+                        <td class="px-2 py-1.5">{{ r.description }}</td>
+                        <td class="px-2 py-1.5 text-xs">
+                            @if (r.problem) { <span class="text-red-700">{{ r.problem }}</span> }
+                            @else { <span class="text-emerald-700"><i class="fa-solid fa-check me-1"></i>{{ t('receiving.import.ok') }}</span> }
+                        </td>
+                    </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+        }
+        <div class="flex justify-end gap-2 pt-1">
+            <button type="button" (click)="importOpen.set(false)" class="px-4 py-2 rounded-lg border hover:bg-gray-50">{{ t('common.cancel') }}</button>
+            <button type="button" (click)="addImported()" [disabled]="importBusy() || importOk().length === 0"
+                class="px-4 py-2 rounded-lg bg-green-600 text-white font-semibold hover:bg-green-700 disabled:bg-gray-400">
+                <i class="fas fa-plus me-1"></i>{{ t('voucher.import.add', { n: importOk().length }) }}</button>
+        </div>
+    </div>
+</div>
+}
 
 <!-- 🔍 Search Voucher Modal Overlay -->
 @if (showSearchModal()) {

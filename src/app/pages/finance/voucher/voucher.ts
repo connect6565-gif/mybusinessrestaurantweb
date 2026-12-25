@@ -1,5 +1,5 @@
 import { leafAccounts } from '../../../shared/utils/leaf-accounts';
-import { ChangeDetectorRef, Component, inject, OnInit, signal } from '@angular/core';
+import { ChangeDetectorRef, Component, computed, inject, OnInit, signal } from '@angular/core';
 import { CommonModule, DatePipe } from '@angular/common';
 import { FormBuilder, FormGroup, Validators, FormArray, ReactiveFormsModule, FormControl, AbstractControl } from '@angular/forms';
 import { Voucherservice } from '../../../core/services/finance//voucherservice';
@@ -19,6 +19,8 @@ import { VoucherAttachments } from '../voucher-attachments/voucher-attachments';
 
 import { NoticeService } from '../../../core/services/notice/notice-service';
 import { ToolbarBack } from '../../../shared/components/toolbar-back/toolbar-back';
+import { saveBlob } from '../../../shared/utils/line-import';
+import { VoucherImportRow, matchVoucherRows, toFils } from '../../../shared/utils/voucher-import';
 import { showApiProblems, showFormProblems } from '@shared/utils/form-problems';
 // VoucherStatus ids (fixed)
 const VoucherStatusId = {
@@ -47,6 +49,7 @@ export class Voucher implements OnInit {
   private readonly costCenterService = inject(Costcenterservice);
   private readonly language = inject(LanguageService);
   accounts: IAccount[] = [];          // every account (the names of the lines already there)
+  private accountById = new Map<number, IAccount>();
   postable: IAccount[] = [];          // the active last-level accounts: the only ones offered when an account is searched
   costCenters = signal<Costcenter[]>([]);
   voucherForm!: FormGroup;
@@ -173,6 +176,7 @@ export class Voucher implements OnInit {
     this.accountService.getAll().subscribe({
       next: (res) => {
         this.accounts = res;
+        this.accountById = new Map(res.map(a => [a.accountId, a]));
         this.postable = leafAccounts(res);
         this.filteredAccounts = [...this.postable];
       },
@@ -201,15 +205,18 @@ export class Voucher implements OnInit {
       : (c.costCenterNameEn || c.costCenterNameAr);
   }
 
-  addRow(): void {
-    const row = this.fb.group({
-      accountId: [null, Validators.required],
-      costCenterId: [null],
-      debit: [0, [Validators.required, Validators.min(0)]],
-      credit: [0, [Validators.required, Validators.min(0)]],
-      detailDescription: ['']
+  private lineGroup(accountId: number | null = null, costCenterId: number | null = null, debit = 0, credit = 0, description = ''): FormGroup {
+    return this.fb.group({
+      accountId: [accountId, Validators.required],
+      costCenterId: [costCenterId],
+      debit: [debit, [Validators.required, Validators.min(0)]],
+      credit: [credit, [Validators.required, Validators.min(0)]],
+      detailDescription: [description]
     });
-    this.details.push(row);
+  }
+
+  addRow(): void {
+    this.details.push(this.lineGroup());
   }
 
   // The voucher on screen as loaded: automatic, cancelled or posted (all read-only)
@@ -325,6 +332,85 @@ export class Voucher implements OnInit {
     }
   }
 
+  // ---- Lines imported from Excel: Account code, (name,) Debit, Credit, Cost center, Description. Nothing is saved here ----
+  importOpen = signal(false);
+  importBusy = signal(false);
+  importFileName = signal<string | null>(null);
+  importRows = signal<VoucherImportRow[]>([]);
+  importSkipped = signal(0);   // rows without an amount
+  readonly importOk = computed(() => this.importRows().filter(r => !r.problem));
+  readonly importProblems = computed(() => this.importRows().filter(r => !!r.problem));
+  readonly importDebit = computed(() => this.importOk().reduce((s, r) => s + toFils(r.debit), 0) / 1000);
+  readonly importCredit = computed(() => this.importOk().reduce((s, r) => s + toFils(r.credit), 0) / 1000);
+  readonly importDifference = computed(() => (toFils(this.importDebit()) - toFils(this.importCredit())) / 1000);
+
+  openImport(): void {
+    if (this.isReadOnly()) return;
+    this.importRows.set([]);
+    this.importSkipped.set(0);
+    this.importFileName.set(null);
+    this.importOpen.set(true);
+  }
+
+  downloadImportTemplate(lang: 'en' | 'ar'): void {
+    this.voucherService.importTemplate(lang).subscribe({
+      next: (blob) => saveBlob(blob, lang === 'ar' ? 'journal-voucher-import-ar.xlsx' : 'journal-voucher-import.xlsx'),
+      error: (err) => this.handleApiError(err)
+    });
+  }
+
+  readImportFile(input: HTMLInputElement): void {
+    const file = input.files?.[0];
+    input.value = '';   // the same file can be chosen again after a correction
+    if (!file) return;
+    this.importFileName.set(file.name);
+    this.importRows.set([]);
+    this.importSkipped.set(0);
+    this.importBusy.set(true);
+    this.voucherService.importRead(file).subscribe({
+      next: (r) => {
+        this.importBusy.set(false);
+        const result = matchVoucherRows(r.rows ?? [], this.postable, this.costCenters(),
+          (key, p) => this.transloco.translate('voucher.import.' + key, p));
+        this.importRows.set(result.rows);
+        this.importSkipped.set(result.skipped);
+        if (result.rows.length === 0) this.notice.say(this.transloco.translate('voucher.import.nothing'), 'warning');
+      },
+      error: (err) => { this.importBusy.set(false); this.handleApiError(err); }
+    });
+  }
+
+  importAccountName(r: VoucherImportRow): string {
+    if (!r.account) return r.nameText;
+    return this.language.current() === 'ar' ? (r.account.accountNameAr || r.account.accountNameEn) : (r.account.accountNameEn || r.account.accountNameAr);
+  }
+
+  importCostCenterName(r: VoucherImportRow): string {
+    const center = r.costCenterId ? this.costCenters().find(c => c.costCenterId === r.costCenterId) : undefined;
+    return center ? this.costCenterName(center) : r.costCenterText;
+  }
+
+  // Adds the matched lines after the ones on the voucher (its empty lines go)
+  async addImported(): Promise<void> {
+    const rows = this.importOk();
+    if (this.isReadOnly() || rows.length === 0) return;
+    const left = this.importProblems().length;
+    if (left > 0 && !(await this.notice.ask(this.transloco.translate('voucher.import.confirmPartial', { n: left })))) return;
+
+    const quiet = { emitEvent: false };
+    for (let i = this.details.length - 1; i >= 0; i--) {
+      const v = this.details.at(i).value;
+      if (!v.accountId && !toFils(v.debit) && !toFils(v.credit)) this.details.removeAt(i, quiet);
+    }
+    for (const r of rows) this.details.push(this.lineGroup(r.account!.accountId, r.costCenterId, r.debit, r.credit, r.description), quiet);
+    this.details.updateValueAndValidity();   // once for all the lines (the total follows)
+    this.voucherForm.markAsDirty();
+    this.importOpen.set(false);
+    const balanced = this.isBalanced();
+    this.notice.say(this.transloco.translate(balanced ? 'voucher.import.done' : 'voucher.import.doneNotBalanced',
+      { n: rows.length, difference: Math.abs(this.totalDebit - this.totalCredit).toFixed(3) }), balanced ? 'success' : 'warning');
+  }
+
   submit(): void {
     if (this.isReadOnly()) {
       this.notice.say(this.readOnlyMessage(), 'warning');
@@ -418,10 +504,9 @@ export class Voucher implements OnInit {
   }
 
   private isBalanced(): boolean {
-    const rows = this.details.value;
-    const totalDebit = rows.reduce((sum: number, row: any) => sum + (row.debit || 0), 0);
-    const totalCredit = rows.reduce((sum: number, row: any) => sum + (row.credit || 0), 0);
-    return totalDebit === totalCredit;
+    // Added up in whole fils: 0.1 + 0.2 must equal 0.3 however many lines there are
+    const rows: any[] = this.details.value;
+    return rows.reduce((sum, row) => sum + toFils(row.debit), 0) === rows.reduce((sum, row) => sum + toFils(row.credit), 0);
   }
 
   createNewVoucher() {
@@ -458,7 +543,7 @@ export class Voucher implements OnInit {
     const selectedId = rowForm.get('accountId')?.value;
     if (!selectedId) return ''; // Empty string if nothing is selected
 
-    const account = this.accounts.find(a => a.accountId === selectedId);
+    const account = this.accountById.get(Number(selectedId));
     return account ? `${account.accountCode} - ${account.accountNameEn}` : '';
   }
 
@@ -609,12 +694,12 @@ export class Voucher implements OnInit {
 
   get totalDebit(): number {
     const details = this.voucherForm.get('details')?.value || [];
-    return details.reduce((sum: number, row: any) => sum + (parseFloat(row.debit) || 0), 0);
+    return details.reduce((sum: number, row: any) => sum + toFils(row.debit), 0) / 1000;
   }
 
   get totalCredit(): number {
     const details = this.voucherForm.get('details')?.value || [];
-    return details.reduce((sum: number, row: any) => sum + (parseFloat(row.credit) || 0), 0);
+    return details.reduce((sum: number, row: any) => sum + toFils(row.credit), 0) / 1000;
   }
 
   // Method to calculate the sum and patch it to the totalAmount control

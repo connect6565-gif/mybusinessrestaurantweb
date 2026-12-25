@@ -23,6 +23,17 @@ export class Voucherservice {
     return this.httpClient.put(`${environment.baseUrl}/api/vouchers/${id}`, voucher);
   }
 
+  // Journal voucher lines from Excel: the template (every account that takes entries), and a file as rows of text
+  importTemplate(lang: string): Observable<Blob> {
+    return this.httpClient.get(`${environment.baseUrl}/api/vouchers/import/template`, { params: { lang }, responseType: 'blob' });
+  }
+
+  importRead(file: File): Observable<{ rows: string[][] }> {
+    const form = new FormData();
+    form.append('file', file, file.name);
+    return this.httpClient.post<{ rows: string[][] }>(`${environment.baseUrl}/api/vouchers/import/read`, form);
+  }
+
   getVoucherById(id: number): Observable<Voucher> {
     return this.httpClient.get<Voucher>(`${environment.baseUrl}/api/vouchers/${id}`);
   }
