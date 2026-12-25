@@ -28,7 +28,7 @@ export const routes: Routes = [
                 { path: 'roles', loadComponent: () => import('./pages/user/roles/roles').then((c) => c.Roles), title: 'Roles', data: { permission: Permission.Users } },
                 { path: 'settings', loadComponent: () => import('./pages/settings/settings').then((c) => c.Settings), title: 'Settings', data: { permission: Permission.Settings } },
                 // The settings of each module (pages/settings/settings.ts, route data "group"); the common ones are 'settings'
-                { path: 'products/settings', loadComponent: () => import('./pages/settings/settings').then((c) => c.Settings), title: 'Product Settings', data: { permission: Permission.Settings, group: 'products' } },
+                { path: 'products/settings', loadComponent: () => import('./pages/settings/settings').then((c) => c.Settings), title: 'Scale Settings', data: { permission: Permission.Settings, group: 'products' } },
                 { path: 'purchasing/settings', loadComponent: () => import('./pages/settings/settings').then((c) => c.Settings), title: 'Purchasing Settings', data: { permission: Permission.Settings, group: 'purchasing' } },
                 { path: 'inventory/settings', loadComponent: () => import('./pages/settings/settings').then((c) => c.Settings), title: 'Inventory Settings', data: { permission: Permission.Settings, group: 'inventory' } },
                 { path: 'sales/settings', loadComponent: () => import('./pages/settings/settings').then((c) => c.Settings), title: 'Sales Settings', data: { permission: Permission.Settings, group: 'sales' } },

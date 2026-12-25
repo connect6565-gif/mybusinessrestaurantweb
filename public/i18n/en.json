@@ -1,6 +1,6 @@
 {
   "nav": {
-    "productSettings": "Product settings",
+    "productSettings": "Scale settings",
     "purchasingSettings": "Purchasing settings",
     "inventorySettings": "Inventory settings",
     "salesSettings": "Sales settings",
@@ -514,6 +514,7 @@
   },
   "account": {
     "title": "Chart Of Accounts",
+    "exportExcel": "Export to Excel",
     "newRoot": "New root account",
     "loading": "Loading accounts...",
     "id": "Account ID",
@@ -540,6 +541,7 @@
       "hasChildren": "Cannot delete: this account group contains child sub-accounts. Delete the child branches first.",
       "deleted": "Account removed successfully.",
       "deleteFailed": "Database execution failed: unable to delete the account.",
+      "exportFailed": "The Excel file could not be made. Please try again.",
       "deleteCheckFailed": "Pre-deletion validation check failed. Please try again.",
       "natureRequired": "Choose the nature of the top-level account (assets, liabilities, equity, revenue or expenses)."
     },
@@ -631,7 +633,7 @@
     "scaleDepartment": "Scale department",
     "expiryDays": "Expiry days",
     "plu": "PLU",
-    "noScaleDepartments": "No scale departments yet: add them in Products > Product settings.",
+    "noScaleDepartments": "No scale departments yet: add them in Products > Scale settings.",
     "scaleHintWeight": "The first unit is the Kilogram (factor 1) priced per kg. Its barcode is the PLU: press Generate on it to take the next PLU of the department.",
     "scaleHintCount": "The first unit is the Piece (factor 1) priced per piece. Its barcode is the PLU: press Generate on it to take the next PLU of the department. The scale prints the number of pieces.",
     "expiryDaysHint": "0 = no expiry date",
@@ -1390,7 +1392,7 @@
   "settings": {
     "groups": {
       "common": "Settings",
-      "products": "Product settings",
+      "products": "Scale settings",
       "purchasing": "Purchasing settings",
       "inventory": "Inventory settings",
       "sales": "Sales settings",

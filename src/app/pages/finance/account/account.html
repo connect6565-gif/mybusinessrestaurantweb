@@ -31,6 +31,9 @@
                 <button type="button" (click)="deleteAccount()" class="toolbar-btn" [title]="t('common.delete')">
                     <i class="fa fa-trash"></i>
                 </button>
+                <button type="button" (click)="exportExcel()" class="toolbar-btn" [disabled]="exporting()" [title]="t('account.exportExcel')">
+                    <i class="fas" [class.fa-file-excel]="!exporting()" [class.fa-spinner]="exporting()" [class.fa-spin]="exporting()"></i>
+                </button>
                 <app-toolbar-back />
             </div>
             <!-- </div> -->

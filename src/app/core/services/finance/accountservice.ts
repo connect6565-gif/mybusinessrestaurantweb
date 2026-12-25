@@ -22,6 +22,11 @@ export class Accountservice {
     return this.httpClient.get<IAccount[]>(`${this.baseUrl}/treeview`);
   }
 
+  // The whole chart as an Excel file (tree order, with the level and the parent's code)
+  exportExcel(lang: string): Observable<Blob> {
+    return this.httpClient.get(`${this.baseUrl}/export`, { params: { lang }, responseType: 'blob' });
+  }
+
   getById(id: number): Observable<IAccount> {
     return this.httpClient.get<IAccount>(`${this.baseUrl}/${id}`);
   }

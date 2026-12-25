@@ -16,6 +16,7 @@ import { RecordId } from '../../../shared/components/record-id/record-id';
 import { NoticeService } from '../../../core/services/notice/notice-service';
 import { ToolbarBack } from '../../../shared/components/toolbar-back/toolbar-back';
 import { showFormProblems } from '@shared/utils/form-problems';
+import { saveBlob } from '@shared/utils/line-import';
 @Component({
   selector: 'app-account',
   imports: [ToolbarBack, RecordId, MatTreeModule, MatIconModule, MatButtonModule, NgTemplateOutlet, ReactiveFormsModule, TranslocoDirective],
@@ -34,6 +35,7 @@ export class Account implements OnInit {
   isSubmitting = false;
   formError: string | null = null;
   isAddingChild = signal<boolean>(false);
+  exporting = signal(false);
 
   accountTypes: AccountType[] = [];
   accountStatus: AccountStatus[] = [];
@@ -103,6 +105,24 @@ export class Account implements OnInit {
         this.accountNodes.set(initializedData);
       },
       error: (err) => console.error(err)
+    });
+  }
+
+  // The saved chart of accounts as an Excel file, in the language of the screen
+  exportExcel(): void {
+    const lang = this.transloco.getActiveLang() === 'ar' ? 'ar' : 'en';
+    this.exporting.set(true);
+    this.accountService.exportExcel(lang).subscribe({
+      next: (blob) => {
+        this.exporting.set(false);
+        saveBlob(blob, lang === 'ar' ? 'chart-of-accounts-ar.xlsx' : 'chart-of-accounts.xlsx');
+      },
+      error: (err) => {
+        this.exporting.set(false);
+        console.error(err);
+        if (err.status === 403) return;   // already reported by the interceptor
+        this.notice.say(this.transloco.translate('account.messages.exportFailed'), 'error');
+      }
     });
   }
 
